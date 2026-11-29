@@ -575,10 +575,17 @@ export const fetchStudentClipboardAttendance = async (studentId) => {
             const markedBy = session?.assignedStaff?.find(staff =>
                 String(staff.apiRef || '').endsWith('/users/792390')
             )?.name || '';
+            const start = item.session?.startDateTime || session?.start || null;
             return {
                 id: item.id || Math.random(),
                 activity: item.session?.activity?.name || item.session?.title || session?.activity || 'Activity',
-                date: formatDay(item.session?.startDateTime || session?.start),
+                colour: clipboardColour(item.session?.activity?.hexColour) || session?.colour || null,
+                start,
+                dateKey: start ? format(new Date(start), 'yyyy-MM-dd') : '',
+                cancelled: !!(item.session?.cancelled ?? session?.cancelled),
+                absent: !!item.absent,
+                explained: !!item.explained,
+                date: formatDay(start),
                 markedBy,
                 arrivalTime: session?.arrivalTime || formatArrivalTime(clipboardItemArrivalTime(item)),
                 status: item.absent ? (item.explained ? 'Explained' : 'Absent') : 'Present'
@@ -599,6 +606,8 @@ export const fetchStudentPreExplainedAbsences = (studentId) =>
                 reason: item.reason || 'Absence',
                 startDate: formatDay(item.startDateTime),
                 endDate: formatDay(item.endDateTime),
+                startKey: item.startDateTime ? format(new Date(item.startDateTime), 'yyyy-MM-dd') : '',
+                endKey: item.endDateTime ? format(new Date(item.endDateTime), 'yyyy-MM-dd') : '',
                 status: item.isExplained ? 'Approved' : 'Pending'
             }));
         };

@@ -97,6 +97,10 @@ export const applyPeriodVariations = (periodInfo, bellId, classVariations = {}, 
             enriched.oldTeacher = periodInfo.fullTeacher || periodInfo.teacher || '';
             enriched.fullTeacher = 'No teacher';
             enriched.isSubstituted = true;
+        } else if (type === 'noclass' || type === 'cancelled' || type === 'cancel') {
+            enriched.oldTeacher = periodInfo.fullTeacher || periodInfo.teacher || '';
+            enriched.fullTeacher = 'Class cancelled';
+            enriched.isCancelled = true;
         }
     }
 
@@ -111,7 +115,9 @@ export const applyPeriodVariations = (periodInfo, bellId, classVariations = {}, 
 };
 
 const COLOUR_STORE = 'subject_colours';
+const CUSTOM_COLOUR_STORE = 'custom_subject_colours';
 let colourCache = null;
+let customColourCache = null;
 
 const subjectKey = (year, shortTitle) => `${year ?? ''}${shortTitle ?? ''}`;
 
@@ -128,6 +134,148 @@ const readColours = () => {
         colourCache = {};
     }
     return colourCache;
+};
+
+const readCustomColours = () => {
+    if (customColourCache) return customColourCache;
+    try {
+        customColourCache = JSON.parse(localStorage.getItem(CUSTOM_COLOUR_STORE)) || {};
+    } catch {
+        customColourCache = {};
+    }
+    return customColourCache;
+};
+
+const writeCustomColours = (next) => {
+    customColourCache = next;
+    try {
+        localStorage.setItem(CUSTOM_COLOUR_STORE, JSON.stringify(next));
+    } catch {}
+};
+
+export const getCustomSubjectColours = () => ({ ...readCustomColours() });
+
+export const setCustomSubjectColoursMap = (map) => {
+    const next = {};
+    if (map && typeof map === 'object') {
+        Object.entries(map).forEach(([k, v]) => {
+            const norm = normaliseColour(v);
+            if (norm) next[k] = norm;
+        });
+    }
+    writeCustomColours(next);
+    return next;
+};
+
+export const getKnownSubjectColours = () => ({ ...readColours() });
+
+export const setCustomSubjectColour = (key, colour) => {
+    if (!key) return getCustomSubjectColours();
+    const next = { ...readCustomColours() };
+    const normalised = normaliseColour(colour);
+    if (normalised) {
+        next[key] = normalised;
+    } else {
+        delete next[key];
+    }
+    writeCustomColours(next);
+    return next;
+};
+
+export const resetAllCustomSubjectColours = () => {
+    writeCustomColours({});
+    return {};
+};
+
+export const SUBJECT_COLOUR_PRESETS = [
+    {
+        id: 'default',
+        name: 'Default',
+        colours: [],
+    },
+    {
+        id: 'pastel',
+        name: 'Pastel',
+        colours: ['#93c5fd', '#a5b4fc', '#c4b5fd', '#f9a8d4', '#fda4af', '#fdba74', '#fde047', '#86efac', '#5eead4', '#67e8f9'],
+    },
+    {
+        id: 'vivid',
+        name: 'Vivid',
+        colours: ['#3b82f6', '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#06b6d4'],
+    },
+    {
+        id: 'nordic',
+        name: 'Nordic',
+        colours: ['#5e81ac', '#81a1c1', '#88c0d0', '#8fbcbb', '#a3be8c', '#ebcb8b', '#d08770', '#bf616a', '#b48ead', '#4c566a'],
+    },
+    {
+        id: 'earth',
+        name: 'Earth',
+        colours: ['#b45309', '#c2410c', '#a16207', '#4d7c0f', '#0f766e', '#0369a1', '#6d28d9', '#be185d', '#9f1239', '#78716c'],
+    },
+];
+
+const transformApiColour = (hex, presetId) => {
+    const norm = normaliseColour(hex);
+    if (!norm) return '#3b82f6';
+    let raw = norm.slice(1);
+    if (raw.length === 3) raw = raw.split('').map(c => c + c).join('');
+    const r = parseInt(raw.slice(0, 2), 16) / 255;
+    const g = parseInt(raw.slice(2, 4), 16) / 255;
+    const b = parseInt(raw.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        else if (max === g) h = ((b - r) / d + 2) / 6;
+        else h = ((r - g) / d + 4) / 6;
+    }
+
+    let ps = s;
+    let pl = l;
+    if (presetId === 'pastel') {
+        ps = Math.min(s, 0.72);
+        pl = 0.68;
+    } else if (presetId === 'vivid') {
+        ps = Math.max(s, 0.82);
+        pl = 0.52;
+    } else if (presetId === 'nordic') {
+        ps = Math.min(s, 0.42);
+        pl = 0.58;
+    } else if (presetId === 'earth') {
+        ps = Math.min(s, 0.50);
+        pl = 0.42;
+    }
+
+    const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+    };
+    const q = pl < 0.5 ? pl * (1 + ps) : pl + ps - pl * ps;
+    const p = 2 * pl - q;
+    const toHex = (x) => Math.round(x * 255).toString(16).padStart(2, '0');
+    return `#${toHex(hue2rgb(p, q, h + 1 / 3))}${toHex(hue2rgb(p, q, h))}${toHex(hue2rgb(p, q, h - 1 / 3))}`;
+};
+
+export const applySubjectColourPreset = (presetId, subjectKeys = []) => {
+    if (presetId === 'default') {
+        return resetAllCustomSubjectColours();
+    }
+    const apiColours = readColours();
+    const keys = subjectKeys.length > 0 ? [...subjectKeys] : Object.keys(apiColours);
+    const next = { ...readCustomColours() };
+    keys.forEach((key) => {
+        next[key] = transformApiColour(apiColours[key], presetId);
+    });
+    writeCustomColours(next);
+    return next;
 };
 
 export const rememberSubjectColours = (timetableData) => {
@@ -192,6 +340,6 @@ export const describeClass = (periodInfo, daySubjects, subjectIndex) => {
             ? withYear(subject.title, classYear, ' ')
             : withYear(periodInfo.title, classYear, ''),
         shortName: withYear(periodInfo.title, classYear, ''),
-        colour: normaliseColour(daySubjects?.[key]?.colour) || readColours()[key] || null
+        colour: readCustomColours()[key] || normaliseColour(daySubjects?.[key]?.colour) || readColours()[key] || null
     };
 };

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronRight, LogOut, Sun, Moon, BookOpen, MessageSquare, FileCode, Share2, PlusCircle, Shield, Download } from 'lucide-react';
+import { ChevronRight, LogOut, Sun, Moon, BookOpen, MessageSquare, FileCode, Share2, PlusCircle, Shield, Download, Palette } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
@@ -19,16 +19,16 @@ const ACCENTS = [
 
 // Keep Paper's named surface/highlighter swatches and add the three accent variants previously folded into them.
 const PAPER_THEMES = [
-    { id: 'zinc', name: 'Paper Violet', ground: '#F3F1EC', pen: '#D6C2FF' },
-    { id: 'navy', name: 'Harbour Navy', ground: '#EDF1F6', pen: '#A8D8FF' },
-    { id: 'mint', name: 'Sage Mint', ground: '#EDF2EA', pen: '#B4EFA0' },
-    { id: 'violet', name: 'Twilight Violet', ground: '#F1EAF6', pen: '#D6C2FF' },
     { id: 'rose', name: 'Blossom Rose', ground: '#F6ECF0', pen: '#FFB8DC' },
-    { id: 'amber', name: 'Manila Amber', ground: '#F3EDE0', pen: '#FFE94A' },
-    { id: 'sky', name: 'Cumulus Sky', ground: '#EAF0F8', pen: '#FFC685' },
-    { id: 'teal', name: 'Teal Green', ground: '#EDF2EA', pen: '#B4EFA0' },
-    { id: 'blue', name: 'Royal Blue', ground: '#EDF1F6', pen: '#A8D8FF' },
-    { id: 'orange', name: 'Bright Orange', ground: '#F3EDE0', pen: '#FFE94A' }
+    { id: 'orange', name: 'Paper Tangerine', ground: '#F6EDE6', pen: '#FFB878' },
+    { id: 'amber', name: 'Manila Amber', ground: '#F3EDE0', pen: '#F7C97E' },
+    { id: 'mint', name: 'Sage Mint', ground: '#EDF2EA', pen: '#B4EFA0' },
+    { id: 'teal', name: 'Paper Teal', ground: '#EAF3F1', pen: '#99E8DF' },
+    { id: 'sky', name: 'Paper Cumulus', ground: '#EAF0F8', pen: '#9CD4FA' },
+    { id: 'blue', name: 'Paper Sky', ground: '#EDF1F6', pen: '#9CC0FF' },
+    { id: 'navy', name: 'Harbour Navy', ground: '#EDF1F6', pen: '#A8D8FF' },
+    { id: 'violet', name: 'Paper Twilight', ground: '#F1EAF6', pen: '#D6C2FF' },
+    { id: 'zinc', name: 'Paper Violet', ground: '#F3F1EC', pen: '#D6C2FF' }
 ];
 
 const Section = ({ label, children }) => (
@@ -106,12 +106,14 @@ const Switch = ({ checked, onChange, label }) => (
 const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] || ''}`.toUpperCase() || 'S';
 
 const SettingsView = ({
-    user, theme, setTheme, colorTheme, setColorTheme,
+    user, theme, setTheme, colorTheme, setColorTheme, customAccent, setCustomAccent,
     showClipboardEvents, setShowClipboardEvents, canvasLinksEnabled, setCanvasLinksEnabled, uiLook, setUiLook, onSignOut, setView
 }) => {
     const { isInstalled, hasPrompt, isIOS, promptToInstall } = usePWAInstall();
     const isPaperLook = uiLook === 'paper';
-    const accentName = (isPaperLook ? PAPER_THEMES : ACCENTS).find(a => a.id === colorTheme)?.name || (isPaperLook ? 'Paper' : 'Default');
+    const accentName = colorTheme === 'custom'
+        ? 'Custom'
+        : ((isPaperLook ? PAPER_THEMES : ACCENTS).find(a => a.id === colorTheme)?.name || (isPaperLook ? 'Paper' : 'Default'));
     const paperAccentOnly = isPaperLook ? accentName.split(' ').pop() : null;
     const { classes: canvasClasses, getLink: getCanvasLink, status: canvasLinksStatus, community, links } = useCanvasLinks();
     const canvasLinksMissing = useMemo(() => {
@@ -202,8 +204,45 @@ const SettingsView = ({
                                 )}
                             </button>
                         ))}
+                        <label
+                            aria-label="Custom accent colour"
+                            title="Custom accent colour"
+                            className={`relative w-8 h-8 rounded-full grid place-items-center transition cursor-pointer ${colorTheme === 'custom'
+                                ? 'outline outline-2 outline-offset-2 outline-zinc-900 dark:outline-white'
+                                : 'hover:scale-110'}`}
+                        >
+                            <span
+                                className="w-6 h-6 rounded-full border border-zinc-900/15 dark:border-white/20 grid place-items-center shadow-inner"
+                                style={{
+                                    background: 'conic-gradient(from 90deg, #f43f5e, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #f43f5e)'
+                                }}
+                            >
+                                <span
+                                    className={`rounded-full transition-all ${colorTheme === 'custom'
+                                        ? 'w-3 h-3 border-2 border-white dark:border-zinc-900 shadow-sm'
+                                        : 'w-2 h-2 bg-white/90 dark:bg-zinc-900/80'}`}
+                                    style={colorTheme === 'custom' ? { backgroundColor: customAccent } : undefined}
+                                />
+                            </span>
+                            <input
+                                type="color"
+                                value={customAccent || '#3b82f6'}
+                                onChange={(e) => {
+                                    setCustomAccent(e.target.value);
+                                    setColorTheme('custom');
+                                }}
+                                aria-label="Choose custom accent colour"
+                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            />
+                        </label>
                     </div>
                 </Row>
+                <LinkRow
+                    icon={Palette}
+                    title="Subject colours"
+                    subtitle="Customise subject colours & presets"
+                    onClick={() => setView('subject-colours')}
+                />
             </Section>
 
             <Section label="Integrations">

@@ -198,7 +198,7 @@ export const loadClipboardSessions = (studentId) => {
 };
 
 export const clipboardPage = (studentId) => ({
-    key: `clipboard:v2:${studentId}`,
+    key: `clipboard:v3:${studentId}`,
     load: async (previous) => {
         const results = await Promise.all([
             settle(fetchStudentClipboardAttendance(studentId), previous?.attendance ?? []),
