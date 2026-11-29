@@ -6,6 +6,7 @@ import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-
 import AmbientLight from './components/modern/AmbientLight';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
+import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
 
 const pageLoaders = {
     timetable: () => import('./components/Timetable'),
@@ -203,6 +204,7 @@ function App() {
         }
     });
     const [colorTheme, setColorTheme] = useState(() => localStorage.getItem('color_theme') || 'navy');
+    const [customAccent, setCustomAccent] = useState(() => localStorage.getItem('custom_accent_color') || '#3b82f6');
     const [ambientLight, setAmbientLight] = useState(() => localStorage.getItem('ambient_light') !== 'off');
     const [showClipboardEvents, setShowClipboardEvents] = useState(() => localStorage.getItem('show_clipboard_events') !== 'false');
     const [canvasLinksEnabled, setCanvasLinksEnabled] = useState(() => localStorage.getItem('canvas_links_enabled') !== 'false');
@@ -680,6 +682,7 @@ function App() {
             const preferences = {
                 theme,
                 colorTheme,
+                customAccent,
                 ambientLight,
                 showClipboardEvents,
                 canvasLinksEnabled,
@@ -786,12 +789,18 @@ function App() {
             'theme-orange',
             'theme-sky'
         );
-        if (colorTheme !== 'zinc') {
-            root.classList.add(`theme-${colorTheme}`);
+        if (colorTheme === 'custom') {
+            applyCustomAccent(customAccent, theme === 'dark');
+        } else {
+            clearCustomAccent();
+            if (colorTheme !== 'zinc') {
+                root.classList.add(`theme-${colorTheme}`);
+            }
         }
         localStorage.setItem('color_theme', colorTheme);
+        localStorage.setItem('custom_accent_color', customAccent);
         savePreferences();
-    }, [colorTheme]);
+    }, [colorTheme, customAccent, theme]);
 
     useEffect(() => {
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -935,6 +944,10 @@ function App() {
                         if (prefs.theme) {
                             setTheme(prefs.theme);
                             localStorage.setItem('theme', prefs.theme);
+                        }
+                        if (prefs.customAccent) {
+                            setCustomAccent(prefs.customAccent);
+                            localStorage.setItem('custom_accent_color', prefs.customAccent);
                         }
                         if (prefs.colorTheme) {
                             setColorTheme(prefs.colorTheme);
@@ -1611,6 +1624,8 @@ function App() {
                                     setTheme={setTheme}
                                     colorTheme={colorTheme}
                                     setColorTheme={setColorTheme}
+                                    customAccent={customAccent}
+                                    setCustomAccent={setCustomAccent}
                                     showClipboardEvents={showClipboardEvents}
                                     setShowClipboardEvents={setShowClipboardEvents}
                                     canvasLinksEnabled={canvasLinksEnabled}

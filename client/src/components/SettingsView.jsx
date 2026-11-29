@@ -106,12 +106,14 @@ const Switch = ({ checked, onChange, label }) => (
 const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] || ''}`.toUpperCase() || 'S';
 
 const SettingsView = ({
-    user, theme, setTheme, colorTheme, setColorTheme,
+    user, theme, setTheme, colorTheme, setColorTheme, customAccent, setCustomAccent,
     showClipboardEvents, setShowClipboardEvents, canvasLinksEnabled, setCanvasLinksEnabled, uiLook, setUiLook, onSignOut, setView
 }) => {
     const { isInstalled, hasPrompt, isIOS, promptToInstall } = usePWAInstall();
     const isPaperLook = uiLook === 'paper';
-    const accentName = (isPaperLook ? PAPER_THEMES : ACCENTS).find(a => a.id === colorTheme)?.name || (isPaperLook ? 'Paper' : 'Default');
+    const accentName = colorTheme === 'custom'
+        ? 'Custom'
+        : ((isPaperLook ? PAPER_THEMES : ACCENTS).find(a => a.id === colorTheme)?.name || (isPaperLook ? 'Paper' : 'Default'));
     const paperAccentOnly = isPaperLook ? accentName.split(' ').pop() : null;
     const { classes: canvasClasses, getLink: getCanvasLink, status: canvasLinksStatus, community, links } = useCanvasLinks();
     const canvasLinksMissing = useMemo(() => {
@@ -202,6 +204,37 @@ const SettingsView = ({
                                 )}
                             </button>
                         ))}
+                        <label
+                            aria-label="Custom accent colour"
+                            title="Custom accent colour"
+                            className={`relative w-8 h-8 rounded-full grid place-items-center transition cursor-pointer ${colorTheme === 'custom'
+                                ? 'outline outline-2 outline-offset-2 outline-zinc-900 dark:outline-white'
+                                : 'hover:scale-110'}`}
+                        >
+                            <span
+                                className="w-6 h-6 rounded-full border border-zinc-900/15 dark:border-white/20 grid place-items-center"
+                                style={{
+                                    background: 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ef4444)'
+                                }}
+                            >
+                                {colorTheme === 'custom' && (
+                                    <span
+                                        className="w-2.5 h-2.5 rounded-full border border-white/80 shadow-sm"
+                                        style={{ backgroundColor: customAccent }}
+                                    />
+                                )}
+                            </span>
+                            <input
+                                type="color"
+                                value={customAccent || '#3b82f6'}
+                                onChange={(e) => {
+                                    setCustomAccent(e.target.value);
+                                    setColorTheme('custom');
+                                }}
+                                aria-label="Choose custom accent colour"
+                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            />
+                        </label>
                     </div>
                 </Row>
                 <LinkRow
