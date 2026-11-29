@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const crypto = require('crypto');
+const multer = require('multer');
 
 const compression = require('compression');
 
@@ -656,21 +657,36 @@ const getAdminIds = () => {
     return ["449130511", "449596935"];
 };
 
-const tokenVerifier = createTokenVerifier({
-    fetchUserInfo: async (token) => {
-        try {
-            const response = await fetch('https://student.sbhs.net.au/api/details/userinfo.json', {
-                headers: { 'Authorization': `Bearer ${token}` },
-                signal: AbortSignal.timeout(8000)
-            });
-            if (!response.ok) return null;
-            const user = await response.json();
-            return user || null;
-        } catch (e) {
-            console.error('[auth] SBHS Token validation failed:', e?.message || e);
-            return null;
-        }
+const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized staging testers.';
+const getAllowedStagingUsers = () => String(process.env.ALLOWED_STAGING_USERS || '')
+    .split(',')
+    .map(userId => userId.trim().toLowerCase())
+    .filter(Boolean);
+const isAllowedStagingUser = (userData) => {
+    const allowedUsers = getAllowedStagingUsers();
+    if (allowedUsers.length === 0) return true;
+    const studentId = String(userData?.studentId || '').trim().toLowerCase();
+    return Boolean(studentId) && allowedUsers.includes(studentId);
+};
+const rejectRestrictedStagingUser = (res) => res.status(403).json({ error: STAGING_ACCESS_RESTRICTED_MESSAGE });
+
+const fetchSbhsUserInfo = async (token) => {
+    try {
+        const response = await fetch('https://student.sbhs.net.au/api/details/userinfo.json', {
+            headers: { 'Authorization': `Bearer ${token}` },
+            signal: AbortSignal.timeout(8000)
+        });
+        if (!response.ok) return null;
+        const user = await response.json();
+        return user || null;
+    } catch (e) {
+        console.error('[auth] SBHS Token validation failed:', e?.message || e);
+        return null;
     }
+};
+
+const tokenVerifier = createTokenVerifier({
+    fetchUserInfo: fetchSbhsUserInfo
 });
 
 const verifySbhsToken = async (req) => {
@@ -682,12 +698,14 @@ const verifySbhsToken = async (req) => {
 const requireStudentAuth = async (req, res, next) => {
     if (process.env.BYPASS_AUTH === 'true') {
         req.user = { studentId: '449130511', givenName: 'Local', surname: 'Admin', email: 'admin@sbhs.nsw.edu.au', yearGroup: '12' };
+        if (!isAllowedStagingUser(req.user)) return rejectRestrictedStagingUser(res);
         return next();
     }
     const userData = await verifySbhsToken(req);
     if (!userData) {
         return res.status(401).json({ error: 'Unauthorized: Invalid or missing SBHS token' });
     }
+    if (!isAllowedStagingUser(userData)) return rejectRestrictedStagingUser(res);
     req.user = userData;
     next();
 };
@@ -732,12 +750,14 @@ async function getUserById(id) {
 const requireAdminAuth = async (req, res, next) => {
     if (process.env.BYPASS_AUTH === 'true') {
         req.user = { studentId: '449130511', givenName: 'Local', surname: 'Admin', email: 'admin@sbhs.nsw.edu.au', yearGroup: '12' };
+        if (!isAllowedStagingUser(req.user)) return rejectRestrictedStagingUser(res);
         return next();
     }
     const userData = await verifySbhsToken(req);
     if (!userData) {
         return res.status(401).json({ error: 'Unauthorized: Invalid or missing SBHS token' });
     }
+    if (!isAllowedStagingUser(userData)) return rejectRestrictedStagingUser(res);
     const studentId = String(userData.studentId);
 
     try {
@@ -764,6 +784,11 @@ const requireAdminAuth = async (req, res, next) => {
 };
 
 const requireAuth = requireAdminAuth;
+
+app.get('/api/auth/session', requireStudentAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(204).end();
+});
 
 const isAdminUser = async (studentId) => {
     try {
@@ -887,7 +912,111 @@ app.put('/api/users/:id/preferences', requireStudentAuth, async (req, res) => {
     }
 });
 
-app.post('/api/feedback', requireStudentAuth, async (req, res) => {
+const escapeHtml = (str) => String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const sendFeedbackNotificationEmail = async ({ ticketNumber, studentId, studentName, senderEmail, category, severity, details, attachment }) => {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) return;
+
+    const toEmail = process.env.FEEDBACK_TO_EMAIL || 'synchron.work@gmail.com';
+    const fromEmail = process.env.FEEDBACK_FROM_EMAIL || 'Synchron Feedback <onboarding@resend.dev>';
+
+    const severityLabels = { 1: 'Low', 2: 'Minor', 3: 'Moderate', 4: 'High', 5: 'Critical' };
+    const severityText = `${severity}/5 (${severityLabels[severity] || 'Unknown'})`;
+    const categoryLabel = category.charAt(0).toUpperCase() + category.slice(1);
+
+    const html = `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; color: #18181b; line-height: 1.5;">
+            <div style="padding: 20px 24px; border: 1px solid #e4e4e7; border-radius: 12px; background: #ffffff;">
+                <div style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #71717a; margin-bottom: 4px;">
+                    Synchron Feedback
+                </div>
+                <h2 style="margin: 0 0 16px; font-size: 18px; font-weight: 600; color: #09090b;">
+                    ${escapeHtml(ticketNumber)} &ndash; ${escapeHtml(categoryLabel)}
+                </h2>
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 14px;">
+                    <tr>
+                        <td style="padding: 6px 0; color: #71717a; width: 120px;">Severity</td>
+                        <td style="padding: 6px 0; font-weight: 500;">${escapeHtml(severityText)}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 6px 0; color: #71717a;">Student ID</td>
+                        <td style="padding: 6px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">${escapeHtml(studentId)}</td>
+                    </tr>
+                    ${studentName ? `
+                    <tr>
+                        <td style="padding: 6px 0; color: #71717a;">Student Name</td>
+                        <td style="padding: 6px 0; font-weight: 500;">${escapeHtml(studentName)}</td>
+                    </tr>` : ''}
+                    ${senderEmail ? `
+                    <tr>
+                        <td style="padding: 6px 0; color: #71717a;">Sender Email</td>
+                        <td style="padding: 6px 0;"><a href="mailto:${escapeHtml(senderEmail)}" style="color: #2563eb; text-decoration: none;">${escapeHtml(senderEmail)}</a></td>
+                    </tr>` : ''}
+                </table>
+                <div style="padding: 14px 16px; border-radius: 8px; background: #f4f4f5; font-size: 14px; white-space: pre-wrap; color: #27272a;">${escapeHtml(details)}</div>
+            </div>
+        </div>
+    `.trim();
+
+    const payload = {
+        from: fromEmail,
+        to: [toEmail],
+        subject: `[Synchron Feedback] ${ticketNumber} (${categoryLabel}, ${severity}/5)`,
+        html,
+        text: [
+            `Ticket: ${ticketNumber}`,
+            `Category: ${categoryLabel}`,
+            `Severity: ${severityText}`,
+            `Student ID: ${studentId}`,
+            studentName ? `Student Name: ${studentName}` : null,
+            senderEmail ? `Sender Email: ${senderEmail}` : null,
+            '',
+            details
+        ].filter(line => line !== null).join('\n')
+    };
+
+    if (senderEmail) {
+        payload.reply_to = senderEmail;
+    }
+
+    if (attachment) {
+        payload.attachments = [{
+            filename: attachment.originalname,
+            content: attachment.buffer.toString('base64')
+        }];
+    }
+
+    const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+        const body = await response.text().catch(() => '');
+        throw new Error(`Resend API error ${response.status}: ${body}`);
+    }
+};
+
+const feedbackUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+    fileFilter: (_req, file, cb) => {
+        const allowed = /^image\/(jpeg|png|gif|webp)|video\/(mp4|webm|quicktime)$/;
+        cb(null, allowed.test(file.mimetype));
+    }
+});
+
+app.post('/api/feedback', requireStudentAuth, feedbackUpload.single('attachment'), async (req, res) => {
     try {
         const studentId = String(req.user.studentId);
         const category = String(req.body?.category || '').toLowerCase().trim();
@@ -937,6 +1066,22 @@ app.post('/api/feedback', requireStudentAuth, async (req, res) => {
         }
 
         await addLog('FEEDBACK', studentId, `Submitted ${category} feedback (${ticketNumber})`);
+        const studentName = [req.user?.givenName, req.user?.surname].filter(Boolean).join(' ')
+            || req.user?.name
+            || req.user?.fullName
+            || null;
+        sendFeedbackNotificationEmail({
+            ticketNumber,
+            studentId,
+            studentName,
+            senderEmail: req.user?.email || null,
+            category,
+            severity,
+            details,
+            attachment: req.file || null
+        }).catch((err) => {
+            console.error('Feedback email notification error:', err.message);
+        });
         res.status(201).json({ success: true, ticket: ticketNumber, feedback: savedFeedback });
     } catch (e) {
         console.error('Feedback submit error:', e);
@@ -1478,7 +1623,12 @@ app.get('/api/stats', requireAuth, async (req, res) => {
             const joinedStr = u.joined;
             const joined = joinedStr ? new Date(joinedStr) : null;
             if (joined) {
-                const dateStr = joined.toISOString().split('T')[0];
+                const dateStr = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Australia/Sydney',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(joined);
                 growthByDate[dateStr] = (growthByDate[dateStr] || 0) + 1;
             }
 
@@ -1506,13 +1656,20 @@ app.get('/api/stats', requireAuth, async (req, res) => {
             }
         });
 
+        const sydneyDateKey = (date) => new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Australia/Sydney',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(date);
+        const sydneyToday = sydneyDateKey(new Date());
+        const [sydneyYear, sydneyMonth, sydneyDay] = sydneyToday.split('-').map(Number);
         const growthData = [];
         for (let i = 13; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            const dateStr = d.toISOString().split('T')[0];
+            const d = new Date(Date.UTC(sydneyYear, sydneyMonth - 1, sydneyDay - i));
+            const dateStr = sydneyDateKey(d);
             growthData.push({
-                date: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                date: dateStr,
                 count: growthByDate[dateStr] || 0
             });
         }
@@ -2697,6 +2854,21 @@ app.post('/api/auth/token', tokenLimit, async (req, res) => {
             signal: AbortSignal.timeout(10000)
         });
         const body = await response.text();
+        if (response.ok && getAllowedStagingUsers().length > 0) {
+            let tokenData = null;
+            try {
+                tokenData = JSON.parse(body);
+            } catch {
+                tokenData = null;
+            }
+            const userData = tokenData?.access_token ? await fetchSbhsUserInfo(tokenData.access_token) : null;
+            if (!isAllowedStagingUser(userData)) {
+                return res.status(403).json({
+                    error: STAGING_ACCESS_RESTRICTED_MESSAGE,
+                    error_description: STAGING_ACCESS_RESTRICTED_MESSAGE
+                });
+            }
+        }
         res.status(response.status).type(response.headers.get('content-type') || 'application/json').send(body);
     } catch (e) {
         console.error('[auth] SBHS token request failed:', e?.message || e);

@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
-import { BrandMark } from './modern/ModernShell';
-import AmbientLight from './modern/AmbientLight';
+import { BrandMark, StagingBadge } from './modern/ModernShell';
 
 const FEATURES = [
   { title: 'Timetable', description: 'Daily periods, bell countdown, room moves, and substitute teachers.' },
@@ -120,12 +119,9 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
   );
 };
 
-const LandingPage = ({ authError, clearAuthError, festiveAmbient = false }) => {
+const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
-  const [ambientOn] = useState(() => {
-    try { return localStorage.getItem('ambient_light') !== 'off'; } catch { return true; }
-  });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -145,8 +141,6 @@ const LandingPage = ({ authError, clearAuthError, festiveAmbient = false }) => {
             {authError && <AuthErrorDialog authError={authError} onDismiss={clearAuthError} />}
           </AnimatePresence>
 
-          {ambientOn && <AmbientLight variant="panel" festive={festiveAmbient} />}
-
           <header className="relative z-30 border-b border-m-line bg-m-panel/75 backdrop-blur-xl">
             <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-5 sm:px-8">
               <button onClick={handleLogoClick} className="flex min-w-0 items-center gap-2.5" aria-label="Synchron">
@@ -158,6 +152,7 @@ const LandingPage = ({ authError, clearAuthError, festiveAmbient = false }) => {
                   <BrandMark />
                 )}
                 <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight text-white">Synchron</span>
+                <StagingBadge />
               </button>
               <a
                 href="/privacy"

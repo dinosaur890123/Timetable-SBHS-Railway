@@ -5,6 +5,8 @@ import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands,
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import AmbientLight from './components/modern/AmbientLight';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
+import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
+import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
 
 const pageLoaders = {
     timetable: () => import('./components/Timetable'),
@@ -16,6 +18,7 @@ const pageLoaders = {
     canvasLinks: () => import('./components/CanvasLinksView'),
     buildNotes: () => import('./components/BuildNotesView'),
     settings: () => import('./components/SettingsView'),
+    subjectColours: () => import('./components/SubjectColoursView'),
     privacy: () => import('./components/PrivacyView'),
     admin: () => import('./components/AdminPanel')
 };
@@ -45,13 +48,15 @@ const AwardSchemeView = lazyPage(pageLoaders.awards);
 const ClipboardView = lazyPage(pageLoaders.clipboard);
 const FeedbackView = lazyPage(pageLoaders.feedback);
 const CanvasLinksView = lazyPage(pageLoaders.canvasLinks);
+const SubjectColoursView = lazyPage(pageLoaders.subjectColours);
 const BuildNotesView = lazyPage(pageLoaders.buildNotes);
 const PrivacyView = lazyPage(pageLoaders.privacy);
 const SettingsView = lazyPage(pageLoaders.settings);
 
 const ARCHIVED_NOTICE_LIMIT = 100;
+const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized staging testers.';
 
-const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'build-notes', 'privacy'];
+const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'subject-colours', 'build-notes', 'privacy'];
 
 const warmPages = (isAdmin) => Object.entries(pageLoaders).forEach(([name, load]) => {
     if (name !== 'admin' || isAdmin) load().catch(() => {});
@@ -63,6 +68,30 @@ const authErrorMessage = (err) => {
         return `${base} If this site has a Local network access permission, set it to Allow and try again.`;
     }
     return base;
+};
+
+const isStagingAccessDenied = (error) => error?.status === 403 && error?.message === STAGING_ACCESS_RESTRICTED_MESSAGE;
+const VALID_UI_LOOKS = ['paper', 'synchron', 'ambient'];
+const normalizeUiLook = (look) => VALID_UI_LOOKS.includes(look) ? look : 'paper';
+const applyUiLook = (look) => {
+    const root = document.documentElement;
+    if (look !== 'paper') {
+        root.removeAttribute('data-look');
+        return;
+    }
+
+    root.dataset.look = 'paper';
+    if (!document.getElementById('paper-fonts')) {
+        const link = document.createElement('link');
+        link.id = 'paper-fonts';
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&display=swap';
+        document.head.appendChild(link);
+    }
+};
+const clearStagingAuthSession = () => {
+    ['sbhs_access_token', 'sbhs_refresh_token', 'sbhs_token_expiry', 'sbhs_token_scope', 'cached_user']
+        .forEach(key => localStorage.removeItem(key));
 };
 
 const weekendClipboardDay = (schoolDay, sessions = []) => {
@@ -97,6 +126,7 @@ import {
     fetchUserInfo,
     isAuthenticated,
     exchangeToken,
+    validateServerSession,
     checkAuthState,
     logout,
     performLogin,
@@ -110,6 +140,7 @@ import {
     isScopeOutdated,
     fetchNextSchoolDay,
     peekNextSchoolDay,
+    refreshAccessToken,
     onCachedDataChange,
     fetchCalendarEvents
 } from './services/api';
@@ -124,8 +155,14 @@ import { fetchFeedbackStatusNotifications } from './services/feedbackApi';
 
 function App() {
     const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
+    const [uiLook, setUiLook] = useState(() => {
+        const look = normalizeUiLook(localStorage.getItem('look'));
+        applyUiLook(look);
+        return look;
+    });
     const [currentView, setCurrentView] = useState('home');
     const [startDay] = useState(() => peekNextSchoolDay());
+    const [schoolDayResolved, setSchoolDayResolved] = useState(() => !!startDay);
     const [initialClipboardSessions] = useState(() => peekClipboardSessions(cachedStudentId()) || []);
     const [initialDay] = useState(() => weekendClipboardDay(startDay || new Date(), initialClipboardSessions));
     const [viewDate, setViewDate] = useState(initialDay);
@@ -136,6 +173,10 @@ function App() {
     };
     const [defaultDate, setDefaultDate] = useState(initialDay);
     const [timetableViewMode, setTimetableViewMode] = useState('daily');
+    const disableTransitions = () => {
+        document.documentElement.classList.add('disable-transitions');
+        setTimeout(() => document.documentElement.classList.remove('disable-transitions'), 50);
+    };
 
     useEffect(() => {
         if (window.location.pathname === '/admin') {
@@ -163,10 +204,10 @@ function App() {
         }
     });
     const [colorTheme, setColorTheme] = useState(() => localStorage.getItem('color_theme') || 'navy');
+    const [customAccent, setCustomAccent] = useState(() => localStorage.getItem('custom_accent_color') || '#3b82f6');
     const [ambientLight, setAmbientLight] = useState(() => localStorage.getItem('ambient_light') !== 'off');
     const [showClipboardEvents, setShowClipboardEvents] = useState(() => localStorage.getItem('show_clipboard_events') !== 'false');
     const [canvasLinksEnabled, setCanvasLinksEnabled] = useState(() => localStorage.getItem('canvas_links_enabled') !== 'false');
-    const [faviconType, setFaviconType] = useState(() => localStorage.getItem('favicon_type') || 'default');
     const [buildNotes, setBuildNotes] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_build_notes');
@@ -180,7 +221,8 @@ function App() {
     const reduceMotion = useReducedMotion();
 
     const [paletteOpen, setPaletteOpen] = useState(false);
-    useModernShellEffects(setPaletteOpen);
+    const [paletteFocusOnOpen, setPaletteFocusOnOpen] = useState(false);
+    useModernShellEffects(setPaletteOpen, setPaletteFocusOnOpen);
 
     useEffect(() => {
         try {
@@ -243,10 +285,6 @@ function App() {
         window.addEventListener('synchron:reauth-required', handleReauthRequired);
         return () => window.removeEventListener('synchron:reauth-required', handleReauthRequired);
     }, []);
-
-    useEffect(() => {
-        if (usingCachedData && !isOffline) setReauthRequired(true);
-    }, [usingCachedData, isOffline]);
 
     const [broadcast, setBroadcast] = useState(() => {
         try {
@@ -432,6 +470,7 @@ function App() {
 
     const queueFeedbackStatusNotices = useCallback((updates = []) => {
         updates.forEach(fb => {
+            const isImplemented = ['implemented', 'resolved'].includes(fb.status);
             const statusLabel = ({
                 considering: 'under consideration',
                 implemented: 'implemented',
@@ -441,8 +480,10 @@ function App() {
             archiveNotice({
                 id: `feedback-status-${fb.id}-${fb.status}`,
                 title: 'Feedback status updated',
-                message: `Your feedback ticket (${fb.ticketNumber}) is now ${statusLabel}.`,
-                type: ['implemented', 'resolved'].includes(fb.status) ? 'resolved' : 'feedback-status',
+                message: isImplemented
+                    ? `Your feedback ticket (${fb.ticketNumber}) has been resolved and will be implemented in the next release of Synchron.`
+                    : `Your feedback ticket (${fb.ticketNumber}) is now ${statusLabel}.`,
+                type: isImplemented ? 'resolved' : 'feedback-status',
                 at: Date.now()
             });
         });
@@ -641,15 +682,17 @@ function App() {
             const preferences = {
                 theme,
                 colorTheme,
+                customAccent,
                 ambientLight,
                 showClipboardEvents,
                 canvasLinksEnabled,
-                faviconType,
+                uiLook,
                 dashboardLayoutMobile: JSON.parse(localStorage.getItem('dashboard_layout_mobile') || 'null'),
                 dashboardLayoutDesktop: JSON.parse(localStorage.getItem('dashboard_layout_desktop') || 'null'),
                 clockWidgetFormat: localStorage.getItem('clock_widget_format') || null,
                 scratchpadContent: localStorage.getItem('scratchpad_content') || '',
-                transitWidgetStop: localStorage.getItem('transit_widget_stop') || null
+                transitWidgetStop: localStorage.getItem('transit_widget_stop') || null,
+                customSubjectColours: getCustomSubjectColours()
             };
 
             saveUserPreferences(user.studentId, preferences).catch(e => {
@@ -705,6 +748,14 @@ function App() {
     }, [theme]);
 
     useEffect(() => {
+        disableTransitions();
+        applyUiLook(uiLook);
+        localStorage.setItem('look', uiLook);
+        savePreferences();
+    }, [uiLook]);
+
+    useEffect(() => {
+        disableTransitions();
         document.documentElement.classList.toggle('dark', !isSignedIn || theme === 'dark');
     }, [theme, isSignedIn]);
 
@@ -724,52 +775,7 @@ function App() {
     }, [canvasLinksEnabled]);
 
     useEffect(() => {
-        localStorage.setItem('favicon_type', faviconType);
-        savePreferences();
-    }, [faviconType]);
-
-    useEffect(() => {
-        const appIcon = document.getElementById('app-favicon');
-        if (!appIcon) return;
-        const atom = faviconType === 'atom';
-
-        const ICON_PREFIXES = ['apple-icon-', 'apple-touch-icon.png', 'android-icon-', 'maskable-icon-', 'ms-icon-', 'favicon', 'icon-', 'manifest.json'];
-        const mapIconHref = (href) => {
-            if (!href || href.charAt(0) !== '/') return href;
-            let path = href.slice(1);
-            const isAtom = path.startsWith('atom-');
-            if (isAtom) path = path.slice(5);
-            const known = ICON_PREFIXES.some(p => path === p || path.startsWith(p));
-            if (!known || isAtom === atom) return href;
-            return (atom ? '/atom-' : '/') + path;
-        };
-
-        document.querySelectorAll('link[href^="/"], meta[name="msapplication-TileImage"]').forEach(el => {
-            const attr = el.tagName === 'META' ? 'content' : 'href';
-            const v = el.getAttribute(attr);
-            const nv = mapIconHref(v);
-            if (nv !== v) el.setAttribute(attr, nv);
-        });
-
-        document.querySelectorAll('link[rel="icon"]:not(#app-favicon), link[rel="shortcut icon"], link[rel="apple-touch-icon"][href^="http"]').forEach(l => {
-            if (l.dataset.favMedia === undefined) l.dataset.favMedia = l.getAttribute('media') || '';
-            if (atom) {
-                if (l.dataset.favMedia) l.setAttribute('media', l.dataset.favMedia);
-                else l.removeAttribute('media');
-            } else {
-                l.setAttribute('media', 'not all');
-            }
-        });
-        if (atom) appIcon.setAttribute('media', 'not all');
-        else appIcon.removeAttribute('media');
-    }, [faviconType]);
-
-    const handleFaviconTypeChange = (value) => {
-        if (value === faviconType) return;
-        setFaviconType(value);
-    };
-
-    useEffect(() => {
+        disableTransitions();
         const root = window.document.documentElement;
         root.classList.remove(
             'theme-zinc',
@@ -781,14 +787,22 @@ function App() {
             'theme-rose',
             'theme-teal',
             'theme-orange',
-            'theme-sky'
+            'theme-sky',
+            'theme-custom'
         );
-        if (colorTheme !== 'zinc') {
-            root.classList.add(`theme-${colorTheme}`);
+        if (colorTheme === 'custom') {
+            root.classList.add('theme-custom');
+            applyCustomAccent(customAccent, theme === 'dark');
+        } else {
+            clearCustomAccent();
+            if (colorTheme !== 'zinc') {
+                root.classList.add(`theme-${colorTheme}`);
+            }
         }
         localStorage.setItem('color_theme', colorTheme);
+        localStorage.setItem('custom_accent_color', customAccent);
         savePreferences();
-    }, [colorTheme]);
+    }, [colorTheme, customAccent, theme]);
 
     useEffect(() => {
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -840,6 +854,10 @@ function App() {
                     setReauthRequired(false);
                 } catch (err) {
                     console.error(err);
+                    if (isStagingAccessDenied(err)) {
+                        clearStagingAuthSession();
+                        setUser(null);
+                    }
                     setAuthError(authErrorMessage(err));
                     setAuthInProgress(false);
                     setLoading(false);
@@ -863,6 +881,8 @@ function App() {
             }
 
             try {
+                await validateServerSession();
+                fetchNextSchoolDay().catch(() => {});
                 const [noticesData, userData, systemData] = await Promise.all([
                     fetchDailyNews(),
                     fetchUserInfo(),
@@ -921,50 +941,54 @@ function App() {
                     }).catch(e => console.log("Init sync failed silently", e));
 
                     fetchUserPreferences(userData.studentId).then(prefData => {
-                        if (prefData && prefData.preferences) {
-                            const prefs = prefData.preferences;
+                        const prefs = (prefData && prefData.preferences) || {};
 
-                            if (prefs.theme) {
-                                setTheme(prefs.theme);
-                                localStorage.setItem('theme', prefs.theme);
-                            }
-                            if (prefs.colorTheme) {
-                                setColorTheme(prefs.colorTheme);
-                                localStorage.setItem('color_theme', prefs.colorTheme);
-                            }
-                            if (prefs.ambientLight !== undefined) {
-                                setAmbientLight(prefs.ambientLight);
-                                localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
-                            }
-                            if (prefs.showClipboardEvents !== undefined) {
-                                setShowClipboardEvents(prefs.showClipboardEvents);
-                                localStorage.setItem('show_clipboard_events', prefs.showClipboardEvents ? 'true' : 'false');
-                            }
-                            if (prefs.canvasLinksEnabled !== undefined) {
-                                setCanvasLinksEnabled(prefs.canvasLinksEnabled);
-                                localStorage.setItem('canvas_links_enabled', prefs.canvasLinksEnabled ? 'true' : 'false');
-                            }
-                            if (prefs.faviconType !== undefined) {
-                                setFaviconType(prefs.faviconType);
-                                localStorage.setItem('favicon_type', prefs.faviconType);
-                            }
+                        if (prefs.theme) {
+                            setTheme(prefs.theme);
+                            localStorage.setItem('theme', prefs.theme);
+                        }
+                        if (prefs.customAccent) {
+                            setCustomAccent(prefs.customAccent);
+                            localStorage.setItem('custom_accent_color', prefs.customAccent);
+                        }
+                        if (prefs.colorTheme) {
+                            setColorTheme(prefs.colorTheme);
+                            localStorage.setItem('color_theme', prefs.colorTheme);
+                        }
+                        if (prefs.ambientLight !== undefined) {
+                            setAmbientLight(prefs.ambientLight);
+                            localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
+                        }
+                        if (prefs.showClipboardEvents !== undefined) {
+                            setShowClipboardEvents(prefs.showClipboardEvents);
+                            localStorage.setItem('show_clipboard_events', prefs.showClipboardEvents ? 'true' : 'false');
+                        }
+                        if (prefs.canvasLinksEnabled !== undefined) {
+                            setCanvasLinksEnabled(prefs.canvasLinksEnabled);
+                            localStorage.setItem('canvas_links_enabled', prefs.canvasLinksEnabled ? 'true' : 'false');
+                        }
+                        if (prefs.customSubjectColours !== undefined) {
+                            setCustomSubjectColoursMap(prefs.customSubjectColours);
+                        }
+                        const look = normalizeUiLook(prefs.uiLook);
+                        applyUiLook(look);
+                        setUiLook(look);
+                        localStorage.setItem('look', look);
+                        if (prefs.dashboardLayoutMobile) {
+                            localStorage.setItem('dashboard_layout_mobile', JSON.stringify(prefs.dashboardLayoutMobile));
+                        }
+                        if (prefs.dashboardLayoutDesktop) {
+                            localStorage.setItem('dashboard_layout_desktop', JSON.stringify(prefs.dashboardLayoutDesktop));
+                        }
 
-                            if (prefs.dashboardLayoutMobile) {
-                                localStorage.setItem('dashboard_layout_mobile', JSON.stringify(prefs.dashboardLayoutMobile));
-                            }
-                            if (prefs.dashboardLayoutDesktop) {
-                                localStorage.setItem('dashboard_layout_desktop', JSON.stringify(prefs.dashboardLayoutDesktop));
-                            }
-
-                            if (prefs.clockWidgetFormat) {
-                                localStorage.setItem('clock_widget_format', prefs.clockWidgetFormat);
-                            }
-                            if (prefs.scratchpadContent !== undefined) {
-                                localStorage.setItem('scratchpad_content', prefs.scratchpadContent);
-                            }
-                            if (prefs.transitWidgetStop) {
-                                localStorage.setItem('transit_widget_stop', prefs.transitWidgetStop);
-                            }
+                        if (prefs.clockWidgetFormat) {
+                            localStorage.setItem('clock_widget_format', prefs.clockWidgetFormat);
+                        }
+                        if (prefs.scratchpadContent !== undefined) {
+                            localStorage.setItem('scratchpad_content', prefs.scratchpadContent);
+                        }
+                        if (prefs.transitWidgetStop) {
+                            localStorage.setItem('transit_widget_stop', prefs.transitWidgetStop);
                         }
                         syncPreferencesToServer.current = true;
                     }).catch(e => {
@@ -975,7 +999,13 @@ function App() {
 
             } catch (error) {
                 console.error(error);
-                if (isAuthCallback || !user) setAuthError(authErrorMessage(error));
+                if (isStagingAccessDenied(error)) {
+                    clearStagingAuthSession();
+                    setUser(null);
+                    setAuthError(authErrorMessage(error));
+                } else if (isAuthCallback || !user) {
+                    setAuthError(authErrorMessage(error));
+                }
             } finally {
                 setAuthInProgress(false);
                 setLoading(false);
@@ -1005,19 +1035,54 @@ function App() {
         const provisionalDay = startDay || new Date();
         (async () => {
             try {
+                const sessionsPromise = showClipboardEvents && user.studentId
+                    ? loadClipboardSessions()
+                    : Promise.resolve(initialClipboardSessions);
                 const { date } = await fetchNextSchoolDay();
-                const sessions = showClipboardEvents && user.studentId ? await loadClipboardSessions() : [];
-                const openDay = weekendClipboardDay(date, sessions);
+                const openDay = weekendClipboardDay(date, initialClipboardSessions);
                 setDefaultDate(openDay);
                 setViewDate(current => (
                     !userSelectedViewDate.current && isSameDay(current, provisionalDay)
                         ? openDay
                         : current
                 ));
+                setSchoolDayResolved(true);
+
+                const sessions = await sessionsPromise;
+                const updatedOpenDay = weekendClipboardDay(date, sessions);
+                if (isSameDay(updatedOpenDay, openDay)) return;
+                setDefaultDate(updatedOpenDay);
+                setViewDate(current => (
+                    !userSelectedViewDate.current && isSameDay(current, openDay)
+                        ? updatedOpenDay
+                        : current
+                ));
             } catch (err) {
                 console.warn('Could not work out the next school day', err);
+                setSchoolDayResolved(true);
             }
         })();
+    }, [user]);
+
+    useEffect(() => {
+        if (!user) return;
+
+        const refreshWhenNeeded = () => {
+            const expiry = Number(localStorage.getItem('sbhs_token_expiry'));
+            if (!Number.isFinite(expiry) || expiry <= Date.now() + 15 * 60 * 1000) {
+                refreshAccessToken({ forced: true }).catch(err => {
+                    console.warn('Could not refresh the session in the background', err);
+                });
+            }
+        };
+
+        refreshWhenNeeded();
+        const timer = setInterval(refreshWhenNeeded, 5 * 60 * 1000);
+        document.addEventListener('visibilitychange', refreshWhenNeeded);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', refreshWhenNeeded);
+        };
     }, [user]);
 
     useEffect(() => {
@@ -1149,7 +1214,9 @@ function App() {
     }, [user?.studentId, showClipboardEvents, clipboardSessions, viewDate]);
 
     const viewKey = format(viewDate, 'yyyy-MM-dd');
-    const dayTimetable = peekDayTimetable(viewDate) || (timetableKey === viewKey ? timetable : null);
+    const dayTimetable = schoolDayResolved
+        ? (peekDayTimetable(viewDate) || (timetableKey === viewKey ? timetable : null))
+        : null;
 
     const nextDay = () => setViewDateFromUser(d => addDays(d, 1));
     const prevDay = () => setViewDateFromUser(d => addDays(d, -1));
@@ -1281,7 +1348,6 @@ function App() {
                     <LandingPage
                         authError={authError}
                         clearAuthError={() => setAuthError(null)}
-                        festiveAmbient={festiveAmbient}
                     />
                 </Suspense>
             </div>
@@ -1303,8 +1369,14 @@ function App() {
                     theme={theme}
                     toggleTheme={toggleTheme}
                     onOpenPalette={() => setPaletteOpen(true)}
+                    onOpenPaletteFocus={() => {
+                        setPaletteFocusOnOpen(true);
+                        setPaletteOpen(true);
+                    }}
                     isOffline={isOffline}
                     usingCachedData={usingCachedData}
+                    reauthRequired={reauthRequired}
+                    onLogin={() => performLogin()}
                     buildNotes={hiddenPages.includes('build-notes') ? [] : buildNotes}
                     adminNotices={adminNotices}
                     onOpenBuildNotes={() => setCurrentView('build-notes')}
@@ -1533,6 +1605,10 @@ function App() {
                                 <CanvasLinksView onBack={() => setCurrentView('profile')} timetableData={timetable} completeTimetable={completeTimetable} />
                             )}
 
+                            {currentView === 'subject-colours' && (
+                                <SubjectColoursView onBack={() => setCurrentView('profile')} onColoursChange={() => savePreferences()} />
+                            )}
+
                             {currentView === 'build-notes' && (
                                 <BuildNotesView onBack={() => setCurrentView('profile')} />
                             )}
@@ -1550,15 +1626,14 @@ function App() {
                                     setTheme={setTheme}
                                     colorTheme={colorTheme}
                                     setColorTheme={setColorTheme}
-                                    ambientLight={ambientLight}
-                                    setAmbientLight={setAmbientLight}
-                                    festiveAmbient={festiveAmbient}
+                                    customAccent={customAccent}
+                                    setCustomAccent={setCustomAccent}
                                     showClipboardEvents={showClipboardEvents}
                                     setShowClipboardEvents={setShowClipboardEvents}
                                     canvasLinksEnabled={canvasLinksEnabled}
                                     setCanvasLinksEnabled={setCanvasLinksEnabled}
-                                    faviconType={faviconType}
-                                    setFaviconType={handleFaviconTypeChange}
+                                    uiLook={uiLook}
+                                    setUiLook={setUiLook}
                                     onSignOut={logout}
                                     setView={setCurrentView}
                                 />
@@ -1581,6 +1656,8 @@ function App() {
             <CommandPalette
                 open={paletteOpen}
                 onClose={() => setPaletteOpen(false)}
+                focusOnOpen={paletteFocusOnOpen}
+                onFocusHandled={() => setPaletteFocusOnOpen(false)}
                 {...buildCommands({
                     user,
                     setView: setCurrentView,

@@ -78,6 +78,9 @@ const SheetBody = ({ session, onClose, still }) => {
 
             <dl className="nf-pop__rows">
                 <Row label="When"><span className="tnum">{when}</span></Row>
+                {session.arrivalTime && (
+                    <Row label="Arrive at"><span className="tnum">{session.arrivalTime}</span></Row>
+                )}
                 <Row label="Where">
                     {location?.name || location?.address ? (
                         <>
@@ -108,14 +111,17 @@ const SheetBody = ({ session, onClose, still }) => {
                         {session.round && <small>{session.round}</small>}
                     </Row>
                 )}
+                {session.staff?.length > 0 && (
+                    <Row label="Staff">{session.staff.join(', ')}</Row>
+                )}
                 {session.team && (
                     <Row label="Team">
                         {session.team}
                         {session.teamMembers?.length > 0 && <small>{session.teamMembers.join(', ')}</small>}
                     </Row>
                 )}
-                {session.staff?.length > 0 && (
-                    <Row label="Staff">{session.staff.join(', ')}</Row>
+                {session.assignedStaff?.length > 0 && (
+                    <Row label="Staff">{session.assignedStaff.map(member => member.name).join(', ')}</Row>
                 )}
                 {session.notes && <Row label="Notes"><span className="nf-pop__notes">{session.notes}</span></Row>}
             </dl>

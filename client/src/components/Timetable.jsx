@@ -5,9 +5,10 @@ import { MotionConfig, motion } from 'framer-motion';
 import { format, getDay } from 'date-fns';
 import { applyPeriodVariations, describeClass, indexSubjects, isBreakBell, isBreakStylePeriod, isSportOrScripturePeriod, resolveRoutineBells, subjectInk, formatTime12Hour } from '../utils/timetable';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
-import { Hl, useNoteFlowFonts } from './study/noteflow';
+import { useNoteFlowFonts } from './study/noteflow';
 import { SessionLine, SessionSheet, dayKeyOf, endOf, startOf } from './clipboard/sessions';
 import { termsPage, closureLabel } from '../services/pageData';
+import { fetchDateInfo } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
 
 const SessionRow = ({ session, isPast, index, onOpen }) => {
@@ -41,7 +42,7 @@ const CycleCell = ({ classInfo, onSelect }) => {
             onClick={onSelect}
             title={name}
             {...(colour ? subjectInk(colour) : {})}
-            className={`press press-soft relative flex min-h-[3rem] flex-col items-start justify-center rounded-xl border px-1.5 py-1 md:flex-row md:items-center md:py-2 ${colour ? 'subject-bar pl-[18px] md:pl-5 md:pr-2.5' : 'md:px-2.5'} text-left cursor-pointer transition-all duration-200 ${
+            className={`press press-soft relative flex min-h-[3rem] flex-col items-start justify-center rounded-xl border px-1.5 py-1 md:flex-row md:items-center md:py-2 ${colour ? 'subject-bar cycle-cell-subject-bar pl-[18px] md:pl-5 md:pr-2.5' : 'md:px-2.5'} text-left cursor-pointer transition-all duration-200 ${
                 isSelected
                     ? 'bg-accent/10 border-accent/40 shadow-sm'
                 : `bg-zinc-900/[0.018] dark:bg-white/[0.018] border-zinc-900/[0.06] dark:border-white/[0.06] hover:bg-zinc-900/[0.035] dark:hover:bg-white/[0.035] ${isDimmed ? 'opacity-35 grayscale hover:opacity-90 hover:grayscale-0' : ''}`
@@ -58,12 +59,10 @@ const CycleCell = ({ classInfo, onSelect }) => {
     );
 };
 
-const DaySkeleton = () => (
-    <ol className="-mx-3 space-y-1.5" aria-busy="true" aria-label="Loading timetable">
-        {Array.from({ length: 6 }, (_, i) => (
-            <li key={i} className="ml-[4.75rem] h-10 sm:h-12 rounded-xl border border-zinc-900/[0.06] bg-zinc-900/[0.025] dark:border-white/[0.06] dark:bg-white/[0.035] animate-pulse-subtle" />
-        ))}
-    </ol>
+const DayLoader = () => (
+    <div className="flex min-h-48 items-center justify-center" role="status" aria-label="Loading timetable">
+        <span className="h-7 w-7 rounded-full border-[3px] border-accent/25 border-t-accent animate-spin" />
+    </div>
 );
 
 const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode = 'daily', showNow = true, clipboardSessions = [], date, calendarEvents = [] }) => {
@@ -80,6 +79,9 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     }, []);
 
     const { data: terms } = useCachedLoad(termsPage().key, termsPage().load);
+    const todayKey = format(currentTime, 'yyyy-MM-dd');
+    const todayDateInfoKey = viewMode === 'cycle' ? `school-day:${todayKey}` : null;
+    const { data: todayDateInfo } = useCachedLoad(todayDateInfoKey, () => fetchDateInfo(currentTime));
 
     const resolvedCompleteTimetable = completeTimetable || (() => {
         try {
@@ -89,10 +91,9 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         }
     })();
 
-    if (viewMode === 'cycle' && !resolvedCompleteTimetable) return <DaySkeleton />;
-    if (viewMode === 'daily' && !timetableData) return <DaySkeleton />;
+    if (viewMode === 'cycle' && !resolvedCompleteTimetable) return <DayLoader />;
+    if (viewMode === 'daily' && !timetableData) return <DayLoader />;
 
-    const todayKey = format(currentTime, 'yyyy-MM-dd');
     const viewedKey = date ? format(date, 'yyyy-MM-dd') : (timetableData?.date || todayKey);
     const viewedDate = date || new Date(`${viewedKey}T00:00`);
 
@@ -348,8 +349,10 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             return { label, dayNums };
         });
 
-        const todayDow = getDay(new Date());
-        const currentDayIndex = todayDow >= 1 && todayDow <= 5 ? todayDow - 1 : -1;
+        const cycleDayNumber = Number(todayDateInfo?.[todayKey]?.dayNumber);
+        const currentCycleDayNumber = Number.isInteger(cycleDayNumber) && cycleDayNumber > 0
+            ? cycleDayNumber
+            : null;
 
         const allDayNums = weeks.flatMap(w => w.dayNums);
 
@@ -444,8 +447,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                                             <tr className="bg-m-panel border-b border-m-line">
                                                 {days.map((day, dayIndex) => (
                                                     <th key={day} className="px-0.5 py-2 sm:px-4 sm:py-3 text-center sm:text-left text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-[0.06em] sm:tracking-[0.1em]">
-                                                        {currentDayIndex === dayIndex
-                                                            ? <Hl>{day.slice(0, 3)}</Hl>
+                                                        {currentCycleDayNumber === week.dayNums[dayIndex]
+                                                            ? <span className="text-accent rounded px-1">{day.slice(0, 3)}</span>
                                                             : day.slice(0, 3)}
                                                     </th>
                                                 ))}

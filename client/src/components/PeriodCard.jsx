@@ -96,9 +96,9 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
                             Now
                         </motion.span>
                     ) : null}
-                    {isCurrent && fullTeacher && <span aria-hidden className="hidden text-zinc-300 dark:text-zinc-600 sm:inline">·</span>}
+                    {isCurrent && fullTeacher && <span aria-hidden className={`hidden text-zinc-300 dark:text-zinc-600 sm:inline ${room ? 'period-card-inline-teacher-separator' : ''}`}>·</span>}
                     {fullTeacher && (
-                        <span className={`truncate hidden sm:inline ${room ? 'lg:hidden' : 'lg:inline'} lg:max-w-[15rem] ${isSubstituted ? 'px-1.5 py-0.5 rounded-md change-highlight' : ''}`}>
+                        <span className={`truncate hidden sm:inline ${room ? 'lg:hidden period-card-inline-teacher' : 'lg:inline'} lg:max-w-[15rem] ${isSubstituted ? 'px-1.5 py-0.5 rounded-md change-highlight' : ''}`}>
                             {fullTeacher === 'No teacher' ? null : fullTeacher}
                         </span>
                     )}
@@ -116,7 +116,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
                 <div className="shrink-0 text-right leading-tight">
                     <div className="flex items-center gap-[10px] justify-end sm:gap-3">
                         {fullTeacher && (
-                            <span className={`text-[12px] text-zinc-500 dark:text-zinc-400 sm:hidden lg:inline ${isSubstituted ? 'px-1 py-0.5 rounded-md change-highlight' : ''}`}>
+                            <span className={`period-card-room-teacher text-[12px] text-zinc-500 dark:text-zinc-400 sm:hidden lg:inline ${isSubstituted ? 'px-1 py-0.5 rounded-md change-highlight' : ''}`}>
                                 {fullTeacher === 'No teacher' ? null : fullTeacher}
                             </span>
                         )}
@@ -136,7 +136,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
             transition={{ delay: enterDelay(routineIndex), scale: { duration: 0.8, ease: [0.2, 0.8, 0.2, 1] } }}
             className={`group relative ml-[4.75rem] rounded-xl border border-zinc-900/[0.06] dark:border-white/[0.06] ${colour ? 'subject-bar' : ''} ${justStarted ? 'period-start' : ''} ${isCurrent ? 'period-card-current' : 'period-card-surface'}`}
         >
-            <span className={`absolute -left-[4rem] top-1/2 -translate-y-1/2 w-[3.25rem] text-right text-[12px] tabular-nums ${isCurrent ? 'font-medium text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'}`}>{formatTime12Hour(bell.time)}</span>
+            <span className={`absolute -left-[4.125rem] top-1/2 -translate-y-1/2 w-[3.25rem] text-right text-[12px] tabular-nums sm:-left-[4rem] ${isCurrent ? 'font-medium text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'}`}>{formatTime12Hour(bell.time)}</span>
             {!colour && isCurrent && (
                 <span aria-hidden className="absolute -left-1 top-2 bottom-2 w-[3px] rounded-full bg-accent" />
             )}

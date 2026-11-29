@@ -4,6 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Synchron</title>
+    <script>
+      if (window.location.hostname === 'staging.synchron.work') document.title = 'S-Staging';
+    </script>
+    <script>
+      // "Paper" look (NoteFlow x Synchron), default at staging. Settings can switch looks; ?look=paper /
+      // ?look=synchron also selects one anywhere else. Choices are remembered per browser.
+      (function () {
+        try {
+          var q = new URLSearchParams(window.location.search).get('look');
+          if (q === 'paper' || q === 'synchron') localStorage.setItem('look', q);
+          var look = localStorage.getItem('look');
+          if (!look && window.location.hostname === 'staging.synchron.work') look = 'paper';
+          if (look !== 'paper') return;
+          document.documentElement.setAttribute('data-look', 'paper');
+          var link = document.createElement('link');
+          link.id = 'paper-fonts';
+          link.rel = 'stylesheet';
+          link.href = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&display=swap';
+          document.head.appendChild(link);
+        } catch (e) {}
+      })();
+    </script>
     <meta name="description" content="Synchron is an offline-enabled, installable all-in-one app for SBHS. It is a hub to access your timetable, calendar, Clipboard and awards as well as Canvas links." />
     <link rel="canonical" href="https://synchron.work/" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -58,40 +80,6 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16-light.png" media="(prefers-color-scheme: light)">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16-dark.png" media="(prefers-color-scheme: dark)">
     <link id="app-favicon" rel="icon" type="image/png" sizes="512x512" href="/synchron-ring-warm-icon.png">
-    <script>
-      try {
-        var atom = localStorage.getItem('favicon_type') === 'atom';
-        var ICON_PREFIXES = ['apple-icon-', 'apple-touch-icon.png', 'android-icon-', 'maskable-icon-', 'ms-icon-', 'favicon', 'icon-', 'manifest.json'];
-        function mapIconHref(href) {
-          if (!href || href.charAt(0) !== '/') return href;
-          var path = href.slice(1), isAtom = path.indexOf('atom-') === 0;
-          if (isAtom) path = path.slice(5);
-          var known = ICON_PREFIXES.some(function (p) { return path === p || path.indexOf(p) === 0; });
-          if (!known || isAtom === atom) return href;
-          return (atom ? '/atom-' : '/') + path;
-        }
-        var appIcon = document.getElementById('app-favicon');
-        document.querySelectorAll('link[rel="icon"]:not(#app-favicon), link[rel="shortcut icon"], link[rel="apple-touch-icon"][href^="http"]').forEach(function (l) {
-          if (l.dataset.favMedia === undefined) l.dataset.favMedia = l.getAttribute('media') || '';
-          if (atom) {
-            if (l.dataset.favMedia) l.setAttribute('media', l.dataset.favMedia);
-            else l.removeAttribute('media');
-          } else {
-            l.setAttribute('media', 'not all');
-          }
-        });
-        if (appIcon) {
-          if (atom) appIcon.setAttribute('media', 'not all');
-          else appIcon.removeAttribute('media');
-        }
-        document.querySelectorAll('link[href^="/"], meta[name="msapplication-TileImage"]').forEach(function (el) {
-          var attr = el.tagName === 'META' ? 'content' : 'href';
-          var v = el.getAttribute(attr);
-          var nv = mapIconHref(v);
-          if (nv !== v) el.setAttribute(attr, nv);
-        });
-      } catch (e) {}
-    </script>
     <script>
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();

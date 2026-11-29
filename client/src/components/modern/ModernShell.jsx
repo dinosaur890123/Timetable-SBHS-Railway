@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-    Home, CalendarDays, Newspaper, Award, Clipboard, Settings,
+    Home, CalendarDays, Newspaper, Award, Clipboard, Settings, Mail,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
     CornerDownLeft, WifiOff, Database, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
@@ -18,7 +18,8 @@ export const VIEW_LABELS = {
     feedback: 'Feedback',
     'canvas-links': 'Canvas Links',
     'build-notes': 'Build Notes',
-    admin: 'Admin'
+    admin: 'Admin',
+    'subject-colours': 'Subject Colours'
 };
 
 const monoMask = {
@@ -41,7 +42,8 @@ const CanvasIcon = ({ size = 16, className = '' }) => (
 
 const QUICK_LINKS = [
     { id: 'link-portal', label: 'Student Portal', icon: Globe, href: 'https://student.sbhs.net.au' },
-    { id: 'link-canvas', label: 'Canvas', icon: CanvasIcon, href: 'https://canvas.sbhs.net.au' }
+    { id: 'link-canvas', label: 'Canvas', icon: CanvasIcon, href: 'https://canvas.sbhs.net.au' },
+    { id: 'link-gmail', label: 'Gmail', icon: Mail, href: 'https://mail.google.com/a/student.sbhs.nsw.edu.au' }
 ];
 
 const buildNavGroups = (isAdmin, hiddenPages = []) => {
@@ -68,12 +70,19 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
                 { id: 'profile', icon: Settings },
                 { id: 'feedback', icon: MessageSquare },
                 ...(isAdmin ? [{ id: 'admin', icon: ShieldCheck }] : [])
-            ].filter(item => !hiddenPages.includes(item.id))
+            ].filter(item => item.id === 'admin' || !hiddenPages.includes(item.id))
         }
     ];
 };
 
 const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] || ''}`.toUpperCase() || 'S';
+
+const IS_STAGING_HOST = typeof window !== 'undefined' && window.location.hostname === 'staging.synchron.work';
+export const StagingBadge = ({ className = '' }) => IS_STAGING_HOST ? (
+    <span className={`inline-flex shrink-0 items-center rounded-full border border-amber-500/20 bg-amber-500/[0.08] px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300 ${className}`}>
+        Staging
+    </span>
+) : null;
 
 export const BrandMark = ({ className = '' }) => (
     <div className={`relative w-7 h-7 ${className}`}>
@@ -87,7 +96,7 @@ export const BrandMark = ({ className = '' }) => (
 );
 
 export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) => {
-    const groups = buildNavGroups(user?.role === 'Admin', hiddenPages);
+    const groups = buildNavGroups(user?.role === 'Admin', hiddenPages).filter(group => group.items.length > 0);
     const plan = [user?.yearGroup ? `Year ${user.yearGroup}` : null, user?.role === 'Admin' ? 'Admin' : null]
         .filter(Boolean).join(' · ') || 'Student';
 
@@ -103,14 +112,12 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
             <button onClick={() => setView('home')} className="flex items-center gap-2.5 px-2.5 py-1.5 mb-5 text-left">
                 <BrandMark />
                 <span className="text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-white">Synchron</span>
+                <StagingBadge className="hidden md:inline-flex" />
             </button>
 
-            <nav className="flex-1 overflow-y-auto -mx-1 px-1 space-y-5">
-                {groups.map(group => (
-                    <div key={group.label}>
-                        <div className="px-2.5 mb-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
-                            {group.label}
-                        </div>
+            <nav className="flex-1 overflow-y-auto -mx-1 px-1">
+                {groups.map((group, index) => (
+                    <div key={group.label} className={index > 0 ? 'mt-3 border-t border-zinc-900/[0.07] pt-3 dark:border-white/[0.07]' : ''}>
                         <ul className="space-y-0.5">
                             {group.items.map(({ id, icon: Icon, href, label }) => {
                                 if (href) {
@@ -134,6 +141,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                     <li key={id}>
                                         <button
                                             onClick={() => setView(id)}
+                                            aria-current={active ? 'page' : undefined}
                                             className={`group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors ${active
                                                 ? 'text-zinc-900 dark:text-white'
                                                 : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]'
@@ -143,7 +151,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                                 <motion.span
                                                     layoutId="m-nav-active"
                                                     transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                                                    className="absolute inset-0 rounded-lg bg-white dark:bg-white/[0.06] border border-zinc-900/[0.07] dark:border-white/[0.06] shadow-[0_1px_2px_rgb(0_0_0/0.05)]"
+                                                    className="absolute inset-0 rounded-lg bg-white dark:bg-white/[0.12] border border-zinc-900/[0.07] dark:border-white/[0.12] shadow-[0_1px_2px_rgb(0_0_0/0.05)]"
                                                 />
                                             )}
                                             <Icon size={16} strokeWidth={active ? 2.1 : 1.8} className={`relative shrink-0 ${active ? 'text-accent' : ''}`} />
@@ -165,7 +173,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                     {initialsOf(user)}
                 </span>
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
+                    <span className="block whitespace-normal break-words text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
                         {user?.givenName} {user?.surname}
                     </span>
                     <span className="block truncate font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
@@ -180,15 +188,15 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
 const IconButton = ({ children, className = '', ...props }) => (
     <button
         {...props}
-        className={`w-8 h-8 grid place-items-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors ${className}`}
+        className={`w-8 h-8 inline-flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors ${className}`}
     >
         {children}
     </button>
 );
 
 export const ModernTopbar = ({
-    currentView, setView, theme, toggleTheme, onOpenPalette,
-    isOffline, usingCachedData,
+    currentView, setView, theme, toggleTheme, onOpenPalette, onOpenPaletteFocus,
+    isOffline, usingCachedData, reauthRequired, onLogin,
     buildNotes = [], adminNotices = [], onOpenBuildNotes, onOpenCanvasLinks, onOpenAdmin
 }) => {
     const status = isOffline
@@ -217,28 +225,32 @@ export const ModernTopbar = ({
                         </motion.span>
                     </AnimatePresence>
                 </h1>
+                <StagingBadge className="md:hidden" />
             </div>
 
             <div className="flex items-center gap-1.5">
-                <button
-                    onClick={onOpenPalette}
-                    className="hidden sm:flex items-center gap-2 h-8 w-64 pl-2.5 pr-1.5 rounded-lg border border-m-line bg-m-card text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors text-[13px]"
-                >
-                    <Search size={14} />
-                    <span className="flex-1 text-left">Search</span>
-                    <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">Ctrl K</kbd>
-                </button>
-                <span className="hidden lg:flex items-center gap-1.5 px-2 text-xs text-zinc-400" title={status.label}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                    {status.label}
-                </span>
-                {status.icon && (
-                    <span className="lg:hidden text-amber-500 px-1" title={status.label}><status.icon size={14} /></span>
+                {!isOffline && reauthRequired ? (
+                    <button
+                        type="button"
+                        onClick={onLogin}
+                        aria-label="Sign in again for the latest data"
+                        title="Your session has expired. Sign in again for the latest data."
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300 transition-colors"
+                    >
+                        <Database size={15} />
+                        <span className="hidden sm:inline text-xs font-medium">Log in for latest info</span>
+                    </button>
+                ) : (
+                    <>
+                        <span className="hidden lg:flex items-center gap-1.5 px-2 text-xs text-zinc-400" title={status.label}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
+                            {status.label}
+                        </span>
+                        {status.icon && (
+                            <span className="lg:hidden text-amber-500 px-1" title={status.label}><status.icon size={14} /></span>
+                        )}
+                    </>
                 )}
-
-                <IconButton onClick={onOpenPalette} className="sm:hidden" aria-label="Search">
-                    <Search size={16} />
-                </IconButton>
 
                 <CanvasLinkNotifications
                     buildNotes={buildNotes}
@@ -262,7 +274,7 @@ export const ModernTopbar = ({
                         </motion.span>
                     </AnimatePresence>
                 </IconButton>
-                <IconButton onClick={() => setView('profile')} className="md:hidden" aria-label="Settings">
+                <IconButton onClick={() => setView(currentView === 'profile' ? 'home' : 'profile')} className="md:hidden" aria-label="Settings">
                     <Settings size={16} />
                 </IconButton>
             </div>
@@ -316,17 +328,29 @@ export const ModernDock = ({ currentView, setView, onOpenPalette, hiddenPages = 
     );
 };
 
-export const CommandPalette = ({ open, onClose, commands, quickActions = [] }) => {
+export const CommandPalette = ({ open, onClose, commands, quickActions = [], focusOnOpen = false, onFocusHandled }) => {
     const [query, setQuery] = useState('');
     const [activeIndex, setActiveIndex] = useState(0);
+    const [isMobile, setIsMobile] = useState(false);
     const inputRef = useRef(null);
     const listRef = useRef(null);
 
+    useEffect(() => {
+        const mq = window.matchMedia('(max-width: 639px), (pointer: coarse)');
+        const update = () => setIsMobile(mq.matches);
+        update();
+        mq.addEventListener('change', update);
+        return () => mq.removeEventListener('change', update);
+    }, []);
+
     const filtered = useMemo(() => {
-        const searchQuery = query.trim().toLowerCase();
-        if (!searchQuery) return commands;
-        return commands.filter(c => `${c.label} ${c.group} ${c.keywords || ''}`.toLowerCase().includes(searchQuery));
-    }, [commands, query]);
+        const searchQuery = isMobile ? '' : query.trim().toLowerCase();
+        const pool = isMobile
+            ? commands.filter(c => c.group === 'Admin' || c.group === 'Actions' || c.group === 'Account')
+            : commands;
+        if (!searchQuery) return pool;
+        return pool.filter(c => `${c.label} ${c.group} ${c.keywords || ''}`.toLowerCase().includes(searchQuery));
+    }, [commands, query, isMobile]);
 
     const items = filtered;
 
@@ -334,8 +358,12 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [] }) =
         if (open) {
             setQuery('');
             setActiveIndex(0);
+            if (focusOnOpen) {
+                requestAnimationFrame(() => inputRef.current?.focus());
+                onFocusHandled?.();
+            }
         }
-    }, [open]);
+    }, [open, focusOnOpen]);
 
     useEffect(() => {
         setActiveIndex(0);
@@ -381,7 +409,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [] }) =
         <AnimatePresence>
             {open && (
                 <motion.div
-                    className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]"
+                    className={`fixed inset-0 z-[60] flex justify-center px-4 ${isMobile ? 'items-center' : 'items-start pt-[12vh]'}`}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
@@ -398,16 +426,27 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [] }) =
                         className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-m-line bg-m-card m-shadow-lg"
                     >
                         <div className="flex items-center gap-2.5 px-4 h-12 border-b border-m-line">
-                            <Search size={16} className="text-zinc-400 shrink-0" />
-                            <input
-                                ref={inputRef}
-                                value={query}
-                                onChange={(e) => setQuery(e.target.value)}
-                                onKeyDown={handleKeyDown}
-                                placeholder="Jump to a page or run a command…"
-                                className="flex-1 bg-transparent border-0 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus-visible:outline-none"
-                            />
-                            <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">Esc</kbd>
+                            {isMobile ? (
+                                <span className="flex-1 text-sm font-medium text-zinc-700 dark:text-zinc-200">Commands</span>
+                            ) : (
+                                <>
+                                    <Search size={16} className="text-zinc-400 shrink-0" />
+                                    <input
+                                        ref={inputRef}
+                                        data-bare
+                                        value={query}
+                                        onChange={(e) => setQuery(e.target.value)}
+                                        onKeyDown={handleKeyDown}
+                                        placeholder="Jump to a page or run a command…"
+                                        className="flex-1 bg-transparent border-0 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus-visible:outline-none"
+                                    />
+                                </>
+                            )}
+                            {isMobile ? (
+                                <button type="button" onClick={onClose} className="text-xs text-zinc-500">Close</button>
+                            ) : (
+                                <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">Esc</kbd>
+                            )}
                         </div>
                         {quickActions.length > 0 && !query && (
                             <div className="flex gap-2 px-4 py-3 border-b border-m-line">
@@ -418,10 +457,10 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [] }) =
                                             onClose();
                                             action.run();
                                         }}
-                                        className="group flex-1 aspect-square flex flex-col items-center justify-center gap-1.5 rounded-xl border border-m-line bg-m-card hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] transition-colors"
+                                        className="group flex-1 min-h-[72px] flex flex-col items-center justify-center gap-1.5 px-1 py-2 rounded-xl border border-m-line bg-m-card hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] transition-colors"
                                     >
                                         <action.icon size={20} className="text-zinc-600 dark:text-zinc-300 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors" />
-                                        <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors text-center leading-tight">
+                                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors text-center leading-snug">
                                             {action.label}
                                         </span>
                                     </button>
@@ -468,23 +507,22 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [] }) =
 
 export const buildCommands = ({ user, setView, theme, toggleTheme, onSignOut, hiddenPages = [] }) => {
     const quickActions = [
-        { id: 'quick-awards', label: 'Awards', icon: Award, run: () => setView('awards') },
         { id: 'quick-calendar', label: 'Calendar', icon: CalendarDays, run: () => setView('calendar') },
         { id: 'quick-portal', label: 'Student Portal', icon: Globe, run: () => window.open('https://student.sbhs.net.au', '_blank', 'noopener') },
-        { id: 'quick-canvas', label: 'Canvas', icon: CanvasIcon, run: () => window.open('https://canvas.sbhs.net.au', '_blank', 'noopener') }
+        { id: 'quick-canvas', label: 'Canvas', icon: CanvasIcon, run: () => window.open('https://canvas.sbhs.net.au', '_blank', 'noopener') },
+        { id: 'quick-gmail', label: 'Gmail', icon: Mail, run: () => window.open('https://mail.google.com/a/student.sbhs.nsw.edu.au', '_blank', 'noopener') }
     ].filter(action => {
-        if (action.id === 'quick-awards') return !hiddenPages.includes('awards') && hiddenPages.includes('notes');
         if (action.id === 'quick-calendar') return !hiddenPages.includes('calendar');
         return true;
     });
 
     const navCommands = buildNavGroups(user?.role === 'Admin', hiddenPages)
         .flatMap(g => g.items)
-        .filter(item => item.id !== 'link-portal' && item.id !== 'link-canvas')
+        .filter(item => item.id !== 'link-portal' && item.id !== 'link-canvas' && item.id !== 'link-gmail')
         .sort((a, b) => Boolean(a.href) - Boolean(b.href))
         .map(item => ({
             id: `nav-${item.id}`,
-            group: item.href ? 'Links' : 'Go to',
+            group: item.id === 'admin' ? 'Admin' : item.href ? 'Links' : 'Go to',
             label: item.label || VIEW_LABELS[item.id],
             icon: item.icon,
             run: item.href ? () => window.open(item.href, '_blank', 'noopener') : () => setView(item.id)
@@ -531,12 +569,17 @@ export const buildCommands = ({ user, setView, theme, toggleTheme, onSignOut, hi
     return { commands: [...navCommands, ...actionCommands], quickActions };
 };
 
-export const useModernShellEffects = (setPaletteOpen) => {
+export const useModernShellEffects = (setPaletteOpen, setPaletteFocusOnOpen) => {
     useEffect(() => {
         const handleKeyboardShortcut = (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
-                setPaletteOpen(prev => !prev);
+                const isMobile = window.matchMedia('(max-width: 639px), (pointer: coarse)').matches;
+                setPaletteOpen(prev => {
+                    const willOpen = !prev;
+                    setPaletteFocusOnOpen?.(willOpen && !isMobile);
+                    return willOpen;
+                });
             }
         };
 
@@ -555,5 +598,5 @@ export const useModernShellEffects = (setPaletteOpen) => {
             window.removeEventListener('keydown', handleKeyboardShortcut);
             document.removeEventListener('pointermove', handlePointerMove);
         };
-    }, [setPaletteOpen]);
+    }, [setPaletteOpen, setPaletteFocusOnOpen]);
 };

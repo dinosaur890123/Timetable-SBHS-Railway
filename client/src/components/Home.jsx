@@ -1,15 +1,38 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
-import { format, addDays, parseISO, getDay } from 'date-fns';
+import { ArrowRight, PictureInPicture2 } from 'lucide-react';
+import { format, addDays, parseISO } from 'date-fns';
 import { applyPeriodVariations, describeClass, isBreakBell, isBreakStylePeriod, resolveRoutineBells, subjectInk, formatTime12Hour } from '../utils/timetable';
+import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { fetchDayTimetable, fetchStudentAttendanceScanIn, peekDayTimetable } from '../services/api';
+import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
 
 const getMinutes = (timeStr) => {
     if (!timeStr) return 0;
     const [h, m] = timeStr.split(':').map(Number);
     return h * 60 + m;
+};
+
+const sydneyDateKey = (date) => {
+    const parts = new Intl.DateTimeFormat('en-AU', {
+        timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${values.year}-${values.month}-${values.day}`;
+};
+
+const sydneyClock = (date) => {
+    const parts = new Intl.DateTimeFormat('en-AU', {
+        timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    }).formatToParts(date);
+    return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+};
+
+const addDaysToKey = (dateKey, amount) => {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day + amount));
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 };
 
 const getGreeting = (hour) => {
@@ -166,11 +189,11 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
     }, [viewMode]);
 
     return (
-        <div className="relative flex items-center p-0.5 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06] mt-4 md:mt-0 md:shrink-0 w-fit md:w-auto">
+        <div className="paper-toggle-track relative flex items-center p-0.5 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06] mt-4 md:mt-0 md:shrink-0 w-fit md:w-auto">
             {pill && (
                 <span
                     aria-hidden="true"
-                    className="absolute rounded-md bg-white dark:bg-zinc-800 shadow-sm transition-all duration-200 ease-out pointer-events-none"
+                    className="paper-toggle-active absolute rounded-md bg-white dark:bg-white/[0.12] border border-zinc-900/[0.07] dark:border-white/[0.12] shadow-sm transition-all duration-200 ease-out pointer-events-none"
                     style={{ left: pill.left, width: pill.width, top: pill.top, height: pill.height }}
                 />
             )}
@@ -248,10 +271,12 @@ const ThenLine = ({ slot, prefix = 'Then' }) => slot && (
     <div className="mt-2.5 sm:mt-4 pt-2.5 sm:pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2 text-[13px] text-zinc-500 dark:text-zinc-400 min-w-0">
         <ArrowRight size={12} className="shrink-0" />
         <span className="shrink-0">{prefix}</span>
-        <SubjectDot colour={slot.period.colour} />
+        {!slot.isEndOfDay && <SubjectDot colour={slot.period.colour} />}
         <span className="min-w-0 flex-1 whitespace-normal break-words font-medium text-zinc-800 dark:text-zinc-200">
-            <span className="lg:hidden">{slot.period.title}</span>
-            <span className="hidden lg:inline">{slot.period.fullTitle || slot.period.title}</span>
+            {slot.isEndOfDay ? 'End of day' : <>
+                <span className="lg:hidden">{slot.period.title}</span>
+                <span className="hidden lg:inline">{slot.period.fullTitle || slot.period.title}</span>
+            </>}
         </span>
         <span className="ml-auto shrink-0 tabular-nums">{formatTime12Hour(slot.bell.time)}</span>
     </div>
@@ -289,7 +314,7 @@ const Countdown = ({ mins, caption }) => (
             <span className="sr-only">{formatCountdown(mins)}</span>
             <span aria-hidden><RollingText text={formatCountdown(mins)} /></span>
         </span>
-        <span className="text-xs sm:text-[13px] text-zinc-500">{caption}</span>
+        {caption && <span className="text-xs sm:text-[13px] text-zinc-500">{caption}</span>}
     </div>
 );
 
@@ -304,74 +329,190 @@ const Progress = ({ value, colour }) => (
 );
 
 const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey }) => {
+    const pipWinRef = useRef(null);
+    const [pipOpen, setPipOpen] = useState(false);
+
+    useEffect(() => {
+        return () => {
+            if (pipWinRef.current && !pipWinRef.current.closed) {
+                pipWinRef.current.close();
+            }
+        };
+    }, []);
+
     const clipboardSlots = buildClipboardSlots(clipboardSessions, dayKey);
     const allSlots = [...slots, ...clipboardSlots].sort((a, b) => a.startMin - b.startMin);
 
-    if (allSlots.length === 0) return null;
-
-    const dayStart = allSlots[0].startMin;
-    const dayEnd = allSlots[allSlots.length - 1].endMin;
-
-    if (!isLive || nowMin >= dayEnd) return null;
+    const dayStart = allSlots[0]?.startMin ?? 0;
+    const dayEnd = allSlots[allSlots.length - 1]?.endMin ?? 0;
+    const active = allSlots.length > 0 && isLive && nowMin < dayEnd;
 
     const slotTitle = (p) => {
         const raw = p?.fullTitle || p?.title || '';
         return /^sp[\s-]?\d*$/i.test(raw.trim()) ? 'Sport' : raw.replace(/\s*\d+$/, '');
     };
+    const countdownCaption = (slot) => {
+        if (!slot) return null;
+        if (slot.isEndOfDay) return 'until end of day';
+        return isClass(slot) ? 'until transition' : `until ${slotTitle(slot.period)}`;
+    };
 
-    if (nowMin < dayStart) {
-        const first = allSlots[0];
-        return (
-            <RailCard phase="before-school">
-                <RailLabel>Before school</RailLabel>
-                <Countdown
-                    mins={first.startMin - nowMin}
-                    caption={first.isBreak
-                        ? `until ${slotTitle(first.period)}`
-                        : first.isExtracurricular ? 'until first session' : 'until first class'}
-                />
-                <ThenLine slot={first} prefix="First" />
-            </RailCard>
-        );
-    }
+    const formatNextLine = (slot, prefix = 'Next') => {
+        if (!slot) return '';
+        if (slot.isEndOfDay) return `${prefix}: End of day (${formatTime12Hour(slot.bell.time)})`;
+        const name = slot.isBreak ? slotTitle(slot.period) : (slot.period.fullTitle || slot.period.title);
+        const room = slot.period.room ? ` · ${slot.period.room}` : '';
+        return `${prefix}: ${name}${room} (${formatTime12Hour(slot.bell.time)})`;
+    };
 
-    const current = allSlots.find(s => nowMin >= s.startMin && nowMin < s.endMin);
-    const next = allSlots.find(s => s.startMin >= (current ? current.endMin : nowMin));
-    const schoolLeft = <span className="text-[12px] text-zinc-400 tabular-nums">{formatDuration(dayEnd - nowMin)} left today</span>;
+    let pipData = null;
+    let cardContent = null;
 
-    if (!current || (!isClass(current) && !current.isExtracurricular)) {
-        const end = current ? current.endMin : (next?.startMin ?? dayEnd);
-        const start = current ? current.startMin : nowMin;
-        return (
-            <RailCard phase={current ? `break-${current.bellId}` : 'between'}>
-                <RailLabel aside={schoolLeft}>{current ? slotTitle(current.period) : 'Between classes'}</RailLabel>
-                <Countdown mins={end - nowMin} caption="until transition" />
-                <Progress value={((nowMin - start) / Math.max(1, end - start)) * 100} />
-                <ThenLine slot={next} prefix="Next" />
-            </RailCard>
-        );
-    }
-
-    const isExtracurricular = current.isExtracurricular;
-
-    return (
-        <RailCard phase={isExtracurricular ? `extracurricular-${current.bellId}` : `class-${current.bellId}`} colour={current.period.colour}>
-            <ClassTitle period={current.period} className="min-w-0 whitespace-normal break-words text-base sm:text-lg font-semibold tracking-tight text-zinc-900 dark:text-white" />
-            <div className="mt-2"><Countdown mins={current.endMin - nowMin} caption="until transition" /></div>
-            <Progress value={((nowMin - current.startMin) / (current.endMin - current.startMin)) * 100} colour={current.period.colour} />
-            <ThenLine slot={next} prefix="Next" />
-        </RailCard>
+    const pipButton = (
+        <button
+            type="button"
+            onClick={async () => {
+                if (pipOpen && pipWinRef.current && !pipWinRef.current.closed) {
+                    pipWinRef.current.close();
+                    pipWinRef.current = null;
+                    setPipOpen(false);
+                    return;
+                }
+                const win = await openPipWindow({
+                    onClose: () => {
+                        pipWinRef.current = null;
+                        setPipOpen(false);
+                    },
+                });
+                if (win) {
+                    pipWinRef.current = win;
+                    setPipOpen(true);
+                }
+            }}
+            title={pipOpen ? 'Close floating timer' : 'Pop out floating timer'}
+            aria-label={pipOpen ? 'Close floating timer' : 'Pop out floating timer'}
+            aria-pressed={pipOpen}
+            className={`hidden sm:inline-flex items-center justify-center p-1 rounded-md transition-colors ${
+                pipOpen
+                    ? 'text-accent bg-accent/10'
+                    : 'text-zinc-400/80 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-900/5 dark:hover:bg-white/10'
+            }`}
+        >
+            <PictureInPicture2 className="w-3.5 h-3.5" />
+        </button>
     );
+
+    if (active) {
+        if (nowMin < dayStart) {
+            const first = allSlots[0];
+            const caption = first.isBreak
+                ? `until ${slotTitle(first.period)}`
+                : first.isExtracurricular ? 'until first session' : 'until first class';
+            pipData = {
+                title: 'Before school',
+                countdown: formatCountdown(first.startMin - nowMin),
+                caption,
+                nextLine: formatNextLine(first, 'First'),
+                isDark: document.documentElement.classList.contains('dark'),
+            };
+            cardContent = (
+                <RailCard phase="before-school">
+                    <RailLabel aside={pipButton}>Before school</RailLabel>
+                    <Countdown mins={first.startMin - nowMin} caption={caption} />
+                    <ThenLine slot={first} prefix="First" />
+                </RailCard>
+            );
+        } else {
+            const current = allSlots.find(s => nowMin >= s.startMin && nowMin < s.endMin);
+            const lastSlot = allSlots[allSlots.length - 1];
+            const endOfDayTime = lastSlot.bell.endTime || `${String(Math.floor(dayEnd / 60)).padStart(2, '0')}:${String(dayEnd % 60).padStart(2, '0')}`;
+            const next = allSlots.find(s => s.startMin >= (current ? current.endMin : nowMin)) || {
+                isEndOfDay: true,
+                startMin: dayEnd,
+                endMin: dayEnd,
+                bell: { time: endOfDayTime },
+                period: { title: 'End of day', fullTitle: 'End of day' }
+            };
+            const schoolLeft = <span className="text-[12px] text-zinc-400 tabular-nums">{formatDuration(dayEnd - nowMin)} left today</span>;
+
+            if (!current || (!isClass(current) && !current.isExtracurricular)) {
+                const end = current ? current.endMin : (next?.startMin ?? dayEnd);
+                const start = current ? current.startMin : nowMin;
+                const progress = ((nowMin - start) / Math.max(1, end - start)) * 100;
+                const caption = countdownCaption(next);
+                pipData = {
+                    title: current ? slotTitle(current.period) : 'Between classes',
+                    countdown: formatCountdown(end - nowMin),
+                    caption,
+                    progress,
+                    nextLine: formatNextLine(next, 'Next'),
+                    isDark: document.documentElement.classList.contains('dark'),
+                };
+                cardContent = (
+                    <RailCard phase={current ? `break-${current.bellId}` : 'between'}>
+                        <RailLabel aside={
+                            <span className="flex items-center gap-1.5">
+                                {schoolLeft}
+                                {pipButton}
+                            </span>
+                        }>{current ? slotTitle(current.period) : 'Between classes'}</RailLabel>
+                        <Countdown mins={end - nowMin} caption={caption} />
+                        <Progress value={progress} />
+                        <ThenLine slot={next} prefix="Next" />
+                    </RailCard>
+                );
+            } else {
+                const isExtracurricular = current.isExtracurricular;
+                const progress = ((nowMin - current.startMin) / (current.endMin - current.startMin)) * 100;
+                const caption = countdownCaption(next);
+                pipData = {
+                    title: current.period.fullTitle || current.period.title,
+                    countdown: formatCountdown(current.endMin - nowMin),
+                    caption,
+                    progress,
+                    colour: current.period.colour,
+                    nextLine: formatNextLine(next, 'Next'),
+                    isDark: document.documentElement.classList.contains('dark'),
+                };
+                cardContent = (
+                    <RailCard phase={isExtracurricular ? `extracurricular-${current.bellId}` : `class-${current.bellId}`} colour={current.period.colour}>
+                        <div className="flex items-start justify-between gap-2">
+                            <ClassTitle period={current.period} className="min-w-0 whitespace-normal break-words text-base sm:text-lg font-semibold tracking-tight text-zinc-900 dark:text-white" />
+                            {pipButton}
+                        </div>
+                        <div className="mt-2"><Countdown mins={current.endMin - nowMin} caption={caption} /></div>
+                        <Progress value={progress} colour={current.period.colour} />
+                        <ThenLine slot={next} prefix="Next" />
+                    </RailCard>
+                );
+            }
+        }
+    }
+
+    useEffect(() => {
+        if (!pipOpen || !pipWinRef.current || pipWinRef.current.closed) return;
+        if (pipData) {
+            renderPipTimer(pipWinRef.current, pipData);
+        } else {
+            pipWinRef.current.close();
+            pipWinRef.current = null;
+            setPipOpen(false);
+        }
+    }, [pipOpen, nowMin, dayKey, active]);
+
+    return cardContent;
 };
 
 const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode = 'daily', onViewModeChange, clipboardSessions = [], currentWeek, dayNav, children }) => {
+    const [animateGreeting] = useState(() => !hasNoteFlowHighlightAnimationPlayed());
+    useEffect(() => { if (animateGreeting) markNoteFlowHighlightAnimationPlayed(); }, [animateGreeting]);
     const [now, setNow] = useState(new Date());
     const [scanIn, setScanIn] = useState(() => {
-        const date = format(new Date(), 'yyyy-MM-dd');
+        const date = sydneyDateKey(new Date());
         return readScanStatusCache(user?.studentId, date) || { date: null, state: 'loading' };
     });
     const [nextDayScanIn, setNextDayScanIn] = useState({ date: null, state: 'loading' });
-    const [todayTimetable, setTodayTimetable] = useState(() => peekDayTimetable(new Date()));
+    const [todayTimetable, setTodayTimetable] = useState(() => peekDayTimetable(sydneyDateKey(new Date())));
 
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 1000);
@@ -380,12 +521,12 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
 
     const day = railTimetable || timetableData;
     const slots = buildSlots(day);
-    const todayKey = format(now, 'yyyy-MM-dd');
+    const todayKey = sydneyDateKey(now);
     useEffect(() => {
         if (!user?.studentId) return;
         let active = true;
-        setTodayTimetable(peekDayTimetable(now) || null);
-        fetchDayTimetable(now)
+        setTodayTimetable(peekDayTimetable(todayKey) || null);
+        fetchDayTimetable(todayKey)
             .then(data => { if (active) setTodayTimetable(data); })
             .catch(() => {});
         return () => { active = false; };
@@ -396,9 +537,11 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const hasTodaySchedule = todaySlots.length > 0;
     const schoolStartMin = todaySlots[0]?.startMin ?? 9 * 60;
     const schoolEndMin = todaySlots.at(-1)?.endMin ?? 15 * 60 + 30;
-    const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    const clock = sydneyClock(now);
+    const nowMin = clock.hour * 60 + clock.minute + clock.second / 60;
     const afterSchool = hasTodaySchedule && nowMin >= schoolEndMin;
-    const isSchoolDay = getDay(now) !== 0 && getDay(now) !== 6 && hasTodaySchedule;
+    const weekday = new Date(`${todayKey}T00:00:00Z`).getUTCDay();
+    const isSchoolDay = weekday !== 0 && weekday !== 6 && hasTodaySchedule;
     useEffect(() => {
         if (!user?.studentId || !isSchoolDay || !hasTodaySchedule) {
             setScanIn({ date: todayKey, state: 'unknown' });
@@ -414,8 +557,8 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         let timer;
         const scheduleInitialCheck = () => {
             clearTimeout(timer);
-            const current = new Date();
-            const currentMin = current.getHours() * 60 + current.getMinutes();
+            const current = sydneyClock(new Date());
+            const currentMin = current.hour * 60 + current.minute;
             if (currentMin < 6 * 60) {
                 timer = setTimeout(poll, (6 * 60 - currentMin) * 60000);
             } else {
@@ -423,8 +566,8 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             }
         };
         const poll = async () => {
-            const current = new Date();
-            const currentMin = current.getHours() * 60 + current.getMinutes();
+            const current = sydneyClock(new Date());
+            const currentMin = current.hour * 60 + current.minute;
             if (!active || scanned || document.visibilityState === 'hidden' || currentMin >= schoolEndMin) return;
             try {
                 const record = await fetchStudentAttendanceScanIn(user.studentId, todayKey);
@@ -469,14 +612,13 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
 
     useEffect(() => {
         if (!user?.studentId || !afterSchool) return;
-        const nextDate = addDays(now, 1);
-        const nextDateKey = format(nextDate, 'yyyy-MM-dd');
+        const nextDateKey = addDaysToKey(todayKey, 1);
         const cached = readScanStatusCache(user.studentId, nextDateKey);
         setNextDayScanIn(cached || { date: nextDateKey, state: 'loading' });
         let active = true;
         (async () => {
             try {
-                const timetable = await fetchDayTimetable(nextDate);
+                const timetable = await fetchDayTimetable(nextDateKey);
                 if (timetable?.date !== nextDateKey || buildSlots(timetable).length === 0) {
                     if (active) setNextDayScanIn({ date: nextDateKey, state: 'unknown' });
                     return;
@@ -524,7 +666,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         })();
 
     const rail = showRail && <NowCard slots={slots} nowMin={nowMin} isLive={isLive} clipboardSessions={clipboardSessions} dayKey={dayKey} />;
-    const nextDayKey = format(addDays(now, 1), 'yyyy-MM-dd');
+    const nextDayKey = addDaysToKey(todayKey, 1);
     const shownScanIn = afterSchool ? nextDayScanIn : scanIn;
     const shownScanDate = afterSchool ? nextDayKey : todayKey;
     const showScanPill = !afterSchool && isSchoolDay
@@ -550,15 +692,15 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             <header className={showScanPill ? 'mb-1 md:mb-3' : 'mb-3 md:mb-8'}>
                 <div className="md:flex md:items-center md:justify-between md:gap-4">
                     <div className="min-w-0">
-                        <h1 className="text-[28px] md:text-[34px] font-semibold tracking-tight leading-tight text-zinc-900 dark:text-white">
-                            {getGreeting(now.getHours())}, <span className="text-accent">{user?.givenName || 'there'}</span>
+                        <h1 className="look-greeting text-[28px] md:text-[34px] font-semibold tracking-tight leading-tight text-zinc-900 dark:text-white">
+                            {getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>
                         </h1>
                         {showScanPill && (
                             <p className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${scanPillTone}`}>
                                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${scanDotTone}`} />
                                 <span>{afterSchool
                                     ? `${format(addDays(now, 1), 'EEE d MMM')} · ${shownScanIn.state === 'scanned' ? `Scanned on at ${shownScanIn.time || 'time unavailable'}` : 'Not scanned yet'}`
-                                    : shownScanIn.state === 'scanned' ? `Scanned on today at ${shownScanIn.time || 'time unavailable'}` : 'Not scanned yet today'}</span>
+                                    : shownScanIn.state === 'scanned' ? `Scanned on today at ${shownScanIn.time || 'time unavailable'}` : 'Not scanned in yet today'}</span>
                             </p>
                         )}
                     </div>

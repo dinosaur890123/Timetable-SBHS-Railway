@@ -11,6 +11,7 @@ const AUTH_ENDPOINT = 'https://auth.sbhs.net.au/authorize';
 const API_BASE_URL = 'https://student.sbhs.net.au/api';
 const SYSTEM_API_URL = import.meta.env.VITE_ADMIN_API_URL || '/api';
 const TOKEN_ENDPOINT = `${SYSTEM_API_URL}/auth/token`;
+const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized staging testers.';
 
 const PRIVATE_CACHES = ['sbhs-data', 'app-data'];
 const clearOfflineData = async () => {
@@ -98,7 +99,13 @@ export const exchangeToken = async (code) => {
     if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         console.error("Token exchange error:", errorData);
-        throw new Error(errorData.error_description || `Token exchange failed: ${response.statusText}`);
+        const error = new Error(errorData.error_description || errorData.error || `Token exchange failed: ${response.statusText}`);
+        error.status = response.status;
+        if (response.status === 403 && error.message === STAGING_ACCESS_RESTRICTED_MESSAGE) {
+            clearTokens();
+            localStorage.removeItem('cached_user');
+        }
+        throw error;
     }
 
     const data = await response.json();
@@ -150,6 +157,16 @@ const runRefresh = async (forced) => {
     try {
         const response = await requestToken({ grant_type: 'refresh_token', refresh_token: refreshToken });
         if (!response.ok) {
+            if (response.status === 403) {
+                const errorData = await response.json().catch(() => ({}));
+                const error = new Error(errorData.error_description || errorData.error || 'Token refresh was forbidden.');
+                error.status = response.status;
+                if (error.message === STAGING_ACCESS_RESTRICTED_MESSAGE) {
+                    clearTokens();
+                    localStorage.removeItem('cached_user');
+                }
+                throw error;
+            }
             if (response.status === 400 || response.status === 401) {
                 for (let i = 0; i < 3; i++) {
                     if (localStorage.getItem('sbhs_refresh_token') !== refreshToken) return getAccessToken();
@@ -165,8 +182,25 @@ const runRefresh = async (forced) => {
         return data.access_token;
     } catch (error) {
         console.error('Token refresh failed:', error);
+        if (error?.status === 403) throw error;
         return null;
     }
+};
+
+export const validateServerSession = async () => {
+    const token = await getValidAccessToken();
+    if (!token) throw new Error('No access token');
+
+    const response = await timedFetch(`${SYSTEM_API_URL}/auth/session`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const error = new Error(errorData.error_description || errorData.error || `Session validation failed: ${response.statusText}`);
+        error.status = response.status;
+        throw error;
+    }
+    return true;
 };
 
 export const refreshAccessToken = ({ forced = true } = {}) => {
@@ -226,7 +260,10 @@ async function fetchWithAuth(endpoint) {
         if (response.status === 401 && sessionLapsed()) {
             window.dispatchEvent(new CustomEvent('synchron:reauth-required'));
         }
-        throw new Error(`API Error ${response.status}: ${endpoint}`);
+        const errorData = await response.json().catch(() => ({}));
+        const error = new Error(errorData.error_description || errorData.error || `API Error ${response.status}: ${endpoint}`);
+        error.status = response.status;
+        throw error;
     }
     return response.json();
 }
@@ -235,7 +272,16 @@ const DAY_TTL = 5 * 60 * 1000;
 const DAY_CACHE_LIMIT = 120;
 const dayCache = new Map();
 const dayInFlight = new Map();
-const dayKey = (date) => format(date || new Date(), 'yyyy-MM-dd');
+const sydneyDateKey = (date) => {
+    const parts = new Intl.DateTimeFormat('en-AU', {
+        timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${values.year}-${values.month}-${values.day}`;
+};
+const dayKey = (date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? date
+    : sydneyDateKey(date || new Date());
 
 export const peekDayTimetable = (date) => dayCache.get(dayKey(date))?.data ?? null;
 
@@ -416,26 +462,140 @@ const clipboardStaffList = (staff) => (Array.isArray(staff) ? staff : staff ? [s
     .map(clipboardStaffName)
     .filter(Boolean);
 
-export const fetchStudentClipboardAttendance = (studentId) => 
-    fetchFromBackend(`/students/${studentId}/clipboard/attendance?_itemsPerPage=300`)
-    .then(data => {
-        const parseAttendance = (items) => {
-            return items.map(item => ({
+const clipboardFieldKey = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const clipboardFieldValue = (value) => {
+    if (typeof value === 'string' || typeof value === 'number') {
+        const text = String(value).trim();
+        return text || '';
+    }
+    if (!value || typeof value !== 'object') return '';
+    for (const key of ['value', 'fieldValue', 'customFieldValue', 'data', 'text']) {
+        if (value[key] !== undefined && value[key] !== null) {
+            const text = clipboardFieldValue(value[key]);
+            if (text) return text;
+        }
+    }
+    return '';
+};
+
+const formatArrivalTime = (value) => {
+    const text = String(value || '').trim();
+    if (!text) return '';
+    const digits = /^\d{3,4}$/.test(text) ? text.padStart(4, '0') : null;
+    const match = digits
+        ? [null, digits.slice(0, 2), digits.slice(2), null]
+        : text.match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm|a\.m\.|p\.m\.)?$/i);
+    if (!match) return text;
+    let hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    const meridiem = match[3]?.toLowerCase().replace(/\./g, '');
+    if (hours > 23 || minutes > 59) return text;
+    if (meridiem === 'pm' && hours < 12) hours += 12;
+    if (meridiem === 'am' && hours === 12) hours = 0;
+    const period = hours >= 12 ? 'pm' : 'am';
+    return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${period}`;
+};
+
+const arrivalTimeFromFields = (customFieldsData) => {
+    if (customFieldsData && !Array.isArray(customFieldsData) && typeof customFieldsData === 'object') {
+        const directValue = customFieldsData.fixtures_arrivalTime;
+        if (directValue !== undefined && directValue !== null) {
+            return clipboardFieldValue(directValue);
+        }
+    }
+    const isArrivalTime = (value) => clipboardFieldKey(value) === 'arrivaltime';
+    const fieldName = (field) => typeof field === 'string'
+        ? field
+        : field?.name || field?.label || field?.title || field?.fieldName;
+
+    if (Array.isArray(customFieldsData)) {
+        const field = customFieldsData.find(item => [
+            fieldName(item), fieldName(item?.field), fieldName(item?.customField), fieldName(item?.definition)
+        ].some(isArrivalTime));
+        return field ? clipboardFieldValue(field) : '';
+    }
+    if (!customFieldsData || typeof customFieldsData !== 'object') return '';
+
+    for (const [key, value] of Object.entries(customFieldsData)) {
+        if (isArrivalTime(key)) return clipboardFieldValue(value);
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+            const nestedName = fieldName(value) || fieldName(value.field) || fieldName(value.customField) || fieldName(value.definition);
+            if (isArrivalTime(nestedName)) return clipboardFieldValue(value);
+            for (const [nestedKey, nestedValue] of Object.entries(value)) {
+                if (isArrivalTime(nestedKey)) return clipboardFieldValue(nestedValue);
+            }
+        }
+    }
+    return '';
+};
+
+const clipboardItemArrivalTime = (item) => {
+    if (!item || typeof item !== 'object') return '';
+    for (const container of [
+        item.customFieldsData,
+        item.customFields,
+        item.fields,
+        item.fixture?.customFieldsData,
+        item.session?.customFieldsData
+    ]) {
+        const value = arrivalTimeFromFields(container);
+        if (value) return value;
+    }
+    for (const key of ['arrivalTime', 'arrival_time', 'arriveAt']) {
+        const value = clipboardFieldValue(item[key]);
+        if (value) return value;
+    }
+    return '';
+};
+
+export const fetchStudentClipboardAttendance = async (studentId) => {
+    const attendanceData = await fetchFromBackend(`/students/${studentId}/clipboard/attendance?_itemsPerPage=300`);
+    const attendanceItems = attendanceData && Array.isArray(attendanceData.member)
+        ? attendanceData.member
+        : Array.isArray(attendanceData) ? attendanceData : [];
+    const sessionDates = attendanceItems
+        .map(item => item.session?.startDateTime || item.startDateTime)
+        .filter(Boolean)
+        .sort();
+    const padDay = (date, days) => {
+        const d = new Date(date);
+        d.setDate(d.getDate() + days);
+        return d.toISOString().slice(0, 10);
+    };
+    const sessionOptions = sessionDates.length ? {
+        startDate: padDay(sessionDates[0], -1),
+        endDate: padDay(sessionDates[sessionDates.length - 1], 1)
+    } : {};
+    const sessionsData = await fetchStudentClipboardSessions(studentId, sessionOptions).catch(() => []);
+    const sessionsById = new Map(sessionsData.map(session => [String(session.id), session]));
+    const parseAttendance = (items) => {
+        return items.map(item => {
+            const sessionId = item.session?.id ?? item.sessionId ?? item.session;
+            const session = sessionId != null ? sessionsById.get(String(sessionId)) : null;
+            const markedBy = session?.assignedStaff?.find(staff =>
+                String(staff.apiRef || '').endsWith('/users/792390')
+            )?.name || '';
+            const start = item.session?.startDateTime || session?.start || null;
+            return {
                 id: item.id || Math.random(),
-                activity: item.session?.activity?.name || item.session?.title || 'Activity',
-                date: formatDay(item.session?.startDateTime),
-                recordedBy: item.roll?.markedByUser || item.updatedByUser || '',
+                activity: item.session?.activity?.name || item.session?.title || session?.activity || 'Activity',
+                colour: clipboardColour(item.session?.activity?.hexColour) || session?.colour || null,
+                start,
+                dateKey: start ? format(new Date(start), 'yyyy-MM-dd') : '',
+                cancelled: !!(item.session?.cancelled ?? session?.cancelled),
+                absent: !!item.absent,
+                explained: !!item.explained,
+                date: formatDay(start),
+                markedBy,
+                arrivalTime: session?.arrivalTime || formatArrivalTime(clipboardItemArrivalTime(item)),
                 status: item.absent ? (item.explained ? 'Explained' : 'Absent') : 'Present'
-            }));
-        };
-        if (data && data.member && Array.isArray(data.member)) {
-            return parseAttendance(data.member);
-        }
-        if (Array.isArray(data)) {
-            return parseAttendance(data);
-        }
-        return [];
-    });
+            };
+        });
+    };
+    if (attendanceData && Array.isArray(attendanceData.member)) return parseAttendance(attendanceData.member);
+    if (Array.isArray(attendanceData)) return parseAttendance(attendanceData);
+    return [];
+};
 
 export const fetchStudentPreExplainedAbsences = (studentId) => 
     fetchFromBackend(`/students/${studentId}/clipboard/pre-explained-absences?_itemsPerPage=100`)
@@ -446,6 +606,8 @@ export const fetchStudentPreExplainedAbsences = (studentId) =>
                 reason: item.reason || 'Absence',
                 startDate: formatDay(item.startDateTime),
                 endDate: formatDay(item.endDateTime),
+                startKey: item.startDateTime ? format(new Date(item.startDateTime), 'yyyy-MM-dd') : '',
+                endKey: item.endDateTime ? format(new Date(item.endDateTime), 'yyyy-MM-dd') : '',
                 status: item.isExplained ? 'Approved' : 'Pending'
             }));
         };
@@ -470,34 +632,49 @@ export const fetchStudentClipboardSessions = async (studentId, options = {}) => 
     if (options.context) params.set('context', String(options.context));
 
     const parseSessions = (items) => {
-        return items.map(item => ({
-            id: item.id || Math.random(),
-            activity: item.activity?.name || item.title || 'Session',
-            title: item.title && item.title !== item.activity?.name ? item.title : '',
-            colour: clipboardColour(item.activity?.hexColour),
-            date: formatDay(item.startDateTime),
-            time: formatTimeRange(item.startDateTime, item.endDateTime),
-            start: item.startDateTime || null,
-            end: item.endDateTime || null,
-            location: item.location ? {
-                name: item.location.name || '',
-                address: item.location.address || '',
-                latitude: item.location.latitude ?? null,
-                longitude: item.location.longitude ?? null
-            } : null,
-            opponent: item.opponent?.name || (typeof item.opponent === 'string' ? item.opponent : ''),
-            team: item.team?.name || item.teams?.[0]?.team?.name || item.teams?.[0]?.name || '',
-            teamMembers: Array.isArray(item.team?.members) ? item.team.members.map(member => member.student?.name || member.name || member.studentName).filter(Boolean) : [],
-            staff: clipboardStaffList(item.staff),
-            round: item.roundName || '',
-            notes: item.studentParentNotes || item.notes || '',
-            cancelled: !!item.cancelled,
-            result: item.scored ? {
-                outcome: item.result || '',
-                us: item.organisationScore ?? null,
-                them: item.opponentScore ?? null
-            } : null
-        })).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+        return items.map(item => {
+            const arrivalTime = formatArrivalTime(clipboardItemArrivalTime(item));
+            return {
+                id: item.id || Math.random(),
+                activity: item.activity?.name || item.title || 'Session',
+                title: item.title && item.title !== item.activity?.name ? item.title : '',
+                colour: clipboardColour(item.activity?.hexColour),
+                date: formatDay(item.startDateTime),
+                time: formatTimeRange(item.startDateTime, item.endDateTime),
+                start: item.startDateTime || null,
+                end: item.endDateTime || null,
+                location: item.location ? {
+                    name: item.location.name || '',
+                    address: item.location.address || '',
+                    latitude: item.location.latitude ?? null,
+                    longitude: item.location.longitude ?? null
+                } : null,
+                opponent: item.opponent?.name || (typeof item.opponent === 'string' ? item.opponent : ''),
+                teamIds: [
+                    ...(Array.isArray(item.teams) ? item.teams : []),
+                    ...(item.team ? [item.team] : [])
+                ].map(team => team?.team?.id || team?.id).filter(id => id != null).map(String),
+                rawTeams: [
+                    ...(Array.isArray(item.teams) ? item.teams : []),
+                    ...(item.team ? [item.team] : [])
+                ].map(team => ({ id: team?.team?.id || team?.id, name: team?.team?.name || team?.name || '' })),
+                teamMembers: Array.isArray(item.team?.members) ? item.team.members.map(member => member.student?.name || member.name || member.studentName).filter(Boolean) : [],
+                assignedStaff: (Array.isArray(item.assignedStaff) ? item.assignedStaff : item.assignedStaff ? [item.assignedStaff] : [])
+                    .map(member => ({
+                        name: clipboardStaffName(member),
+                        apiRef: member?.['@id'] || ''
+                    })).filter(member => member.name),
+                arrivalTime,
+                round: item.roundName || '',
+                notes: item.studentParentNotes || item.notes || '',
+                cancelled: !!item.cancelled,
+                result: item.scored ? {
+                    outcome: item.result || '',
+                    us: item.organisationScore ?? null,
+                    them: item.opponentScore ?? null
+                } : null
+            };
+        }).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
     };
 
     const extractItems = (data) => {
