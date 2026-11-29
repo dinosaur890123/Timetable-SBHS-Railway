@@ -4,7 +4,7 @@ import { useNowCardPip } from './hooks/useNowCardPip';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
-import AmbientLight from './components/modern/AmbientLight';
+import AmbientLight, { festiveThemeAt } from './components/modern/AmbientLight';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
 import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
@@ -790,21 +790,25 @@ function App() {
             'theme-teal',
             'theme-orange',
             'theme-sky',
+            'theme-festive',
             'theme-custom'
         );
-        if (colorTheme === 'custom') {
+        const effectiveColorTheme = colorTheme === 'festive' && !Boolean(festiveThemeAt() || festiveAmbient)
+            ? 'navy'
+            : colorTheme;
+        if (effectiveColorTheme === 'custom') {
             root.classList.add('theme-custom');
             applyCustomAccent(customAccent, theme === 'dark');
         } else {
             clearCustomAccent();
-            if (colorTheme !== 'zinc') {
-                root.classList.add(`theme-${colorTheme}`);
+            if (effectiveColorTheme !== 'zinc') {
+                root.classList.add(`theme-${effectiveColorTheme}`);
             }
         }
         localStorage.setItem('color_theme', colorTheme);
         localStorage.setItem('custom_accent_color', customAccent);
         savePreferences();
-    }, [colorTheme, customAccent, theme]);
+    }, [colorTheme, customAccent, theme, festiveAmbient]);
 
     useEffect(() => {
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -1639,6 +1643,9 @@ function App() {
                                     setCanvasLinksEnabled={setCanvasLinksEnabled}
                                     uiLook={uiLook}
                                     setUiLook={setUiLook}
+                                    ambientLight={ambientLight}
+                                    setAmbientLight={setAmbientLight}
+                                    festiveAmbient={festiveAmbient}
                                     onSignOut={logout}
                                     setView={setCurrentView}
                                 />

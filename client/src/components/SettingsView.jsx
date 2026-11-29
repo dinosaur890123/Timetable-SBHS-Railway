@@ -4,6 +4,7 @@ import { ChevronRight, LogOut, Sun, Moon, BookOpen, MessageSquare, FileCode, Sha
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
+import { festiveThemeAt } from './modern/AmbientLight';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -16,6 +17,9 @@ const ACCENTS = [
     { id: 'orange', name: 'Bright Orange', swatch: '#E87924' },
     { id: 'amber', name: 'Golden Amber', swatch: '#C28A16' }
 ];
+
+const FESTIVE_ACCENT = { id: 'festive', name: 'Festive', swatch: '#DC2626' };
+const FESTIVE_PAPER = { id: 'festive', name: 'Paper Festive', ground: '#F7EFEF', pen: '#FCA5A5' };
 
 // Keep Paper's named surface/highlighter swatches and add the three accent variants previously folded into them.
 const PAPER_THEMES = [
@@ -107,13 +111,17 @@ const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] 
 
 const SettingsView = ({
     user, theme, setTheme, colorTheme, setColorTheme, customAccent, setCustomAccent,
-    showClipboardEvents, setShowClipboardEvents, canvasLinksEnabled, setCanvasLinksEnabled, uiLook, setUiLook, onSignOut, setView
+    showClipboardEvents, setShowClipboardEvents, canvasLinksEnabled, setCanvasLinksEnabled, uiLook, setUiLook,
+    ambientLight, setAmbientLight, festiveAmbient = false, onSignOut, setView
 }) => {
     const { isInstalled, hasPrompt, isIOS, promptToInstall } = usePWAInstall();
     const isPaperLook = uiLook === 'paper';
+    const festiveActive = Boolean(festiveThemeAt() || festiveAmbient);
+    const accentList = festiveActive ? [...ACCENTS, FESTIVE_ACCENT] : ACCENTS;
+    const paperList = festiveActive ? [...PAPER_THEMES, FESTIVE_PAPER] : PAPER_THEMES;
     const accentName = colorTheme === 'custom'
         ? 'Custom'
-        : ((isPaperLook ? PAPER_THEMES : ACCENTS).find(a => a.id === colorTheme)?.name || (isPaperLook ? 'Paper' : 'Default'));
+        : ((isPaperLook ? paperList : accentList).find(a => a.id === colorTheme)?.name || (isPaperLook ? 'Paper' : 'Default'));
     const paperAccentOnly = isPaperLook ? accentName.split(' ').pop() : null;
     const { classes: canvasClasses, getLink: getCanvasLink, status: canvasLinksStatus, community, links } = useCanvasLinks();
     const canvasLinksMissing = useMemo(() => {
@@ -179,11 +187,16 @@ const SettingsView = ({
                         options={[{ value: 'paper', label: 'Paper' }, { value: 'ambient', label: 'Ambient' }]}
                     />
                 </Row>
+                {!isPaperLook && (
+                    <Row title="Ambient glow" description="Soft time-of-day colour wash behind the interface.">
+                        <Switch checked={ambientLight} onChange={setAmbientLight} label="Ambient glow" />
+                    </Row>
+                )}
                 <Row title={isPaperLook ? (
                     <span>Paper <span className="font-normal text-zinc-500 dark:text-zinc-400">{paperAccentOnly}</span></span>
                 ) : 'Accent colour'} stack>
                     <div className="flex flex-wrap gap-2.5">
-                        {(isPaperLook ? PAPER_THEMES : ACCENTS).map(a => (
+                        {(isPaperLook ? paperList : accentList).map(a => (
                             <button
                                 key={a.id}
                                 onClick={() => setColorTheme(a.id)}

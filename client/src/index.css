@@ -108,6 +108,15 @@ html.dark:not([class*="theme-"]) {
   --theme-orange-accent: 24 95% 53%;
 }
 
+.theme-festive {
+  --color-accent: 0 72% 51%;
+  --color-accent-contrast: 0 0% 100%;
+  --theme-festive-accent: 0 72% 51%;
+}
+.dark.theme-festive {
+  --theme-festive-accent: 0 72% 51%;
+}
+
 .theme-sky {
   --color-accent: 199 89% 48%;
   --color-accent-contrast: 0 0% 100%;
