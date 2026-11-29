@@ -14,16 +14,18 @@ const ACCENTS = [
     { id: 'blue', name: 'Royal Blue', swatch: '#3049A8' },
     { id: 'violet', name: 'Violet Purple', swatch: '#8052C7' },
     { id: 'rose', name: 'Rose Pink', swatch: '#D84E83' },
+    { id: 'poppy', name: 'Poppy Red', swatch: '#DC2626' },
     { id: 'orange', name: 'Bright Orange', swatch: '#E87924' },
     { id: 'amber', name: 'Golden Amber', swatch: '#C28A16' }
 ];
 
-const FESTIVE_ACCENT = { id: 'festive', name: 'Festive', swatch: '#DC2626' };
-const FESTIVE_PAPER = { id: 'festive', name: 'Paper Festive', ground: '#F7EFEF', pen: '#FCA5A5' };
+const FESTIVE_ACCENT = { id: 'festive', name: 'Festive', swatch: 'linear-gradient(135deg, #DC2626 50%, #16A34A 50%)' };
+const FESTIVE_PAPER = { id: 'festive', name: 'Paper Festive', ground: '#EDF5EE', pen: '#FCA5A5' };
 
 // Keep Paper's named surface/highlighter swatches and add the three accent variants previously folded into them.
 const PAPER_THEMES = [
     { id: 'rose', name: 'Blossom Rose', ground: '#F6ECF0', pen: '#FFB8DC' },
+    { id: 'poppy', name: 'Paper Poppy', ground: '#F7ECEC', pen: '#FCA5A5' },
     { id: 'orange', name: 'Paper Tangerine', ground: '#F6EDE6', pen: '#FFB878' },
     { id: 'amber', name: 'Manila Amber', ground: '#F3EDE0', pen: '#F7C97E' },
     { id: 'mint', name: 'Sage Mint', ground: '#EDF2EA', pen: '#B4EFA0' },
@@ -101,7 +103,7 @@ const Switch = ({ checked, onChange, label }) => (
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative w-10 h-6 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-zinc-900/15 dark:bg-white/15'}`}
+        className={`relative block w-10 h-6 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-zinc-900/15 dark:bg-white/15'}`}
     >
         <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />
     </button>
@@ -213,7 +215,7 @@ const SettingsView = ({
                                         style={{ background: `linear-gradient(135deg, ${a.ground} 52%, ${a.pen} 52%)` }}
                                     />
                                 ) : (
-                                    <span className="w-6 h-6 rounded-full border border-zinc-900/15 dark:border-white/20" style={{ backgroundColor: a.swatch }} />
+                                    <span className="w-6 h-6 rounded-full border border-zinc-900/15 dark:border-white/20" style={{ background: a.swatch }} />
                                 )}
                             </button>
                         ))}

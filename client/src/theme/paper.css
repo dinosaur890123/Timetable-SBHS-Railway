@@ -334,6 +334,18 @@ html[data-ui="modern"][data-look="paper"].dark:is(.theme-rose):not(.x):not(.y) {
   --paper-light: radial-gradient(1000px circle at 100% 0%, rgb(170 70 120 / .22), transparent 62%);
 }
 
+/* poppy */
+html[data-ui="modern"][data-look="paper"]:is(.theme-poppy):not(.x) {
+  --m-page: 247 236 236; --m-panel: 252 245 245; --m-card: 255 252 252;
+  --hl: #FCA5A5; --hl-ink: #161615;
+  --paper-light: radial-gradient(1000px circle at 100% 0%, rgb(248 113 113 / .34), transparent 62%);
+}
+html[data-ui="modern"][data-look="paper"].dark:is(.theme-poppy):not(.x):not(.y) {
+  --m-page: 24 15 15; --m-panel: 30 20 20; --m-card: 36 25 25;
+  --hl: #7F1D1D; --hl-ink: #FEF2F2;
+  --paper-light: radial-gradient(1000px circle at 100% 0%, rgb(185 28 28 / .22), transparent 62%);
+}
+
 /* twilight */
 html[data-ui="modern"][data-look="paper"]:is(.theme-violet):not(.x) {
   --m-page: 241 234 246; --m-panel: 248 243 251; --m-card: 255 252 255;

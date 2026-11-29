@@ -790,6 +790,7 @@ function App() {
             'theme-teal',
             'theme-orange',
             'theme-sky',
+            'theme-poppy',
             'theme-festive',
             'theme-custom'
         );

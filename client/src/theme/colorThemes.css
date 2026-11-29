@@ -1,3 +1,38 @@
+html.theme-poppy {
+  --white: 255 255 255;
+  --zinc-50: 253 248 248;
+  --zinc-100: 249 240 240;
+  --zinc-200: 235 222 222;
+  --zinc-300: 220 204 204;
+  --zinc-400: 170 151 151;
+  --zinc-500: 121 103 103;
+  --zinc-600: 89 72 72;
+  --zinc-700: 69 55 55;
+  --zinc-800: 43 32 32;
+  --zinc-900: 27 19 19;
+  --zinc-950: 11 6 6;
+}
+html[data-ui="modern"].theme-poppy {
+  --white: 255 255 255;
+  --zinc-50: 253 248 248;
+  --zinc-100: 248 239 239;
+  --zinc-200: 237 226 226;
+  --zinc-300: 221 206 206;
+  --m-page: 247 236 236;
+  --m-panel: 253 248 248;
+  --m-card: 255 255 255;
+}
+html[data-ui="modern"].dark.theme-poppy {
+  --black: 18 11 11;
+  --zinc-950: 24 16 16;
+  --zinc-900: 32 22 22;
+  --zinc-800: 44 33 33;
+  --zinc-700: 65 53 53;
+  --m-page: 12 7 7;
+  --m-panel: 18 11 11;
+  --m-card: 24 16 16;
+}
+
 html.theme-festive {
   --white: 255 255 255;
   --zinc-50: 253 248 248;
