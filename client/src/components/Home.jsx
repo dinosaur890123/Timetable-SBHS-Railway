@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { format, addDays, parseISO } from 'date-fns';
@@ -210,18 +211,18 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
     );
 };
 
-const RailLabel = ({ children, aside }) => (
-    <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
+const RailLabel = ({ children, aside, inPip = false }) => (
+    <div className={`flex items-center justify-between gap-2 ${inPip ? 'mb-3' : 'mb-2 sm:mb-3'}`}>
         <span className="text-[12px] font-medium text-zinc-500 dark:text-zinc-400">{children}</span>
         {aside}
     </div>
 );
 
-const RailCard = ({ children, colour, phase }) => {
+const RailCard = ({ children, colour, phase, inPip = false }) => {
     return (
         <section
             {...(colour ? subjectInk(colour) : {})}
-            className="now-card-surface relative rounded-xl border border-zinc-900/[0.07] dark:border-white/[0.08] p-3 sm:p-4"
+            className={`now-card-surface relative rounded-xl border border-zinc-900/[0.07] dark:border-white/[0.08] ${inPip ? 'p-4' : 'p-3 sm:p-4'}`}
         >
             <AnimatePresence mode="wait" initial={false}>
                 <motion.div
@@ -243,39 +244,45 @@ const SubjectDot = ({ colour }) => colour
     ? <span aria-hidden className="inline-block w-2 h-2 shrink-0 rounded-full subject-fill" {...subjectInk(colour)} />
     : null;
 
-const ClassTitle = ({ period, className }) => {
+const ClassTitle = ({ period, className, inPip = false }) => {
     const { getLink, linksEnabled } = useCanvasLinks();
     const link = linksEnabled ? getLink(period.title, period.year) : null;
     const name = period.fullTitle || period.title;
     const shortName = period.title;
+    const label = inPip ? name : (
+        <>
+            <span className="lg:hidden">{shortName}</span>
+            <span className="hidden lg:inline">{name}</span>
+        </>
+    );
     return (
         <div className="flex items-center gap-2 min-w-0">
             <SubjectDot colour={period.colour} />
             {link ? (
                 <a href={link} target="_blank" rel="noopener noreferrer" className={`${className} block hover:underline decoration-zinc-400/50 underline-offset-4`}>
-                    <span className="lg:hidden">{shortName}</span>
-                    <span className="hidden lg:inline">{name}</span>
+                    {label}
                 </a>
             ) : (
                 <div className={className}>
-                    <span className="lg:hidden">{shortName}</span>
-                    <span className="hidden lg:inline">{name}</span>
+                    {label}
                 </div>
             )}
         </div>
     );
 };
 
-const ThenLine = ({ slot, prefix = 'Then' }) => slot && (
-    <div className="mt-2.5 sm:mt-4 pt-2.5 sm:pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2 text-[13px] text-zinc-500 dark:text-zinc-400 min-w-0">
+const ThenLine = ({ slot, prefix = 'Then', inPip = false }) => slot && (
+    <div className={`${inPip ? 'mt-4 pt-3' : 'mt-2.5 sm:mt-4 pt-2.5 sm:pt-3'} border-t border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2 text-[13px] text-zinc-500 dark:text-zinc-400 min-w-0`}>
         <ArrowRight size={12} className="shrink-0" />
         <span className="shrink-0">{prefix}</span>
         {!slot.isEndOfDay && <SubjectDot colour={slot.period.colour} />}
         <span className="min-w-0 flex-1 whitespace-normal break-words font-medium text-zinc-800 dark:text-zinc-200">
-            {slot.isEndOfDay ? 'End of day' : <>
-                <span className="lg:hidden">{slot.period.title}</span>
-                <span className="hidden lg:inline">{slot.period.fullTitle || slot.period.title}</span>
-            </>}
+            {slot.isEndOfDay ? 'End of day' : inPip ? (slot.period.fullTitle || slot.period.title) : (
+                <>
+                    <span className="lg:hidden">{slot.period.title}</span>
+                    <span className="hidden lg:inline">{slot.period.fullTitle || slot.period.title}</span>
+                </>
+            )}
         </span>
         <span className="ml-auto shrink-0 tabular-nums">{formatTime12Hour(slot.bell.time)}</span>
     </div>
@@ -307,18 +314,18 @@ const RollingText = ({ text }) => (
     </span>
 );
 
-const Countdown = ({ mins, caption }) => (
-    <div className="flex items-baseline gap-1.5 sm:gap-2">
-        <span className="text-[24px] sm:text-[30px] leading-none font-medium tracking-tight tabular-nums text-zinc-900 dark:text-white">
+const Countdown = ({ mins, caption, inPip = false }) => (
+    <div className={`flex items-baseline ${inPip ? 'gap-2' : 'gap-1.5 sm:gap-2'}`}>
+        <span className={`${inPip ? 'text-[30px]' : 'text-[24px] sm:text-[30px]'} leading-none font-medium tracking-tight tabular-nums text-zinc-900 dark:text-white`}>
             <span className="sr-only">{formatCountdown(mins)}</span>
             <span aria-hidden><RollingText text={formatCountdown(mins)} /></span>
         </span>
-        {caption && <span className="text-xs sm:text-[13px] text-zinc-500">{caption}</span>}
+        {caption && <span className={`${inPip ? 'text-[13px]' : 'text-xs sm:text-[13px]'} text-zinc-500`}>{caption}</span>}
     </div>
 );
 
-const Progress = ({ value, colour }) => (
-    <div className="mt-2 sm:mt-4 h-0.5 sm:h-1 rounded-full bg-zinc-900/[0.06] dark:bg-white/[0.07] overflow-hidden">
+const Progress = ({ value, colour, inPip = false }) => (
+    <div className={`${inPip ? 'mt-4 h-1' : 'mt-2 sm:mt-4 h-0.5 sm:h-1'} rounded-full bg-zinc-900/[0.06] dark:bg-white/[0.07] overflow-hidden`}>
         <div
             {...(colour ? subjectInk(colour) : {})}
             className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${colour ? 'subject-fill' : 'bg-accent'}`}
@@ -327,7 +334,22 @@ const Progress = ({ value, colour }) => (
     </div>
 );
 
-const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey }) => {
+const PipPopoutButton = ({ onClick }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        aria-label="Pop out Now card"
+        title="Pop out Now card"
+        className="shrink-0 w-6 h-6 -mr-1 -mt-0.5 grid place-items-center rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-900/[0.06] dark:hover:bg-white/[0.08] transition-colors"
+    >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4" />
+            <rect width="10" height="7" x="12" y="13" rx="2" />
+        </svg>
+    </button>
+);
+
+const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey, canPopout = false, onOpenPip, inPip = false }) => {
     const clipboardSlots = buildClipboardSlots(clipboardSessions, dayKey);
     const allSlots = [...slots, ...clipboardSlots].sort((a, b) => a.startMin - b.startMin);
 
@@ -337,6 +359,8 @@ const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey }) => {
     const dayEnd = allSlots[allSlots.length - 1].endMin;
 
     if (!isLive || nowMin >= dayEnd) return null;
+
+    const popoutButton = canPopout && !inPip && onOpenPip ? <PipPopoutButton onClick={onOpenPip} /> : null;
 
     const slotTitle = (p) => {
         const raw = p?.fullTitle || p?.title || '';
@@ -351,15 +375,16 @@ const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey }) => {
     if (nowMin < dayStart) {
         const first = allSlots[0];
         return (
-            <RailCard phase="before-school">
-                <RailLabel>Before school</RailLabel>
+            <RailCard phase="before-school" inPip={inPip}>
+                <RailLabel aside={popoutButton} inPip={inPip}>Before school</RailLabel>
                 <Countdown
                     mins={first.startMin - nowMin}
                     caption={first.isBreak
                         ? `until ${slotTitle(first.period)}`
                         : first.isExtracurricular ? 'until first session' : 'until first class'}
+                    inPip={inPip}
                 />
-                <ThenLine slot={first} prefix="First" />
+                <ThenLine slot={first} prefix="First" inPip={inPip} />
             </RailCard>
         );
     }
@@ -379,12 +404,18 @@ const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey }) => {
     if (!current || (!isClass(current) && !current.isExtracurricular)) {
         const end = current ? current.endMin : (next?.startMin ?? dayEnd);
         const start = current ? current.startMin : nowMin;
+        const aside = popoutButton ? (
+            <div className="flex items-center gap-1.5">
+                {schoolLeft}
+                {popoutButton}
+            </div>
+        ) : schoolLeft;
         return (
-            <RailCard phase={current ? `break-${current.bellId}` : 'between'}>
-                <RailLabel aside={schoolLeft}>{current ? slotTitle(current.period) : 'Between classes'}</RailLabel>
-                <Countdown mins={end - nowMin} caption={countdownCaption(next)} />
-                <Progress value={((nowMin - start) / Math.max(1, end - start)) * 100} />
-                <ThenLine slot={next} prefix="Next" />
+            <RailCard phase={current ? `break-${current.bellId}` : 'between'} inPip={inPip}>
+                <RailLabel aside={aside} inPip={inPip}>{current ? slotTitle(current.period) : 'Between classes'}</RailLabel>
+                <Countdown mins={end - nowMin} caption={countdownCaption(next)} inPip={inPip} />
+                <Progress value={((nowMin - start) / Math.max(1, end - start)) * 100} inPip={inPip} />
+                <ThenLine slot={next} prefix="Next" inPip={inPip} />
             </RailCard>
         );
     }
@@ -392,16 +423,67 @@ const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey }) => {
     const isExtracurricular = current.isExtracurricular;
 
     return (
-        <RailCard phase={isExtracurricular ? `extracurricular-${current.bellId}` : `class-${current.bellId}`} colour={current.period.colour}>
-            <ClassTitle period={current.period} className="min-w-0 whitespace-normal break-words text-base sm:text-lg font-semibold tracking-tight text-zinc-900 dark:text-white" />
-            <div className="mt-2"><Countdown mins={current.endMin - nowMin} caption={countdownCaption(next)} /></div>
-            <Progress value={((nowMin - current.startMin) / (current.endMin - current.startMin)) * 100} colour={current.period.colour} />
-            <ThenLine slot={next} prefix="Next" />
+        <RailCard phase={isExtracurricular ? `extracurricular-${current.bellId}` : `class-${current.bellId}`} colour={current.period.colour} inPip={inPip}>
+            <div className="flex items-start justify-between gap-2">
+                <ClassTitle
+                    period={current.period}
+                    inPip={inPip}
+                    className={`min-w-0 whitespace-normal break-words ${inPip ? 'text-lg' : 'text-base sm:text-lg'} font-semibold tracking-tight text-zinc-900 dark:text-white`}
+                />
+                {popoutButton}
+            </div>
+            <div className="mt-2"><Countdown mins={current.endMin - nowMin} caption={countdownCaption(next)} inPip={inPip} /></div>
+            <Progress value={((nowMin - current.startMin) / (current.endMin - current.startMin)) * 100} colour={current.period.colour} inPip={inPip} />
+            <ThenLine slot={next} prefix="Next" inPip={inPip} />
         </RailCard>
     );
 };
 
-const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode = 'daily', onViewModeChange, clipboardSessions = [], currentWeek, dayNav, children }) => {
+export const NowCardPipHost = ({ pipWindow, railTimetable, timetableData, clipboardSessions = [], onClose }) => {
+    const [now, setNow] = useState(() => new Date());
+
+    useEffect(() => {
+        const timer = setInterval(() => setNow(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    const day = railTimetable || timetableData;
+    const slots = buildSlots(day);
+    const todayKey = sydneyDateKey(now);
+    const dayKey = day?.date || todayKey;
+    const isLive = dayKey === todayKey;
+    const clock = sydneyClock(now);
+    const nowMin = clock.hour * 60 + clock.minute + clock.second / 60;
+
+    const clipboardSlots = buildClipboardSlots(clipboardSessions, dayKey);
+    const allSlots = [...slots, ...clipboardSlots].sort((a, b) => a.startMin - b.startMin);
+    const dayEnd = allSlots.length ? allSlots[allSlots.length - 1].endMin : -Infinity;
+    const shouldShow = isLive && allSlots.length > 0 && nowMin < dayEnd;
+
+    useEffect(() => {
+        if (pipWindow && !shouldShow) {
+            onClose?.();
+        }
+    }, [pipWindow, shouldShow, onClose]);
+
+    if (!pipWindow || pipWindow.closed || !shouldShow) return null;
+
+    return createPortal(
+        <div className="w-full">
+            <NowCard
+                slots={slots}
+                nowMin={nowMin}
+                isLive={isLive}
+                clipboardSessions={clipboardSessions}
+                dayKey={dayKey}
+                inPip
+            />
+        </div>,
+        pipWindow.document.body
+    );
+};
+
+const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode = 'daily', onViewModeChange, clipboardSessions = [], currentWeek, dayNav, isPipOpen = false, canPopout = false, onOpenPip, children }) => {
     const [animateGreeting] = useState(() => !hasNoteFlowHighlightAnimationPlayed());
     useEffect(() => { if (animateGreeting) markNoteFlowHighlightAnimationPlayed(); }, [animateGreeting]);
     const [now, setNow] = useState(new Date());
@@ -548,7 +630,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const dayEnd = slots.length ? slots[slots.length - 1].endMin : -Infinity;
     const extendedDayEnd = hasExtracurriculars ? Math.max(dayEnd, clipboardSlots[clipboardSlots.length - 1].endMin) : dayEnd;
     const railHours = isLive && (classCount > 0 || hasExtracurriculars) && nowMin >= dayStart - 120 && nowMin < extendedDayEnd;
-    const showRail = !isCycle && railHours;
+    const showRail = !isCycle && railHours && !isPipOpen;
 
     const weekLetter = (name) => (name || '').trim().match(/([A-Z])$/)?.[1] || null;
     const resolvedCurrentWeek = currentWeek
@@ -563,7 +645,17 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             }
         })();
 
-    const rail = showRail && <NowCard slots={slots} nowMin={nowMin} isLive={isLive} clipboardSessions={clipboardSessions} dayKey={dayKey} />;
+    const rail = showRail && (
+        <NowCard
+            slots={slots}
+            nowMin={nowMin}
+            isLive={isLive}
+            clipboardSessions={clipboardSessions}
+            dayKey={dayKey}
+            canPopout={canPopout}
+            onOpenPip={onOpenPip}
+        />
+    );
     const nextDayKey = addDaysToKey(todayKey, 1);
     const shownScanIn = afterSchool ? nextDayScanIn : scanIn;
     const shownScanDate = afterSchool ? nextDayKey : todayKey;
@@ -581,7 +673,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         ? 'bg-emerald-500'
         : scanUrgent ? 'bg-red-500' : 'bg-amber-500';
 
-    const headerWidth = railHours ? 'max-w-5xl' : 'max-w-3xl';
+    const headerWidth = showRail ? 'max-w-5xl' : 'max-w-3xl';
     const contentWidth = isCycle ? 'max-w-6xl' : headerWidth;
 
     return (
