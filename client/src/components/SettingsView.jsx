@@ -19,16 +19,16 @@ const ACCENTS = [
 
 // Keep Paper's named surface/highlighter swatches and add the three accent variants previously folded into them.
 const PAPER_THEMES = [
-    { id: 'zinc', name: 'Paper Violet', ground: '#F3F1EC', pen: '#D6C2FF' },
-    { id: 'navy', name: 'Harbour Navy', ground: '#EDF1F6', pen: '#A8D8FF' },
-    { id: 'mint', name: 'Sage Mint', ground: '#EDF2EA', pen: '#B4EFA0' },
-    { id: 'violet', name: 'Twilight Violet', ground: '#F1EAF6', pen: '#D6C2FF' },
     { id: 'rose', name: 'Blossom Rose', ground: '#F6ECF0', pen: '#FFB8DC' },
-    { id: 'amber', name: 'Manila Amber', ground: '#F3EDE0', pen: '#FFE94A' },
-    { id: 'sky', name: 'Cumulus Sky', ground: '#EAF0F8', pen: '#FFC685' },
-    { id: 'teal', name: 'Teal Green', ground: '#EDF2EA', pen: '#B4EFA0' },
-    { id: 'blue', name: 'Royal Blue', ground: '#EDF1F6', pen: '#A8D8FF' },
-    { id: 'orange', name: 'Bright Orange', ground: '#F3EDE0', pen: '#FFE94A' }
+    { id: 'orange', name: 'Paper Tangerine', ground: '#F6EDE6', pen: '#FFB878' },
+    { id: 'amber', name: 'Manila Amber', ground: '#F3EDE0', pen: '#F7C97E' },
+    { id: 'mint', name: 'Sage Mint', ground: '#EDF2EA', pen: '#B4EFA0' },
+    { id: 'teal', name: 'Paper Teal', ground: '#EAF3F1', pen: '#99E8DF' },
+    { id: 'sky', name: 'Paper Cumulus', ground: '#EAF0F8', pen: '#9CD4FA' },
+    { id: 'blue', name: 'Paper Sky', ground: '#EDF1F6', pen: '#9CC0FF' },
+    { id: 'navy', name: 'Harbour Navy', ground: '#EDF1F6', pen: '#A8D8FF' },
+    { id: 'violet', name: 'Paper Twilight', ground: '#F1EAF6', pen: '#D6C2FF' },
+    { id: 'zinc', name: 'Paper Violet', ground: '#F3F1EC', pen: '#D6C2FF' }
 ];
 
 const Section = ({ label, children }) => (
@@ -212,17 +212,17 @@ const SettingsView = ({
                                 : 'hover:scale-110'}`}
                         >
                             <span
-                                className="w-6 h-6 rounded-full border border-zinc-900/15 dark:border-white/20 grid place-items-center"
+                                className="w-6 h-6 rounded-full border border-zinc-900/15 dark:border-white/20 grid place-items-center shadow-inner"
                                 style={{
-                                    background: 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ef4444)'
+                                    background: 'conic-gradient(from 90deg, #f43f5e, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #f43f5e)'
                                 }}
                             >
-                                {colorTheme === 'custom' && (
-                                    <span
-                                        className="w-2.5 h-2.5 rounded-full border border-white/80 shadow-sm"
-                                        style={{ backgroundColor: customAccent }}
-                                    />
-                                )}
+                                <span
+                                    className={`rounded-full transition-all ${colorTheme === 'custom'
+                                        ? 'w-3 h-3 border-2 border-white dark:border-zinc-900 shadow-sm'
+                                        : 'w-2 h-2 bg-white/90 dark:bg-zinc-900/80'}`}
+                                    style={colorTheme === 'custom' ? { backgroundColor: customAccent } : undefined}
+                                />
                             </span>
                             <input
                                 type="color"
