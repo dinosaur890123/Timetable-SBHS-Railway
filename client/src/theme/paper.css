@@ -351,3 +351,15 @@ html[data-ui="modern"][data-look="paper"].dark:is(.theme-sky):not(.x):not(.y) {
   --hl: #683F1A; --hl-ink: #FFF3E6;
   --paper-light: radial-gradient(1000px circle at 0% 0%, rgb(60 100 170 / .24), transparent 62%), radial-gradient(900px circle at 100% 100%, rgb(150 100 50 / .12), transparent 62%);
 }
+
+/* custom */
+html[data-ui="modern"][data-look="paper"].theme-custom:not(.x) {
+  --hl: color-mix(in srgb, hsl(var(--color-accent)) 36%, white);
+  --hl-ink: #161615;
+  --paper-light: radial-gradient(1000px circle at 0% 0%, hsl(var(--color-accent) / .22), transparent 62%);
+}
+html[data-ui="modern"][data-look="paper"].dark.theme-custom:not(.x):not(.y) {
+  --hl: color-mix(in srgb, hsl(var(--color-accent)) 45%, #18181b);
+  --hl-ink: #F4F0FF;
+  --paper-light: radial-gradient(1000px circle at 0% 0%, hsl(var(--color-accent) / .16), transparent 62%);
+}
