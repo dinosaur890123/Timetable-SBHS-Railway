@@ -787,9 +787,11 @@ function App() {
             'theme-rose',
             'theme-teal',
             'theme-orange',
-            'theme-sky'
+            'theme-sky',
+            'theme-custom'
         );
         if (colorTheme === 'custom') {
+            root.classList.add('theme-custom');
             applyCustomAccent(customAccent, theme === 'dark');
         } else {
             clearCustomAccent();

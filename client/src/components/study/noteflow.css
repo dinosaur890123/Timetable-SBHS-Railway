@@ -58,8 +58,8 @@
   --shadow-3: 0 2px 6px rgba(0, 0, 0, .35), 0 28px 56px -28px rgba(0, 0, 0, .6);
 }
 
-.nf-hl-context { --hl: hsl(var(--color-accent) / 0.85); --hl-ink: #161615; }
-.dark .nf-hl-context { --hl: hsl(var(--color-accent) / 0.7); --hl-ink: #F4F0FF; }
+.nf-hl-context { --hl: color-mix(in srgb, hsl(var(--color-accent)) 42%, white); --hl-ink: #161615; }
+.dark .nf-hl-context { --hl: color-mix(in srgb, hsl(var(--color-accent)) 55%, #18181b); --hl-ink: #F4F0FF; }
 
 .nf *, .nf *::before, .nf *::after { box-sizing: border-box; }
 .nf .tnum { font-variant-numeric: tabular-nums; }

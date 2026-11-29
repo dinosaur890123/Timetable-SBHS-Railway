@@ -208,13 +208,15 @@ html.dark .now-card-surface:hover {
 html.dark .subject-edge[data-tone="deep"] { background-color: color-mix(in srgb, var(--subject-ink) 12%, transparent); }
 
 .change-highlight {
-  background-color: hsl(var(--color-accent) / 0.45);
+  background-color: color-mix(in srgb, hsl(var(--color-accent)) 28%, transparent);
 }
 html:not(.dark) .change-highlight {
   color: hsl(0 0% 0%);
+  background-color: color-mix(in srgb, hsl(var(--color-accent)) 24%, white 76%);
 }
 html.dark .change-highlight {
   color: hsl(0 0% 100%);
+  background-color: color-mix(in srgb, hsl(var(--color-accent)) 38%, transparent);
 }
 html:not([class*="theme-"]) .change-highlight {
   background-color: hsl(35 95% 55% / 0.45);
