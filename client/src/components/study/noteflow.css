@@ -89,7 +89,7 @@ html[data-ui] .nf :is(a, button):focus-visible { outline: 2px solid var(--ink); 
 .nf-hl__swipe {
   position: absolute; z-index: -1; display: block;
   left: -.22em; right: -.24em; top: -.04em; bottom: -.14em;
-  background: var(--hl, #D6C2FF);
+  background: var(--hl, color-mix(in srgb, hsl(var(--color-accent)) 55%, white));
   -webkit-mask: var(--hl-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--hl-mask) 0 0 / 100% 100% no-repeat;
   mix-blend-mode: multiply;
@@ -97,7 +97,7 @@ html[data-ui] .nf :is(a, button):focus-visible { outline: 2px solid var(--ink); 
 }
 .nf-hl--display .nf-hl__swipe { left: -.16em; right: -.2em; top: .4em; bottom: .02em; transform: rotate(-1.6deg) skewX(-12deg); }
 .dark .nf-hl { color: var(--hl-ink, #F4F0FF); }
-.dark .nf-hl__swipe { background: var(--hl, #4A3778); mix-blend-mode: normal; }
+.dark .nf-hl__swipe { background: var(--hl, color-mix(in srgb, hsl(var(--color-accent)) 55%, #18181b)); mix-blend-mode: normal; }
 
 .nf-ring { position: absolute; left: -22px; right: -26px; top: -10px; bottom: -14px; width: calc(100% + 48px); height: calc(100% + 24px); overflow: visible; transform: rotate(-3deg); pointer-events: none; }
 .nf-ring path { fill: none; stroke: var(--pen); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
