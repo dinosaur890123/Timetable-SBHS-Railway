@@ -188,7 +188,7 @@ const SettingsView = ({
                     />
                 </Row>
                 {!isPaperLook && (
-                    <Row title="Ambient glow" description="Soft time-of-day colour wash behind the interface.">
+                    <Row title="Ambient glow">
                         <Switch checked={ambientLight} onChange={setAmbientLight} label="Ambient glow" />
                     </Row>
                 )}
