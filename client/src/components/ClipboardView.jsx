@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { useCachedLoad } from '../utils/pageCache';
+import { loadCached, useCachedLoad } from '../utils/pageCache';
 import { clipboardPage } from '../services/pageData';
 import { Tick, useNoteFlowFonts } from './study/noteflow';
 import { SessionSheet } from './clipboard/sessions';
 import ClipboardCalendar from './clipboard/ClipboardCalendar';
+import AttendanceTab from './clipboard/AttendanceTab';
 
 const TABS = [
     { id: 'calendar', label: 'Calendar' },
@@ -48,7 +49,21 @@ const ClipboardView = ({ user }) => {
     const [openSession, setOpenSession] = useState(null);
 
     const page = user?.studentId ? clipboardPage(user.studentId) : null;
-    const { data, loading, error } = useCachedLoad(page?.key ?? null, page?.load);
+    const { data: cachedData, loading, error } = useCachedLoad(page?.key ?? null, page?.load);
+    const [refreshed, setRefreshed] = useState(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const data = refreshed ?? cachedData;
+    const refresh = async () => {
+        if (!page || refreshing) return;
+        setRefreshing(true);
+        try {
+            setRefreshed(await loadCached(page.key, page.load));
+        } catch {
+            // Keep showing the last data we have.
+        } finally {
+            setRefreshing(false);
+        }
+    };
     const { attendance = [], preExplained = [], sessions = [], teams = [] } = data || {};
     const userTeamIds = new Set(teams.map(team => String(team.teamId)).filter(Boolean));
     const sessionsForStudent = sessions.map(session => ({
@@ -114,31 +129,12 @@ const ClipboardView = ({ user }) => {
                     ) : <p className="nf-cb-empty">You're not in any Clipboard teams yet.</p>
                 )}
                 {activeTab === 'attendance' && (
-                    attendance.length > 0 ? (
-                        <ul className="nf-cb-rows">
-                            {attendance.map(att => (
-                                <li key={att.id}>
-                                    <div className="nf-cb-rows__main">
-                                        <b>{att.activity}</b>
-                                        <div className="nf-meta">
-                                            {[att.date, att.markedBy && `Marked by ${att.markedBy}`].filter(Boolean).join(' · ')}
-                                            {att.arrivalTime && (
-                                                <div className="nf-meta">
-                                                    Arrival {att.arrivalTime}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <span className={`nf-cb-status ${att.status === 'Present' ? 'nf-cb-status--ok' : ''}`}>
-                                        {att.status === 'Present' && <Tick size={15} />}
-                                        {att.status}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="nf-cb-empty">No attendance marked on Clipboard yet.</p>
-                    )
+                    <AttendanceTab
+                        attendance={attendance}
+                        preExplained={preExplained}
+                        refreshing={refreshing}
+                        onRefresh={refresh}
+                    />
                 )}
 
                 {activeTab === 'absences' && (

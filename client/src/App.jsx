@@ -5,6 +5,8 @@ import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands,
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import AmbientLight from './components/modern/AmbientLight';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
+import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
+import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
 
 const pageLoaders = {
     timetable: () => import('./components/Timetable'),
@@ -16,6 +18,7 @@ const pageLoaders = {
     canvasLinks: () => import('./components/CanvasLinksView'),
     buildNotes: () => import('./components/BuildNotesView'),
     settings: () => import('./components/SettingsView'),
+    subjectColours: () => import('./components/SubjectColoursView'),
     privacy: () => import('./components/PrivacyView'),
     admin: () => import('./components/AdminPanel')
 };
@@ -45,6 +48,7 @@ const AwardSchemeView = lazyPage(pageLoaders.awards);
 const ClipboardView = lazyPage(pageLoaders.clipboard);
 const FeedbackView = lazyPage(pageLoaders.feedback);
 const CanvasLinksView = lazyPage(pageLoaders.canvasLinks);
+const SubjectColoursView = lazyPage(pageLoaders.subjectColours);
 const BuildNotesView = lazyPage(pageLoaders.buildNotes);
 const PrivacyView = lazyPage(pageLoaders.privacy);
 const SettingsView = lazyPage(pageLoaders.settings);
@@ -52,7 +56,7 @@ const SettingsView = lazyPage(pageLoaders.settings);
 const ARCHIVED_NOTICE_LIMIT = 100;
 const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized staging testers.';
 
-const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'build-notes', 'privacy'];
+const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'subject-colours', 'build-notes', 'privacy'];
 
 const warmPages = (isAdmin) => Object.entries(pageLoaders).forEach(([name, load]) => {
     if (name !== 'admin' || isAdmin) load().catch(() => {});
@@ -200,6 +204,7 @@ function App() {
         }
     });
     const [colorTheme, setColorTheme] = useState(() => localStorage.getItem('color_theme') || 'navy');
+    const [customAccent, setCustomAccent] = useState(() => localStorage.getItem('custom_accent_color') || '#3b82f6');
     const [ambientLight, setAmbientLight] = useState(() => localStorage.getItem('ambient_light') !== 'off');
     const [showClipboardEvents, setShowClipboardEvents] = useState(() => localStorage.getItem('show_clipboard_events') !== 'false');
     const [canvasLinksEnabled, setCanvasLinksEnabled] = useState(() => localStorage.getItem('canvas_links_enabled') !== 'false');
@@ -677,6 +682,7 @@ function App() {
             const preferences = {
                 theme,
                 colorTheme,
+                customAccent,
                 ambientLight,
                 showClipboardEvents,
                 canvasLinksEnabled,
@@ -685,7 +691,8 @@ function App() {
                 dashboardLayoutDesktop: JSON.parse(localStorage.getItem('dashboard_layout_desktop') || 'null'),
                 clockWidgetFormat: localStorage.getItem('clock_widget_format') || null,
                 scratchpadContent: localStorage.getItem('scratchpad_content') || '',
-                transitWidgetStop: localStorage.getItem('transit_widget_stop') || null
+                transitWidgetStop: localStorage.getItem('transit_widget_stop') || null,
+                customSubjectColours: getCustomSubjectColours()
             };
 
             saveUserPreferences(user.studentId, preferences).catch(e => {
@@ -780,14 +787,22 @@ function App() {
             'theme-rose',
             'theme-teal',
             'theme-orange',
-            'theme-sky'
+            'theme-sky',
+            'theme-custom'
         );
-        if (colorTheme !== 'zinc') {
-            root.classList.add(`theme-${colorTheme}`);
+        if (colorTheme === 'custom') {
+            root.classList.add('theme-custom');
+            applyCustomAccent(customAccent, theme === 'dark');
+        } else {
+            clearCustomAccent();
+            if (colorTheme !== 'zinc') {
+                root.classList.add(`theme-${colorTheme}`);
+            }
         }
         localStorage.setItem('color_theme', colorTheme);
+        localStorage.setItem('custom_accent_color', customAccent);
         savePreferences();
-    }, [colorTheme]);
+    }, [colorTheme, customAccent, theme]);
 
     useEffect(() => {
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -932,6 +947,10 @@ function App() {
                             setTheme(prefs.theme);
                             localStorage.setItem('theme', prefs.theme);
                         }
+                        if (prefs.customAccent) {
+                            setCustomAccent(prefs.customAccent);
+                            localStorage.setItem('custom_accent_color', prefs.customAccent);
+                        }
                         if (prefs.colorTheme) {
                             setColorTheme(prefs.colorTheme);
                             localStorage.setItem('color_theme', prefs.colorTheme);
@@ -947,6 +966,9 @@ function App() {
                         if (prefs.canvasLinksEnabled !== undefined) {
                             setCanvasLinksEnabled(prefs.canvasLinksEnabled);
                             localStorage.setItem('canvas_links_enabled', prefs.canvasLinksEnabled ? 'true' : 'false');
+                        }
+                        if (prefs.customSubjectColours !== undefined) {
+                            setCustomSubjectColoursMap(prefs.customSubjectColours);
                         }
                         const look = normalizeUiLook(prefs.uiLook);
                         applyUiLook(look);
@@ -1583,6 +1605,10 @@ function App() {
                                 <CanvasLinksView onBack={() => setCurrentView('profile')} timetableData={timetable} completeTimetable={completeTimetable} />
                             )}
 
+                            {currentView === 'subject-colours' && (
+                                <SubjectColoursView onBack={() => setCurrentView('profile')} onColoursChange={() => savePreferences()} />
+                            )}
+
                             {currentView === 'build-notes' && (
                                 <BuildNotesView onBack={() => setCurrentView('profile')} />
                             )}
@@ -1600,6 +1626,8 @@ function App() {
                                     setTheme={setTheme}
                                     colorTheme={colorTheme}
                                     setColorTheme={setColorTheme}
+                                    customAccent={customAccent}
+                                    setCustomAccent={setCustomAccent}
                                     showClipboardEvents={showClipboardEvents}
                                     setShowClipboardEvents={setShowClipboardEvents}
                                     canvasLinksEnabled={canvasLinksEnabled}
