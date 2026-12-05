@@ -308,6 +308,27 @@ const NominationsCard = ({ summary, className = '' }) => {
     );
 };
 
+const NominationsBreakdown = ({ areas, tone }) => (
+    <div className="space-y-4">
+        {areas.map(area => (
+            <div key={area.id} className="py-2">
+                <div className="flex items-center justify-between mb-1">
+                    <span className="text-[13.5px] text-zinc-900 dark:text-white">{area.name}</span>
+                    <span className="text-[12px] text-zinc-500 dark:text-zinc-400">{area.earned} earned</span>
+                </div>
+                <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                        <Bar value={Math.min(area.toward, area.required)} max={area.required} tone={tone} />
+                    </div>
+                    <span className="shrink-0 text-[12px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                        {Math.min(area.toward, area.required)}/{area.required}
+                    </span>
+                </div>
+            </div>
+        ))}
+    </div>
+);
+
 const KIND_ICONS = { award: Award, nomination: Sparkles, badge: Shield, decoration: Medal, prize: Trophy };
 const KIND_LABELS = { nomination: 'Nomination', badge: 'Badge', decoration: 'Presentation night', prize: 'Prize' };
 
@@ -518,7 +539,7 @@ const PlanView = ({ summary }) => {
             const earnedLevels = areaNominations.filter(n => n.state === 'earned');
             const base = Math.max(0, ...earnedLevels.map(n => n.pointsRequired), ...hypotheticallyReached.map(n => n.pointsRequired));
             const required = area.levelGap || 30;
-            const toward = Math.max(0, projectedPoints - base);
+            const toward = Math.min(required, Math.max(0, projectedPoints - base));
             const earned = area.earned + hypotheticallyReached.length;
             return {
                 ...area,
@@ -653,19 +674,7 @@ const PlanView = ({ summary }) => {
 
                     <Card>
                         <CardTitle>Nominations Breakdown</CardTitle>
-                        <div className="space-y-4">
-                            {projections.areaBreakdown.map(area => (
-                                <div key={area.id} className="py-2">
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-[13.5px] text-zinc-900 dark:text-white">{area.name}</span>
-                                        <span className="text-[12px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                                            {area.earned} earned · {area.next ? `${area.next.pointsRequired} pts needed` : 'Complete'}
-                                        </span>
-                                    </div>
-                                    <Bar value={area.toward} max={area.required} tone="accent" />
-                                </div>
-                            ))}
-                        </div>
+                        <NominationsBreakdown areas={projections.areaBreakdown} tone="accent" />
                     </Card>
 
                     <Card>
@@ -692,24 +701,7 @@ const PlanView = ({ summary }) => {
                 <>
                     <Card>
                         <CardTitle>Nominations Breakdown</CardTitle>
-                        <div className="space-y-4">
-                            {summary.areas.map(area => {
-                                const base = area.basePoints || 0;
-                                const required = area.levelGap || 30;
-                                const toward = area.next ? Math.max(0, area.next.points - base) : area.points;
-                                return (
-                                    <div key={area.id} className="py-2">
-                                        <div className="flex items-center justify-between mb-1">
-                                            <span className="text-[13.5px] text-zinc-900 dark:text-white">{area.name}</span>
-                                            <span className="text-[12px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                                                {area.earned} earned · {area.next ? `${area.next.pointsRequired} pts needed` : 'Complete'}
-                                            </span>
-                                        </div>
-                                        <Bar value={toward} max={required} tone="neutral" />
-                                    </div>
-                                );
-                            })}
-                        </div>
+                        <NominationsBreakdown areas={projections.areaBreakdown} tone="neutral" />
                     </Card>
 
                     <Card>

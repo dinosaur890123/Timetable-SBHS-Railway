@@ -5,7 +5,7 @@ import { format, addDays, parseISO } from 'date-fns';
 import { applyPeriodVariations, describeClass, isBreakBell, isBreakStylePeriod, resolveRoutineBells, subjectInk, formatTime12Hour } from '../utils/timetable';
 import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
-import { fetchDayTimetable, fetchStudentAttendanceScanIn, peekDayTimetable } from '../services/api';
+import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolment, peekDayTimetable } from '../services/api';
 import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
 
 const getMinutes = (timeStr) => {
@@ -41,6 +41,11 @@ const getGreeting = (hour) => {
     if (hour < 18) return 'Good afternoon';
     if (hour < 22) return 'Good evening';
     return 'Good night';
+};
+
+const isBirthdayOn = (birthDate, dateKey) => {
+    if (typeof birthDate !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(birthDate)) return false;
+    return birthDate.slice(5, 10) === dateKey.slice(5, 10);
 };
 
 const formatDuration = (mins) => {
@@ -507,6 +512,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const [animateGreeting] = useState(() => !hasNoteFlowHighlightAnimationPlayed());
     useEffect(() => { if (animateGreeting) markNoteFlowHighlightAnimationPlayed(); }, [animateGreeting]);
     const [now, setNow] = useState(new Date());
+    const [birthDate, setBirthDate] = useState(null);
     const [scanIn, setScanIn] = useState(() => {
         const date = sydneyDateKey(new Date());
         return readScanStatusCache(user?.studentId, date) || { date: null, state: 'loading' };
@@ -522,6 +528,18 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const day = railTimetable || timetableData;
     const slots = buildSlots(day);
     const todayKey = sydneyDateKey(now);
+    useEffect(() => {
+        if (!user?.studentId) {
+            setBirthDate(null);
+            return;
+        }
+        let active = true;
+        setBirthDate(null);
+        fetchStudentEnrolment(user.studentId, Number(todayKey.slice(0, 4)))
+            .then(enrolment => { if (active) setBirthDate(enrolment?.birthDate ?? null); })
+            .catch(() => { if (active) setBirthDate(null); });
+        return () => { active = false; };
+    }, [user?.studentId, todayKey.slice(0, 4)]);
     useEffect(() => {
         if (!user?.studentId) return;
         let active = true;
@@ -682,6 +700,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const scanDotTone = shownScanIn.state === 'scanned'
         ? 'bg-emerald-500'
         : scanUrgent ? 'bg-red-500' : 'bg-amber-500';
+    const isBirthday = isBirthdayOn(birthDate, todayKey);
 
     const headerWidth = railHours ? 'max-w-5xl' : 'max-w-3xl';
     const contentWidth = isCycle ? 'max-w-6xl' : headerWidth;
@@ -693,7 +712,9 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                 <div className="md:flex md:items-center md:justify-between md:gap-4">
                     <div className="min-w-0">
                         <h1 className="look-greeting text-[28px] md:text-[34px] font-semibold tracking-tight leading-tight text-zinc-900 dark:text-white">
-                            {getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>
+                            {isBirthday
+                                ? <>Happy birthday <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>!</>
+                                : <>{getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span></>}
                         </h1>
                         {showScanPill && (
                             <p className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${scanPillTone}`}>
