@@ -7,7 +7,6 @@ import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments, peekDayTimetable } from '../services/api';
 import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
-import { getBirthdayDateOverride, onBirthdayDateOverrideChange } from '../utils/birthdayDateOverride';
 
 const getMinutes = (timeStr) => {
     if (!timeStr) return 0;
@@ -514,7 +513,6 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     useEffect(() => { if (animateGreeting) markNoteFlowHighlightAnimationPlayed(); }, [animateGreeting]);
     const [now, setNow] = useState(new Date());
     const [birthDate, setBirthDate] = useState(null);
-    const [birthdayDateOverride, setBirthdayDateOverride] = useState(getBirthdayDateOverride);
     const [scanIn, setScanIn] = useState(() => {
         const date = sydneyDateKey(new Date());
         return readScanStatusCache(user?.studentId, date) || { date: null, state: 'loading' };
@@ -526,8 +524,6 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         const timer = setInterval(() => setNow(new Date()), 1000);
         return () => clearInterval(timer);
     }, []);
-
-    useEffect(() => onBirthdayDateOverrideChange(() => setBirthdayDateOverride(getBirthdayDateOverride())), []);
 
     const day = railTimetable || timetableData;
     const slots = buildSlots(day);
@@ -711,7 +707,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const scanDotTone = shownScanIn.state === 'scanned'
         ? 'bg-emerald-500'
         : scanUrgent ? 'bg-red-500' : 'bg-amber-500';
-    const isBirthday = isBirthdayOn(birthDate, birthdayDateOverride || todayKey);
+    const isBirthday = isBirthdayOn(birthDate, todayKey);
 
     const headerWidth = railHours ? 'max-w-5xl' : 'max-w-3xl';
     const contentWidth = isCycle ? 'max-w-6xl' : headerWidth;
