@@ -256,19 +256,41 @@ const PrizesCard = ({ summary, className = '' }) => {
 };
 
 const NominationsCard = ({ summary, className = '' }) => {
-    const { nominationsByYear } = summary;
+    const { nominationsByYear, nominationLadder } = summary;
     const currentYear = new Date().getFullYear();
-    if (nominationsByYear.length === 0) return null;
+    const rowsByYear = new Map(nominationsByYear.map(group => [
+        group.year,
+        { year: group.year, names: group.names.map(name => ({ name, pending: false })) }
+    ]));
+    const pendingNames = [...new Set(nominationLadder
+        .filter(nomination => nomination.state === 'reached')
+        .map(nomination => nomination.name))];
+    if (pendingNames.length > 0) {
+        const currentYearRow = rowsByYear.get(currentYear) || { year: currentYear, names: [] };
+        const existingNames = new Set(currentYearRow.names.map(item => item.name));
+        pendingNames.forEach(name => {
+            if (!existingNames.has(name)) currentYearRow.names.push({ name, pending: true });
+        });
+        rowsByYear.set(currentYear, currentYearRow);
+    }
+    const nominationRows = [...rowsByYear.values()].sort((a, b) => b.year - a.year);
+    if (nominationRows.length === 0) return null;
     return (
         <Card className={className}>
             <CardTitle>Nominations</CardTitle>
             <ul className="divide-y divide-m-line">
-                {nominationsByYear.map(g => (
+                {nominationRows.map(g => (
                     <li key={g.year} className="py-2.5 flex gap-3">
                         <span className="w-10 shrink-0 font-mono text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500 pt-0.5">{g.year}</span>
                         <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
-                            {g.names.map(name => (
-                                <span key={name} className={`px-1 py-0.5 rounded-md text-[12px] text-zinc-900 dark:text-white ${g.year === currentYear ? 'change-highlight' : 'bg-accent/20'}`}>
+                            {g.names.map(({ name, pending }) => (
+                                <span
+                                    key={`${name}:${pending ? 'pending' : 'issued'}`}
+                                    aria-label={pending ? `${name}, pending nomination` : name}
+                                    className={`px-1 py-0.5 rounded-md text-[12px] text-zinc-900 dark:text-white ${pending
+                                        ? 'border border-dotted border-accent bg-transparent'
+                                        : g.year === currentYear ? 'change-highlight' : 'bg-accent/20'}`}
+                                >
                                     {name}
                                 </span>
                             ))}
