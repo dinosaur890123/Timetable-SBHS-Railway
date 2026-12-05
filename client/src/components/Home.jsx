@@ -5,7 +5,7 @@ import { format, addDays, parseISO } from 'date-fns';
 import { applyPeriodVariations, describeClass, isBreakBell, isBreakStylePeriod, resolveRoutineBells, subjectInk, formatTime12Hour } from '../utils/timetable';
 import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
-import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolment, peekDayTimetable } from '../services/api';
+import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments, peekDayTimetable } from '../services/api';
 import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
 import { getBirthdayDateOverride, onBirthdayDateOverrideChange } from '../utils/birthdayDateOverride';
 
@@ -539,8 +539,15 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         }
         let active = true;
         setBirthDate(null);
-        fetchStudentEnrolment(user.studentId, Number(todayKey.slice(0, 4)))
-            .then(enrolment => { if (active) setBirthDate(enrolment?.birthDate ?? null); })
+        fetchStudentEnrolments(user.studentId, Number(todayKey.slice(0, 4)))
+            .then(enrolments => {
+                if (!active) return;
+                const members = Array.isArray(enrolments?.member) ? enrolments.member : [];
+                const birthDate = members
+                    .find(enrolment => Number(enrolment?.schoolYear) === Number(todayKey.slice(0, 4)))
+                    ?.student?.personal?.birthDate;
+                setBirthDate(birthDate ?? null);
+            })
             .catch(() => { if (active) setBirthDate(null); });
         return () => { active = false; };
     }, [user?.studentId, todayKey.slice(0, 4)]);

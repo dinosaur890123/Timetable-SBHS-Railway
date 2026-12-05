@@ -425,8 +425,8 @@ async function fetchFromBackend(endpoint) {
 
 export const fetchStudentAwards = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/awards`).then(data => normaliseList(data, normaliseIssuedAward));
-export const fetchStudentEnrolment = (studentId, schoolYear) =>
-    fetchFromBackend(`/students/${encodeURIComponent(studentId)}/enrolments/${encodeURIComponent(schoolYear)}`);
+export const fetchStudentEnrolments = (studentId, schoolYear) =>
+    fetchFromBackend(`/students/${encodeURIComponent(studentId)}/enrolments?context=${encodeURIComponent(schoolYear)}`);
 export const fetchStudentAttendanceScanIn = async (studentId, date) => {
     try {
         return await fetchFromBackend(`/students/${studentId}/attendance/scan-ins/${encodeURIComponent(date)}`);
