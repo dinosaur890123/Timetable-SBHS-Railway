@@ -2603,7 +2603,7 @@ registerRoutePair('/students/:studentId/enrolments', requireStudentAuth, (req, r
 
 registerRoutePair('/students/:studentId/enrolments/:schoolYear', requireStudentAuth, (req, res) => {
     const schoolYear = parseInt(req.params.schoolYear) || 2026;
-    resolveStudentPortalApi(req, res, `enrolments/${schoolYear}`, (user) => null);
+    resolveStudentPortalApi(req, res, `enrolments/${schoolYear}.json`, (user) => null);
 });
 
 registerRoutePair('/students/:studentId/timetable', requireStudentAuth, (req, res) => {
