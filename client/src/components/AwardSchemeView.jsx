@@ -144,32 +144,38 @@ const Stat = ({ label, value, sub, className = '', valueClass = 'text-2xl sm:tex
     </div>
 );
 
-const prizeProgress = (prize) => {
-    if (!prize) return null;
-    return `${prize.name} at ${plural(prize.nominationsRequired, 'nomination')}`;
-};
-
 const PrizeBanner = ({ summary, className = '' }) => {
-    const { nominationsAllTime, currentPrize, nextPrize, rollover } = summary;
+    const { nominationsAllTime, issuedNominations, pendingNominations, currentPrize, nextPrize, rollover } = summary;
+    const nominationDetails = [
+        pendingNominations > 0 ? `+${pendingNominations} pending` : null,
+        rollover?.nominationCount > 0 ? `+${rollover.nominationCount} carried over` : null
+    ].filter(Boolean).join(' · ') || undefined;
+    const previousTierThreshold = currentPrize?.nominationsRequired || 0;
+    const nominationsTowardNextTier = Math.max(0, nominationsAllTime - previousTierThreshold);
+    const nominationsNeededForNextTier = Math.max(0, (nextPrize?.nominationsRequired || 0) - previousTierThreshold);
     return (
         <Card className={className}>
             <CardTitle>Overview</CardTitle>
             <div className="flex flex-wrap gap-6">
                 <Stat
                     label="Nominations"
-                    value={nominationsAllTime}
-                    sub={rollover?.nominationCount > 0 ? `+${rollover.nominationCount} carried over` : undefined}
+                    value={issuedNominations}
+                    sub={nominationDetails}
                 />
                 <div className="min-w-0 flex-1">
                     <Stat
                         label="Current Tier"
                         value={currentPrize ? currentPrize.name : 'None yet'}
                         valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25] sm:leading-[1.5]"
-                        sub={prizeProgress(nextPrize)}
                     />
-                    {nextPrize?.nominationsRequired > 0 && nextPrize.state !== 'won' && (
-                        <div className="mt-2 max-w-[220px]">
-                            <Bar value={Math.min(nominationsAllTime, nextPrize.nominationsRequired)} max={nextPrize.nominationsRequired} tone="accent" />
+                    {nominationsNeededForNextTier > 0 && nextPrize.state !== 'won' && (
+                        <div className="mt-2 flex max-w-[300px] items-center gap-3">
+                            <div className="min-w-0 flex-1">
+                                <Bar value={Math.min(nominationsTowardNextTier, nominationsNeededForNextTier)} max={nominationsNeededForNextTier} tone="accent" />
+                            </div>
+                            <span className="shrink-0 text-[12px] font-medium text-zinc-500 dark:text-zinc-400">
+                                {nextPrize.name}
+                            </span>
                         </div>
                     )}
                 </div>
@@ -711,7 +717,8 @@ const PlanView = ({ summary }) => {
                         <div className="grid grid-cols-2 gap-4">
                             <Stat
                                 label="Total Nominations"
-                                value={summary.nominationsAllTime}
+                                value={summary.issuedNominations}
+                                sub={summary.pendingNominations > 0 ? `+${summary.pendingNominations} pending` : undefined}
                             />
                             <Stat
                                 label="Current Tier"
