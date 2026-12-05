@@ -131,8 +131,8 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
     return (
         <motion.li
             {...(colour ? subjectInk(colour) : {})}
-            initial={{ opacity: 0, y: 4 }}
-            animate={justStarted ? { opacity: [0, 1], y: [4, 0], scale: [0.985, 1.025, 1] } : { opacity: 1, y: 0, scale: 1 }}
+            initial={{ opacity: 0 }}
+            animate={justStarted ? { opacity: [0, 1], scale: [0.985, 1.025, 1] } : { opacity: 1, scale: 1 }}
             transition={{ delay: enterDelay(routineIndex), scale: { duration: 0.8, ease: [0.2, 0.8, 0.2, 1] } }}
             className={`group relative ml-[4.75rem] rounded-xl border border-zinc-900/[0.06] dark:border-white/[0.06] ${colour ? 'subject-bar' : ''} ${justStarted ? 'period-start' : ''} ${isCurrent ? 'period-card-current' : 'period-card-surface'}`}
         >
@@ -162,9 +162,9 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
             <AnimatePresence>
                 {showTooltip && shouldShowCanvasTooltip && (
                     <motion.div
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 4 }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
                         className="absolute left-1/2 -translate-x-1/2 -top-10 px-3 py-1.5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-medium rounded-lg shadow-lg whitespace-nowrap z-50 pointer-events-none"
                     >
                         Set up Canvas links in settings

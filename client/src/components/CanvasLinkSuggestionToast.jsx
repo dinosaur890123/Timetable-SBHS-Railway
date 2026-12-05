@@ -30,9 +30,9 @@ const CanvasLinkSuggestionToast = ({ suggestion, onVote, onDismiss }) => {
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
             role="dialog"
             aria-label={`Canvas link for ${suggestion.className}`}
             className="pointer-events-auto flex flex-col gap-3 px-4 py-4 w-[min(20rem,calc(100vw-2rem))] shadow-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl"

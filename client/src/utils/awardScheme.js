@@ -233,7 +233,9 @@ export const summariseAwards = ({
         .sort((a, b) => b.points - a.points || b.earned - a.earned || a.name.localeCompare(b.name));
     const areasNotStarted = [];
 
-    const nominationsAllTime = issued.filter(item => item.kind === 'nomination').length;
+    const issuedNominations = issued.filter(item => item.kind === 'nomination').length;
+    const pendingNominations = nominationLadder.filter(n => n.state === 'reached').length;
+    const nominationsAllTime = issuedNominations + pendingNominations;
 
     const wonPrizes = new Map(prizes.map(p => [p.prize.id, p]));
     const prizeRows = prizeLadder
@@ -245,8 +247,17 @@ export const summariseAwards = ({
     prizeRows.forEach(p => {
         p.state = p.won ? 'won' : p.nominationsRequired > 0 && nominationsAllTime >= p.nominationsRequired ? 'reached' : 'progress';
     });
-    const latestPrize = [...prizeRows].reverse().find(p => p.state === 'won') || null;
-    const nextPrize = prizeRows.find(p => p.state !== 'won') || null;
+    const currentPrizeIndex = prizeRows.reduce(
+        (currentIndex, prize, index) => prize.state !== 'progress' ? index : currentIndex,
+        -1
+    );
+    const latestPrizeIndex = prizeRows.reduce(
+        (latestIndex, prize, index) => prize.state === 'won' ? index : latestIndex,
+        -1
+    );
+    const latestPrize = latestPrizeIndex >= 0 ? prizeRows[latestPrizeIndex] : null;
+    const currentPrize = currentPrizeIndex >= 0 ? prizeRows[currentPrizeIndex] : null;
+    const nextPrize = prizeRows.slice(currentPrizeIndex + 1).find(p => p.state === 'progress') || null;
 
     const timeline = [
         ...issued.map(item => ({
@@ -311,12 +322,15 @@ export const summariseAwards = ({
         byCategory,
         nominationLadder,
         nextNomination,
+        issuedNominations,
+        pendingNominations,
         nominationsAllTime,
         nominationsByYear,
         areas,
         areasNotStarted,
         prizeRows,
         latestPrize,
+        currentPrize,
         nextPrize,
         rollover,
         timeline,

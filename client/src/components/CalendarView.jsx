@@ -196,8 +196,8 @@ const DayEvents = ({ date, group, closure }) => {
       {items.map((event, i) => (
         <motion.div
           key={`${format(date, 'yyyy-MM-dd')}-${i}`}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={{ delay: Math.min(i, 6) * 0.04, duration: 0.24, ease: EASE }}
           className="px-4 py-3 sm:px-5 sm:py-4 hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.04] transition-colors"
         >

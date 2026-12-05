@@ -144,14 +144,13 @@ const Stat = ({ label, value, sub, className = '', valueClass = 'text-2xl sm:tex
     </div>
 );
 
-const prizeProgress = (prize, nominations) => {
+const prizeProgress = (prize) => {
     if (!prize) return null;
-    if (prize.state === 'reached') return `${prize.name}: nominations reached`;
     return `${prize.name} at ${plural(prize.nominationsRequired, 'nomination')}`;
 };
 
 const PrizeBanner = ({ summary, className = '' }) => {
-    const { nominationsAllTime, latestPrize, nextPrize, rollover } = summary;
+    const { nominationsAllTime, currentPrize, nextPrize, rollover } = summary;
     return (
         <Card className={className}>
             <CardTitle>Overview</CardTitle>
@@ -163,10 +162,10 @@ const PrizeBanner = ({ summary, className = '' }) => {
                 />
                 <div className="min-w-0 flex-1">
                     <Stat
-                        label="Prize"
-                        value={latestPrize ? latestPrize.name : 'None yet'}
+                        label="Current Tier"
+                        value={currentPrize ? currentPrize.name : 'None yet'}
                         valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25] sm:leading-[1.5]"
-                        sub={prizeProgress(nextPrize, nominationsAllTime)}
+                        sub={prizeProgress(nextPrize)}
                     />
                     {nextPrize?.nominationsRequired > 0 && nextPrize.state !== 'won' && (
                         <div className="mt-2 max-w-[220px]">
@@ -487,22 +486,31 @@ const PlanView = ({ summary }) => {
             const areaNominations = summary.nominationLadder.filter(n => String(n.fromGroup ?? 'all') === area.id);
             const projectedPoints = area.points + plannedPoints;
             const hypotheticallyReached = areaNominations.filter(n => n.state !== 'earned' && projectedPoints >= n.pointsRequired);
+            const hypotheticallyReachedNew = hypotheticallyReached.filter(n => n.state === 'progress');
             const earnedLevels = areaNominations.filter(n => n.state === 'earned');
             const base = Math.max(0, ...earnedLevels.map(n => n.pointsRequired), ...hypotheticallyReached.map(n => n.pointsRequired));
             const required = area.levelGap || 30;
             const toward = Math.max(0, projectedPoints - base);
             const earned = area.earned + hypotheticallyReached.length;
-            return { ...area, plannedPoints, earned, toward, required, hypotheticalNominations: hypotheticallyReached.length };
+            return {
+                ...area,
+                plannedPoints,
+                earned,
+                toward,
+                required,
+                hypotheticalNominations: hypotheticallyReached.length,
+                hypotheticalNominationsNew: hypotheticallyReachedNew.length
+            };
         });
 
         const projectedNominations = summary.nominationsAllTime
             + plannedAwards.filter(a => a.type === 'nomination').length
-            + areaBreakdown.reduce((sum, area) => sum + area.hypotheticalNominations, 0);
+            + areaBreakdown.reduce((sum, area) => sum + area.hypotheticalNominationsNew, 0);
         const projectedPrizeRows = summary.prizeRows.map(prize => ({
             ...prize,
             state: prize.won ? 'won' : prize.nominationsRequired > 0 && projectedNominations >= prize.nominationsRequired ? 'reached' : 'progress'
         }));
-        const projectedPrize = [...projectedPrizeRows].reverse().find(prize => prize.state === 'reached') || null;
+        const projectedPrize = [...projectedPrizeRows].reverse().find(prize => prize.state !== 'progress') || null;
 
         return {
             totalPlannedPoints,
@@ -684,8 +692,8 @@ const PlanView = ({ summary }) => {
                                 value={summary.nominationsAllTime}
                             />
                             <Stat
-                                label="Current Prize"
-                                value={summary.latestPrize ? summary.latestPrize.name : 'None yet'}
+                                label="Current Tier"
+                                value={summary.currentPrize ? summary.currentPrize.name : 'None yet'}
                                 valueClass="text-lg"
                                 sub={summary.nextPrize ? `Next: ${summary.nextPrize.name} at ${summary.nextPrize.nominationsRequired} noms` : undefined}
                             />

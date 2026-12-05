@@ -381,7 +381,7 @@ const CanvasLinksView = ({ onBack, timetableData, completeTimetable }) => {
       </p>
 
       {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-[13px] font-semibold shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-[13px] font-semibold shadow-xl animate-in fade-in duration-300">
           <CheckCircle2 size={15} /> {toast}
         </div>
       )}
