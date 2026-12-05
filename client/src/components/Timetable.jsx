@@ -11,23 +11,18 @@ import { termsPage, closureLabel } from '../services/pageData';
 import { fetchDateInfo } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
 
-const SessionRow = ({ session, isPast, index, onOpen }) => {
+const SessionRow = ({ session, isPast, onOpen }) => {
     const startTime = startOf(session);
     const timeStr = startTime ? format(startTime, 'HH:mm') : '';
     return (
-    <motion.li
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: Math.min(index, 8) * 0.03 }}
-        className="px-2.5 sm:px-3 py-1.5"
-    >
+    <li className="px-2.5 sm:px-3 py-1.5">
         <div className={`flex items-center gap-3 transition-opacity duration-700 ${isPast ? 'opacity-50 hover:opacity-100' : ''}`}>
             <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
                 {formatTime12Hour(timeStr)}
             </span>
             <SessionLine session={session} onOpen={onOpen} />
         </div>
-    </motion.li>
+    </li>
     );
 };
 
@@ -187,8 +182,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                 )}
                 {daySessions.length > 0 && (
                     <ol className="-mx-3 space-y-0.5">
-                        {daySessions.map(({ session, isPast }, i) => (
-                            <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} index={i} onOpen={setOpenSession} />
+                        {daySessions.map(({ session, isPast }) => (
+                            <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                         ))}
                     </ol>
                 )}
@@ -558,8 +553,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             {viewMode === 'daily' ? (
                 <>
                 <ol className="-mx-3 space-y-1">
-                    {dayRows.map(({ kind, row: data, session, isPast }, i) => kind === 'session' ? (
-                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} index={i} onOpen={setOpenSession} />
+                    {dayRows.map(({ kind, row: data, session, isPast }) => kind === 'session' ? (
+                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                     ) : (
                         <PeriodCard
                             key={`${viewedKey}-${data.bellId}-${data.index}`}
@@ -587,8 +582,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                             <span className="text-[12px] text-zinc-400 dark:text-zinc-500">End of day</span>
                         </li>
                     )}
-                    {routineData.length > 0 && afterSchool.map(({ session, isPast }, i) => (
-                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} index={dayRows.length + i} onOpen={setOpenSession} />
+                    {routineData.length > 0 && afterSchool.map(({ session, isPast }) => (
+                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                     ))}
                 </ol>
                 <SessionSheet session={openSession} onClose={() => setOpenSession(null)} />

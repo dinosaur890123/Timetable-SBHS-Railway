@@ -3,6 +3,7 @@ import { Link as LinkIcon, Lock, ShieldCheck, AlertCircle, Users, Activity, Sett
 import { fetchUsers, fetchAdminStats, deleteUser, clearServerCache, updateUser, fetchLogs, setBroadcast, setMaintenanceMode, promoteUserToAdmin, pruneOldLogs, setFestiveAmbient, fetchAdminFeedback, updateFeedbackStatus, deleteFeedback, bulkUpdateFeedbackStatus, bulkDeleteFeedback, toggleUserBlacklist, updateHiddenPages, fetchAdminBuildNotes, saveAdminBuildNote, deleteAdminBuildNote, fetchDeletionRequests, updateDeletionRequest, fetchAdminCanvasLinks, setAdminCanvasLinkStatus, deleteAdminCanvasLink, resetAdminCanvasLinkReports, fetchBroadcastHistory, deleteBroadcastNotification } from '../services/adminApi';
 import { fetchSystemStatus, isAuthenticated as isSignedIn, performLogin } from '../services/api';
 import AdminCanvasLinks from './AdminCanvasLinks';
+import { getBirthdayDateOverride, setBirthdayDateOverride } from '../utils/birthdayDateOverride';
 
 const YEAR_GROUPS = ['7', '8', '9', '10', '11', '12', 'Staff', 'Unknown'];
 
@@ -146,6 +147,12 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
     const [promoting, setPromoting] = useState(false);
     const [isPruningLogs, setIsPruningLogs] = useState(false);
     const [userMenuOpen, setUserMenuOpen] = useState(null);
+    const [birthdayDateOverride, setBirthdayDateOverrideState] = useState(getBirthdayDateOverride);
+
+    const updateBirthdayDateOverride = (date) => {
+        setBirthdayDateOverride(date);
+        setBirthdayDateOverrideState(date || null);
+    };
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -1489,6 +1496,29 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                 subtitle="Perform system maintenance tasks."
             />
             <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                    <div>
+                        <h4 className="text-sm font-medium text-zinc-900 dark:text-white">Birthday date preview</h4>
+                        <p className="text-xs text-zinc-500 mt-1">Preview the birthday greeting as if it were this date. This only changes the birthday check.</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="date"
+                            value={birthdayDateOverride || ''}
+                            onChange={(event) => updateBirthdayDateOverride(event.target.value)}
+                            aria-label="Birthday preview date"
+                            className="h-9 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-sm text-zinc-700 dark:text-zinc-200"
+                        />
+                        {birthdayDateOverride && (
+                            <button
+                                onClick={() => updateBirthdayDateOverride(null)}
+                                className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            >
+                                Reset
+                            </button>
+                        )}
+                    </div>
+                </div>
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800">
                     <div>
                         <h4 className="text-sm font-medium text-zinc-900 dark:text-white flex items-center gap-2">
