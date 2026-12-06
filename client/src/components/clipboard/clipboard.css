@@ -264,7 +264,7 @@ html[data-ui] .nf .nf-schedule-event:hover { background: var(--wash); }
 /* Attendance tab */
 .nf-att { --att-ok: var(--ok); --att-bad: var(--pen); --att-warn: #C9822B; --att-info: #4E7FB0; }
 .dark .nf-att { --att-warn: #E4B78C; --att-info: #9AC1E0; }
-.nf-att__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.nf-att__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-bottom: 20px; }
 .nf-att__title { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
 html[data-ui] .nf .nf-att__head .nf-cb-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 14px; height: 34px; white-space: nowrap; }
 .nf-att__spin { animation: nf-att-spin 900ms linear infinite; }

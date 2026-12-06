@@ -19,8 +19,8 @@ const STATE_LABEL = { present: 'Present', explained: 'Explained', absent: 'Absen
 
 const pluralise = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const percent = (present, absent) => {
-    const counted = present + absent;
+const percent = (present, absent, explained = 0) => {
+    const counted = present + absent + explained;
     return counted ? Math.round((present / counted) * 100) : null;
 };
 
@@ -62,7 +62,7 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
         });
         return [...map.values()]
             .map(entry => ({ ...entry, ...tally(entry.records) }))
-            .map(entry => ({ ...entry, pct: percent(entry.present, entry.absent) }))
+            .map(entry => ({ ...entry, pct: percent(entry.present, entry.absent, entry.explained) }))
             .sort((a, b) => b.records.length - a.records.length || a.name.localeCompare(b.name));
     }, [records]);
 
@@ -94,7 +94,7 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
 
     const overall = useMemo(() => {
         const totals = tally(records);
-        return { ...totals, pct: percent(totals.present, totals.absent) };
+        return { ...totals, pct: percent(totals.present, totals.absent, totals.explained) };
     }, [records]);
 
     return (
@@ -103,7 +103,7 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
                 <div>
                     <h2 className="nf-att__title">Attendance</h2>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
                     <a
                         href="https://sbhs.co/absport"
                         target="_blank"
