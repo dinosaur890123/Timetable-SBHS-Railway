@@ -1514,7 +1514,7 @@ function App() {
                                                         >
                                                             <ChevronLeft size={14} className="text-zinc-500 dark:text-zinc-400" />
                                                         </button>
-                                                        <span className="text-xs font-extrabold uppercase tracking-wider text-zinc-900 dark:text-white">
+                                                        <span className="text-xs font-extrabold text-zinc-900 dark:text-white">
                                                             {format(calendarMonth, 'MMMM yyyy')}
                                                         </span>
                                                         <button
