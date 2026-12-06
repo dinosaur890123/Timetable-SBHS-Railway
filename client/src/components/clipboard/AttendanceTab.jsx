@@ -19,8 +19,10 @@ const STATE_LABEL = { present: 'Present', explained: 'Explained', absent: 'Absen
 
 const pluralise = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const percent = (present, absent, explained = 0) => {
-    const counted = present + absent + explained;
+const isCadets = (name) => String(name || '').trim().toLowerCase() === 'cadets';
+
+const percent = (present, absent, explained = 0, explainedWeight = 1) => {
+    const counted = present + absent + explained * explainedWeight;
     return counted ? Math.round((present / counted) * 100) : null;
 };
 
@@ -62,7 +64,10 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
         });
         return [...map.values()]
             .map(entry => ({ ...entry, ...tally(entry.records) }))
-            .map(entry => ({ ...entry, pct: percent(entry.present, entry.absent, entry.explained) }))
+            .map(entry => ({
+                ...entry,
+                pct: percent(entry.present, entry.absent, entry.explained, isCadets(entry.name) ? 0.5 : 1)
+            }))
             .sort((a, b) => b.records.length - a.records.length || a.name.localeCompare(b.name));
     }, [records]);
 
@@ -94,7 +99,11 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
 
     const overall = useMemo(() => {
         const totals = tally(records);
-        return { ...totals, pct: percent(totals.present, totals.absent, totals.explained) };
+        const weightedExplained = records.reduce(
+            (sum, r) => sum + (recordState(r) === 'explained' ? (isCadets(r.activity) ? 0.5 : 1) : 0),
+            0
+        );
+        return { ...totals, pct: percent(totals.present, totals.absent, weightedExplained, 1) };
     }, [records]);
 
     return (
