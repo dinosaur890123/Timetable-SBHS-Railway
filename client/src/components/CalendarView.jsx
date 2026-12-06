@@ -243,7 +243,8 @@ const CalendarView = ({ user }) => {
   const { data: monthEvents, loading } = useCachedLoad(page?.key ?? null, page?.load);
   const events = monthEvents || [];
 
-  const { data: terms } = useCachedLoad(termsPage().key, termsPage().load);
+  const termsInfo = termsPage(currentDate.getFullYear());
+  const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
   const closureFor = (date) => closureLabel(date, terms, events);
 
   const goToMonth = (target) => {

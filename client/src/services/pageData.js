@@ -20,9 +20,9 @@ import {
 } from './api';
 import { loadCached, peekCached, prefetchCached } from '../utils/pageCache';
 
-export const termsPage = () => ({
-    key: 'terms:v1',
-    load: () => fetchTerms()
+export const termsPage = (year = new Date().getFullYear()) => ({
+    key: `terms:v1:${year}`,
+    load: () => fetchTerms(year)
 });
 
 const ymd = (v) => {

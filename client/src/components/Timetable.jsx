@@ -73,7 +73,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         return () => clearInterval(timer);
     }, []);
 
-    const { data: terms } = useCachedLoad(termsPage().key, termsPage().load);
+    const termsInfo = termsPage(viewedDate.getFullYear());
+    const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
     const todayKey = format(currentTime, 'yyyy-MM-dd');
     const todayDateInfoKey = viewMode === 'cycle' ? `school-day:${todayKey}` : null;
     const { data: todayDateInfo } = useCachedLoad(todayDateInfoKey, () => fetchDateInfo(currentTime));
