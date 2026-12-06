@@ -155,6 +155,15 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                     </div>
                 </div>
             );
+        } else {
+            notice = (
+                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                    <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">No school today!</p>
+                    </div>
+                </div>
+            );
         }
 
         return (
