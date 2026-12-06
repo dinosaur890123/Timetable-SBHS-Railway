@@ -39,7 +39,7 @@ const PAPER_THEMES = [
 
 const Section = ({ label, children }) => (
     <section>
-        <h2 className="px-1 mb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">{label}</h2>
+        <h2 className="px-1 mb-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">{label}</h2>
         <div className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
             {children}
         </div>
@@ -296,7 +296,7 @@ const SettingsView = ({
                 />
             </Section>
 
-            <p className="text-center font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-600">
+            <p className="text-center font-mono text-[11px] text-zinc-400 dark:text-zinc-600">
                 © Synchron {new Date().getFullYear()}
             </p>
         </div>

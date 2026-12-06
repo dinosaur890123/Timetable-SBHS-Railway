@@ -56,7 +56,7 @@ const formatDate = (iso, withYear = false) => {
 };
 
 const Eyebrow = ({ children, className = '' }) => (
-    <div className={`font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500 ${className}`}>{children}</div>
+    <div className={`text-xs font-semibold text-zinc-500 dark:text-zinc-400 ${className}`}>{children}</div>
 );
 
 const Card = ({ children, className = '' }) => (
@@ -144,33 +144,39 @@ const Stat = ({ label, value, sub, className = '', valueClass = 'text-2xl sm:tex
     </div>
 );
 
-const prizeProgress = (prize, nominations) => {
-    if (!prize) return null;
-    if (prize.state === 'reached') return `${prize.name}: nominations reached`;
-    return `${prize.name} at ${plural(prize.nominationsRequired, 'nomination')}`;
-};
-
 const PrizeBanner = ({ summary, className = '' }) => {
-    const { nominationsAllTime, latestPrize, nextPrize, rollover } = summary;
+    const { nominationsAllTime, issuedNominations, pendingNominations, currentPrize, nextPrize, rollover } = summary;
+    const nominationDetails = [
+        pendingNominations > 0 ? `+${pendingNominations} pending` : null,
+        rollover?.nominationCount > 0 ? `+${rollover.nominationCount} carried over` : null
+    ].filter(Boolean).join(' · ') || undefined;
+    const previousTierThreshold = currentPrize?.nominationsRequired || 0;
+    const nominationsTowardNextTier = Math.max(0, nominationsAllTime - previousTierThreshold);
+    const nominationsNeededForNextTier = Math.max(0, (nextPrize?.nominationsRequired || 0) - previousTierThreshold);
     return (
         <Card className={className}>
             <CardTitle>Overview</CardTitle>
             <div className="flex flex-wrap gap-6">
                 <Stat
                     label="Nominations"
-                    value={nominationsAllTime}
-                    sub={rollover?.nominationCount > 0 ? `+${rollover.nominationCount} carried over` : undefined}
+                    value={issuedNominations}
+                    valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25]"
+                    sub={nominationDetails}
                 />
                 <div className="min-w-0 flex-1">
                     <Stat
-                        label="Prize"
-                        value={latestPrize ? latestPrize.name : 'None yet'}
-                        valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25] sm:leading-[1.5]"
-                        sub={prizeProgress(nextPrize, nominationsAllTime)}
+                        label="Current Tier"
+                        value={currentPrize ? currentPrize.name : 'None yet'}
+                        valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25]"
                     />
-                    {nextPrize?.nominationsRequired > 0 && nextPrize.state !== 'won' && (
-                        <div className="mt-2 max-w-[220px]">
-                            <Bar value={Math.min(nominationsAllTime, nextPrize.nominationsRequired)} max={nextPrize.nominationsRequired} tone="accent" />
+                    {nominationsNeededForNextTier > 0 && nextPrize.state !== 'won' && (
+                        <div className="mt-0.5 flex max-w-[300px] items-center gap-3">
+                            <div className="min-w-0 flex-1">
+                                <Bar value={Math.min(nominationsTowardNextTier, nominationsNeededForNextTier)} max={nominationsNeededForNextTier} tone="accent" />
+                            </div>
+                            <span className="shrink-0 text-[12px] font-medium text-zinc-500 dark:text-zinc-400">
+                                {nextPrize.name}
+                            </span>
                         </div>
                     )}
                 </div>
@@ -257,19 +263,41 @@ const PrizesCard = ({ summary, className = '' }) => {
 };
 
 const NominationsCard = ({ summary, className = '' }) => {
-    const { nominationsByYear } = summary;
+    const { nominationsByYear, nominationLadder } = summary;
     const currentYear = new Date().getFullYear();
-    if (nominationsByYear.length === 0) return null;
+    const rowsByYear = new Map(nominationsByYear.map(group => [
+        group.year,
+        { year: group.year, names: group.names.map(name => ({ name, pending: false })) }
+    ]));
+    const pendingNames = [...new Set(nominationLadder
+        .filter(nomination => nomination.state === 'reached')
+        .map(nomination => nomination.name))];
+    if (pendingNames.length > 0) {
+        const currentYearRow = rowsByYear.get(currentYear) || { year: currentYear, names: [] };
+        const existingNames = new Set(currentYearRow.names.map(item => item.name));
+        pendingNames.forEach(name => {
+            if (!existingNames.has(name)) currentYearRow.names.push({ name, pending: true });
+        });
+        rowsByYear.set(currentYear, currentYearRow);
+    }
+    const nominationRows = [...rowsByYear.values()].sort((a, b) => b.year - a.year);
+    if (nominationRows.length === 0) return null;
     return (
         <Card className={className}>
             <CardTitle>Nominations</CardTitle>
             <ul className="divide-y divide-m-line">
-                {nominationsByYear.map(g => (
+                {nominationRows.map(g => (
                     <li key={g.year} className="py-2.5 flex gap-3">
                         <span className="w-10 shrink-0 font-mono text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500 pt-0.5">{g.year}</span>
                         <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
-                            {g.names.map(name => (
-                                <span key={name} className={`px-1 py-0.5 rounded-md text-[12px] text-zinc-900 dark:text-white ${g.year === currentYear ? 'change-highlight' : 'bg-accent/20'}`}>
+                            {g.names.map(({ name, pending }) => (
+                                <span
+                                    key={`${name}:${pending ? 'pending' : 'issued'}`}
+                                    aria-label={pending ? `${name}, pending nomination` : name}
+                                    className={`px-1 py-0.5 rounded-md text-[12px] text-zinc-900 dark:text-white ${pending
+                                        ? 'border border-dotted border-accent bg-transparent'
+                                        : g.year === currentYear ? 'change-highlight' : 'bg-accent/20'}`}
+                                >
                                     {name}
                                 </span>
                             ))}
@@ -280,6 +308,27 @@ const NominationsCard = ({ summary, className = '' }) => {
         </Card>
     );
 };
+
+const NominationsBreakdown = ({ areas, tone }) => (
+    <div className="space-y-4">
+        {areas.map(area => (
+            <div key={area.id} className="py-2">
+                <div className="flex items-center justify-between mb-1">
+                    <span className="text-[13.5px] text-zinc-900 dark:text-white">{area.name}</span>
+                    <span className="text-[12px] text-zinc-500 dark:text-zinc-400">{area.earned} earned</span>
+                </div>
+                <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                        <Bar value={Math.min(area.toward, area.required)} max={area.required} tone={tone} />
+                    </div>
+                    <span className="shrink-0 text-[12px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                        {Math.min(area.toward, area.required)}/{area.required}
+                    </span>
+                </div>
+            </div>
+        ))}
+    </div>
+);
 
 const KIND_ICONS = { award: Award, nomination: Sparkles, badge: Shield, decoration: Medal, prize: Trophy };
 const KIND_LABELS = { nomination: 'Nomination', badge: 'Badge', decoration: 'Presentation night', prize: 'Prize' };
@@ -487,22 +536,31 @@ const PlanView = ({ summary }) => {
             const areaNominations = summary.nominationLadder.filter(n => String(n.fromGroup ?? 'all') === area.id);
             const projectedPoints = area.points + plannedPoints;
             const hypotheticallyReached = areaNominations.filter(n => n.state !== 'earned' && projectedPoints >= n.pointsRequired);
+            const hypotheticallyReachedNew = hypotheticallyReached.filter(n => n.state === 'progress');
             const earnedLevels = areaNominations.filter(n => n.state === 'earned');
             const base = Math.max(0, ...earnedLevels.map(n => n.pointsRequired), ...hypotheticallyReached.map(n => n.pointsRequired));
             const required = area.levelGap || 30;
-            const toward = Math.max(0, projectedPoints - base);
+            const toward = Math.min(required, Math.max(0, projectedPoints - base));
             const earned = area.earned + hypotheticallyReached.length;
-            return { ...area, plannedPoints, earned, toward, required, hypotheticalNominations: hypotheticallyReached.length };
+            return {
+                ...area,
+                plannedPoints,
+                earned,
+                toward,
+                required,
+                hypotheticalNominations: hypotheticallyReached.length,
+                hypotheticalNominationsNew: hypotheticallyReachedNew.length
+            };
         });
 
         const projectedNominations = summary.nominationsAllTime
             + plannedAwards.filter(a => a.type === 'nomination').length
-            + areaBreakdown.reduce((sum, area) => sum + area.hypotheticalNominations, 0);
+            + areaBreakdown.reduce((sum, area) => sum + area.hypotheticalNominationsNew, 0);
         const projectedPrizeRows = summary.prizeRows.map(prize => ({
             ...prize,
             state: prize.won ? 'won' : prize.nominationsRequired > 0 && projectedNominations >= prize.nominationsRequired ? 'reached' : 'progress'
         }));
-        const projectedPrize = [...projectedPrizeRows].reverse().find(prize => prize.state === 'reached') || null;
+        const projectedPrize = [...projectedPrizeRows].reverse().find(prize => prize.state !== 'progress') || null;
 
         return {
             totalPlannedPoints,
@@ -617,19 +675,7 @@ const PlanView = ({ summary }) => {
 
                     <Card>
                         <CardTitle>Nominations Breakdown</CardTitle>
-                        <div className="space-y-4">
-                            {projections.areaBreakdown.map(area => (
-                                <div key={area.id} className="py-2">
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-[13.5px] text-zinc-900 dark:text-white">{area.name}</span>
-                                        <span className="text-[12px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                                            {area.earned} earned · {area.next ? `${area.next.pointsRequired} pts needed` : 'Complete'}
-                                        </span>
-                                    </div>
-                                    <Bar value={area.toward} max={area.required} tone="accent" />
-                                </div>
-                            ))}
-                        </div>
+                        <NominationsBreakdown areas={projections.areaBreakdown} tone="accent" />
                     </Card>
 
                     <Card>
@@ -656,24 +702,7 @@ const PlanView = ({ summary }) => {
                 <>
                     <Card>
                         <CardTitle>Nominations Breakdown</CardTitle>
-                        <div className="space-y-4">
-                            {summary.areas.map(area => {
-                                const base = area.basePoints || 0;
-                                const required = area.levelGap || 30;
-                                const toward = area.next ? Math.max(0, area.next.points - base) : area.points;
-                                return (
-                                    <div key={area.id} className="py-2">
-                                        <div className="flex items-center justify-between mb-1">
-                                            <span className="text-[13.5px] text-zinc-900 dark:text-white">{area.name}</span>
-                                            <span className="text-[12px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                                                {area.earned} earned · {area.next ? `${area.next.pointsRequired} pts needed` : 'Complete'}
-                                            </span>
-                                        </div>
-                                        <Bar value={toward} max={required} tone="neutral" />
-                                    </div>
-                                );
-                            })}
-                        </div>
+                        <NominationsBreakdown areas={projections.areaBreakdown} tone="neutral" />
                     </Card>
 
                     <Card>
@@ -681,11 +710,12 @@ const PlanView = ({ summary }) => {
                         <div className="grid grid-cols-2 gap-4">
                             <Stat
                                 label="Total Nominations"
-                                value={summary.nominationsAllTime}
+                                value={summary.issuedNominations}
+                                sub={summary.pendingNominations > 0 ? `+${summary.pendingNominations} pending` : undefined}
                             />
                             <Stat
-                                label="Current Prize"
-                                value={summary.latestPrize ? summary.latestPrize.name : 'None yet'}
+                                label="Current Tier"
+                                value={summary.currentPrize ? summary.currentPrize.name : 'None yet'}
                                 valueClass="text-lg"
                                 sub={summary.nextPrize ? `Next: ${summary.nextPrize.name} at ${summary.nextPrize.nominationsRequired} noms` : undefined}
                             />

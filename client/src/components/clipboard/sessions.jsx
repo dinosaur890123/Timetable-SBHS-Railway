@@ -61,9 +61,9 @@ const SheetBody = ({ session, onClose, still }) => {
             aria-modal="true"
             aria-label={sessionName(session)}
             className={`nf nf-sheet nf-pop ${session.cancelled ? 'is-cancelled' : ''}`}
-            initial={still ? false : { opacity: 0, y: 10, filter: 'blur(6px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, y: 6, transition: { duration: 0.12 } }}
+            initial={still ? false : { opacity: 0, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
             transition={{ duration: 0.32, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
         >

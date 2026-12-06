@@ -4,15 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { subjectInk, isBreakBell, formatTime12Hour } from '../utils/timetable';
 import { isLinklessTitle, isWellioUrl } from '../utils/canvasLinks';
 
-const enterDelay = (index) => Math.min(index, 8) * 0.03;
-
 const ChangeTag = ({ children, className = '' }) => (
     <span className={`shrink-0 px-1.5 py-px rounded-md border border-zinc-900/10 dark:border-white/10 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 ${className}`}>
         {children}
     </span>
 );
 
-const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routineIndex, currentMinutes, startMinutes, endMinutes, isBreak, isRealBreak, canvasLink, linksEnabled = true }) => {
+const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, currentMinutes, startMinutes, endMinutes, isBreak, isRealBreak, canvasLink, linksEnabled = true }) => {
     const { title, shortName, fullTitle, colour, room, oldRoom, fullTeacher, oldTeacher, isSubstituted, hasRoomChange } = period || {};
     const name = fullTitle || title;
     const isPast = currentMinutes !== -1 && currentMinutes >= endMinutes;
@@ -33,10 +31,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
     if (isBreak) {
         const breakLabel = label || (isActuallyRealBreak ? (period?.title || bell?.bellDisplay || '').replace(/\s*\d+$/, '') : (fullTitle || title || ''));
         return (
-            <motion.li
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: enterDelay(routineIndex) }}
+            <li
                 className="px-2.5 sm:px-3 py-1.5"
             >
                 <div className={`flex items-center gap-3 ${dim}`}>
@@ -55,7 +50,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
                         ) : null
                     )}
                 </div>
-            </motion.li>
+            </li>
         );
     }
 
@@ -129,11 +124,8 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
     );
 
     return (
-        <motion.li
+        <li
             {...(colour ? subjectInk(colour) : {})}
-            initial={{ opacity: 0, y: 4 }}
-            animate={justStarted ? { opacity: [0, 1], y: [4, 0], scale: [0.985, 1.025, 1] } : { opacity: 1, y: 0, scale: 1 }}
-            transition={{ delay: enterDelay(routineIndex), scale: { duration: 0.8, ease: [0.2, 0.8, 0.2, 1] } }}
             className={`group relative ml-[4.75rem] rounded-xl border border-zinc-900/[0.06] dark:border-white/[0.06] ${colour ? 'subject-bar' : ''} ${justStarted ? 'period-start' : ''} ${isCurrent ? 'period-card-current' : 'period-card-surface'}`}
         >
             <span className={`absolute -left-[4.125rem] top-1/2 -translate-y-1/2 w-[3.25rem] text-right text-[12px] tabular-nums sm:-left-[4rem] ${isCurrent ? 'font-medium text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'}`}>{formatTime12Hour(bell.time)}</span>
@@ -162,16 +154,16 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, routi
             <AnimatePresence>
                 {showTooltip && shouldShowCanvasTooltip && (
                     <motion.div
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 4 }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
                         className="absolute left-1/2 -translate-x-1/2 -top-10 px-3 py-1.5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-medium rounded-lg shadow-lg whitespace-nowrap z-50 pointer-events-none"
                     >
                         Set up Canvas links in settings
                     </motion.div>
                 )}
             </AnimatePresence>
-        </motion.li>
+        </li>
     );
 };
 

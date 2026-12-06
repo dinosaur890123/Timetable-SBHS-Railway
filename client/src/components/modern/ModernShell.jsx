@@ -176,7 +176,7 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                     <span className="block whitespace-normal break-words text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
                         {user?.givenName} {user?.surname}
                     </span>
-                    <span className="block truncate font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
+                    <span className="block truncate text-xs font-medium text-zinc-400 dark:text-zinc-500">
                         {plan}
                     </span>
                 </span>
@@ -216,9 +216,9 @@ export const ModernTopbar = ({
                         <motion.span
                             key={currentView}
                             className="inline-block"
-                            initial={{ opacity: 0, y: 5 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -5 }}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
                             transition={{ duration: 0.14 }}
                         >
                             {VIEW_LABELS[currentView] || currentView}
@@ -479,7 +479,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                 return (
                                     <React.Fragment key={command.id}>
                                         {showGroup && (
-                                            <div className="px-2.5 pt-2.5 pb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+                                            <div className="px-2.5 pt-2.5 pb-1 text-xs font-medium text-zinc-400">
                                                 {command.group}
                                             </div>
                                         )}

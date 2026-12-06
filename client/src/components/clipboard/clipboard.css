@@ -95,7 +95,7 @@ html[data-ui] .nf .nf-cal__chip:hover { border-color: var(--rule-2); background:
   display: flex; align-items: baseline; gap: 10px; padding: 10px 16px;
   background: var(--wash); font-size: 13px; color: var(--ink-3);
 }
-.nf-cal__downame { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 11.5px; }
+.nf-cal__downame { font-weight: 600; font-size: 11.5px; }
 .nf-cal__datenum { font-weight: 500; color: var(--ink-2); }
 .nf-cal__datenum.is-today { color: var(--ink); font-weight: 600; }
 .nf-cal__weeklist .nf-cb-session { padding-left: 16px; padding-right: 16px; }
@@ -225,8 +225,8 @@ html[data-ui] .nf .nf-schedule-event:hover { background: var(--wash); }
 }
 
 @keyframes nf-tooltip-fade-in {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .nf-schedule-tooltip-inner {
@@ -264,9 +264,9 @@ html[data-ui] .nf .nf-schedule-event:hover { background: var(--wash); }
 /* Attendance tab */
 .nf-att { --att-ok: var(--ok); --att-bad: var(--pen); --att-warn: #C9822B; --att-info: #4E7FB0; }
 .dark .nf-att { --att-warn: #E4B78C; --att-info: #9AC1E0; }
-.nf-att__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.nf-att__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-bottom: 20px; }
 .nf-att__title { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
-.nf-att__head .nf-cb-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+html[data-ui] .nf .nf-att__head .nf-cb-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 14px; height: 34px; white-space: nowrap; }
 .nf-att__spin { animation: nf-att-spin 900ms linear infinite; }
 @keyframes nf-att-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .nf-att__spin { animation: none; } }
@@ -285,7 +285,7 @@ html[data-ui] .nf .nf-schedule-event:hover { background: var(--wash); }
 .nf-att__cal-head { margin: 28px 0 10px; justify-content: space-between; }
 .nf-att__month { margin: 0; text-align: center; }
 .nf-att__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.nf-att__dow { padding: 4px 0; text-align: center; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.nf-att__dow { padding: 4px 0; text-align: center; font-size: 11.5px; color: var(--ink-3); }
 .nf-att__day {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-height: 64px; padding: 6px 4px; border: 1px solid transparent; border-radius: 10px;

@@ -439,7 +439,8 @@ function App() {
         return days;
     }, [calendarMonth]);
 
-    const { data: pickerTerms } = useCachedLoad(user ? termsPage().key : null, termsPage().load);
+    const pickerTermsInfo = termsPage(calendarMonth.getFullYear());
+    const { data: pickerTerms } = useCachedLoad(user ? pickerTermsInfo.key : null, pickerTermsInfo.load);
     const [pickerCalendarEvents, setPickerCalendarEvents] = useState([]);
 
     useEffect(() => {
@@ -1524,7 +1525,7 @@ function App() {
                                                         >
                                                             <ChevronLeft size={14} className="text-zinc-500 dark:text-zinc-400" />
                                                         </button>
-                                                        <span className="text-xs font-extrabold uppercase tracking-wider text-zinc-900 dark:text-white">
+                                                        <span className="text-xs font-extrabold text-zinc-900 dark:text-white">
                                                             {format(calendarMonth, 'MMMM yyyy')}
                                                         </span>
                                                         <button

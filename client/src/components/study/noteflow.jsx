@@ -85,8 +85,8 @@ export const Words = ({ text, delay = 0, step = 0.05, still }) => text.split(' '
     <React.Fragment key={i}>
         <motion.span
             className="nf-word"
-            initial={still ? false : { opacity: 0, y: 6, filter: 'blur(8px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            initial={still ? false : { opacity: 0, filter: 'blur(8px)' }}
+            animate={{ opacity: 1, filter: 'blur(0px)' }}
             transition={{ delay: delay + i * step, duration: 0.36, ease: EASE_OUT }}
         >
             {word}
@@ -95,14 +95,14 @@ export const Words = ({ text, delay = 0, step = 0.05, still }) => text.split(' '
     </React.Fragment>
 ));
 
-export const Rise = ({ as = 'div', delay = 0, still, inView = false, y = 10, className, style, children }) => {
+export const Rise = ({ as = 'div', delay = 0, still, inView = false, className, style, children }) => {
     const Tag = motion[as];
-    const shown = { opacity: 1, y: 0, filter: 'blur(0px)' };
+    const shown = { opacity: 1, filter: 'blur(0px)' };
     return (
         <Tag
             className={className}
             style={style}
-            initial={still ? false : { opacity: 0, y, filter: 'blur(6px)' }}
+            initial={still ? false : { opacity: 0, filter: 'blur(6px)' }}
             {...(inView ? { whileInView: shown, viewport: { once: true, amount: 0.25 } } : { animate: shown })}
             transition={{ delay, duration: 0.42, ease: EASE_OUT }}
         >

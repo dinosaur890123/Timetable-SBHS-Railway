@@ -157,7 +157,7 @@ const SubjectColoursView = ({ onBack, onColoursChange }) => {
             <button
                 type="button"
                 onClick={onBack}
-                className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
             >
                 <ArrowLeft size={14} /> Back to Settings
             </button>

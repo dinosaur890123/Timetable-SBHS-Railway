@@ -11,23 +11,18 @@ import { termsPage, closureLabel } from '../services/pageData';
 import { fetchDateInfo } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
 
-const SessionRow = ({ session, isPast, index, onOpen }) => {
+const SessionRow = ({ session, isPast, onOpen }) => {
     const startTime = startOf(session);
     const timeStr = startTime ? format(startTime, 'HH:mm') : '';
     return (
-    <motion.li
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: Math.min(index, 8) * 0.03 }}
-        className="px-2.5 sm:px-3 py-1.5"
-    >
+    <li className="px-2.5 sm:px-3 py-1.5">
         <div className={`flex items-center gap-3 transition-opacity duration-700 ${isPast ? 'opacity-50 hover:opacity-100' : ''}`}>
             <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
                 {formatTime12Hour(timeStr)}
             </span>
             <SessionLine session={session} onOpen={onOpen} />
         </div>
-    </motion.li>
+    </li>
     );
 };
 
@@ -78,8 +73,11 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         return () => clearInterval(timer);
     }, []);
 
-    const { data: terms } = useCachedLoad(termsPage().key, termsPage().load);
     const todayKey = format(currentTime, 'yyyy-MM-dd');
+    const viewedKey = date ? format(date, 'yyyy-MM-dd') : (timetableData?.date || todayKey);
+    const viewedDate = date || new Date(`${viewedKey}T00:00`);
+    const termsInfo = termsPage(viewedDate.getFullYear());
+    const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
     const todayDateInfoKey = viewMode === 'cycle' ? `school-day:${todayKey}` : null;
     const { data: todayDateInfo } = useCachedLoad(todayDateInfoKey, () => fetchDateInfo(currentTime));
 
@@ -93,9 +91,6 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
 
     if (viewMode === 'cycle' && !resolvedCompleteTimetable) return <DayLoader />;
     if (viewMode === 'daily' && !timetableData) return <DayLoader />;
-
-    const viewedKey = date ? format(date, 'yyyy-MM-dd') : (timetableData?.date || todayKey);
-    const viewedDate = date || new Date(`${viewedKey}T00:00`);
 
     const devDayEvent = calendarEvents.find(e => e.info?.date === viewedKey)?.items?.find(item =>
         item.title && /school development day/i.test(item.title)
@@ -126,55 +121,48 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         let notice = null;
         if (publicHolidayEvent) {
             notice = (
-                <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
-                >
+                <div className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
                     <Calendar size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-blue-900 dark:text-blue-200">{publicHolidayEvent.title}</p>
                     </div>
-                </motion.div>
+                </div>
             );
         } else if (devDayEvent) {
             notice = (
-                <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
-                >
+                <div className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
                     <AlertCircle size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-blue-900 dark:text-blue-200">{devDayEvent.title}</p>
                     </div>
-                </motion.div>
+                </div>
             );
         } else if (isSchoolHoliday) {
             notice = (
-                <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
-                >
+                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">School holidays</p>
                     </div>
-                </motion.div>
+                </div>
             );
         } else if (isWeekend) {
             notice = (
-                <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
-                >
+                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Coffee size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">Weekend</p>
                     </div>
-                </motion.div>
+                </div>
+            );
+        } else {
+            notice = (
+                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                    <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">No school today!</p>
+                    </div>
+                </div>
             );
         }
 
@@ -187,8 +175,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                 )}
                 {daySessions.length > 0 && (
                     <ol className="-mx-3 space-y-0.5">
-                        {daySessions.map(({ session, isPast }, i) => (
-                            <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} index={i} onOpen={setOpenSession} />
+                        {daySessions.map(({ session, isPast }) => (
+                            <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                         ))}
                     </ol>
                 )}
@@ -446,7 +434,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                                         <thead>
                                             <tr className="bg-m-panel border-b border-m-line">
                                                 {days.map((day, dayIndex) => (
-                                                    <th key={day} className="px-0.5 py-2 sm:px-4 sm:py-3 text-center sm:text-left text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-[0.06em] sm:tracking-[0.1em]">
+                                                    <th key={day} className="px-0.5 py-2 sm:px-4 sm:py-3 text-center sm:text-left text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                                                         {currentCycleDayNumber === week.dayNums[dayIndex]
                                                             ? <span className="text-accent rounded px-1">{day.slice(0, 3)}</span>
                                                             : day.slice(0, 3)}
@@ -558,8 +546,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             {viewMode === 'daily' ? (
                 <>
                 <ol className="-mx-3 space-y-1">
-                    {dayRows.map(({ kind, row: data, session, isPast }, i) => kind === 'session' ? (
-                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} index={i} onOpen={setOpenSession} />
+                    {dayRows.map(({ kind, row: data, session, isPast }) => kind === 'session' ? (
+                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                     ) : (
                         <PeriodCard
                             key={`${viewedKey}-${data.bellId}-${data.index}`}
@@ -587,8 +575,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                             <span className="text-[12px] text-zinc-400 dark:text-zinc-500">End of day</span>
                         </li>
                     )}
-                    {routineData.length > 0 && afterSchool.map(({ session, isPast }, i) => (
-                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} index={dayRows.length + i} onOpen={setOpenSession} />
+                    {routineData.length > 0 && afterSchool.map(({ session, isPast }) => (
+                        <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                     ))}
                 </ol>
                 <SessionSheet session={openSession} onClose={() => setOpenSession(null)} />

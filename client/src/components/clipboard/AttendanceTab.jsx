@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
 import {
     addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, isToday,
     startOfMonth, startOfWeek
@@ -19,8 +19,10 @@ const STATE_LABEL = { present: 'Present', explained: 'Explained', absent: 'Absen
 
 const pluralise = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const percent = (present, absent) => {
-    const counted = present + absent;
+const isCadets = (name) => String(name || '').trim().toLowerCase() === 'cadets';
+
+const percent = (present, absent, explained = 0, explainedWeight = 1) => {
+    const counted = present + absent + explained * explainedWeight;
     return counted ? Math.round((present / counted) * 100) : null;
 };
 
@@ -62,7 +64,10 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
         });
         return [...map.values()]
             .map(entry => ({ ...entry, ...tally(entry.records) }))
-            .map(entry => ({ ...entry, pct: percent(entry.present, entry.absent) }))
+            .map(entry => ({
+                ...entry,
+                pct: percent(entry.present, entry.absent, entry.explained, isCadets(entry.name) ? 0.5 : 1)
+            }))
             .sort((a, b) => b.records.length - a.records.length || a.name.localeCompare(b.name));
     }, [records]);
 
@@ -94,7 +99,11 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
 
     const overall = useMemo(() => {
         const totals = tally(records);
-        return { ...totals, pct: percent(totals.present, totals.absent) };
+        const weightedExplained = records.reduce(
+            (sum, r) => sum + (recordState(r) === 'explained' ? (isCadets(r.activity) ? 0.5 : 1) : 0),
+            0
+        );
+        return { ...totals, pct: percent(totals.present, totals.absent, weightedExplained, 1) };
     }, [records]);
 
     return (
@@ -102,12 +111,23 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
             <header className="nf-att__head">
                 <div>
                     <h2 className="nf-att__title">Attendance</h2>
-                    <p className="nf-meta">Clipboard sessions, absences &amp; pre-explained absences</p>
                 </div>
-                <button type="button" className="nf-cb-btn" onClick={onRefresh} disabled={refreshing} data-no-press>
-                    <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'nf-att__spin' : undefined} />
-                    <span>Refresh</span>
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                    <a
+                        href="https://sbhs.co/absport"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="nf-cb-btn"
+                        style={{ textDecoration: 'none' }}
+                    >
+                        <span>Explain absence</span>
+                        <ExternalLink size={13} strokeWidth={1.75} />
+                    </a>
+                    <button type="button" className="nf-cb-btn" onClick={onRefresh} disabled={refreshing} data-no-press>
+                        <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'nf-att__spin' : undefined} />
+                        <span>Refresh</span>
+                    </button>
+                </div>
             </header>
 
             {records.length === 0 ? (
@@ -132,10 +152,6 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
                             </li>
                         ))}
                     </ul>
-                    <p className="nf-att__note nf-meta">
-                        Overall {overall.pct == null ? '—' : `${overall.pct}%`} across {pluralise(records.length, 'session')}.
-                        Explained absences aren't counted against you.
-                    </p>
                 </>
             )}
 

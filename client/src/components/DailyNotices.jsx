@@ -44,8 +44,8 @@ const NoticeItem = ({ notice, index }) => {
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ delay: Math.min(index, 8) * 0.03 }}
       className="px-4 py-4 sm:px-6 sm:py-5"
     >
