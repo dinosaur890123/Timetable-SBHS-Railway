@@ -73,9 +73,11 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         return () => clearInterval(timer);
     }, []);
 
+    const todayKey = format(currentTime, 'yyyy-MM-dd');
+    const viewedKey = date ? format(date, 'yyyy-MM-dd') : (timetableData?.date || todayKey);
+    const viewedDate = date || new Date(`${viewedKey}T00:00`);
     const termsInfo = termsPage(viewedDate.getFullYear());
     const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
-    const todayKey = format(currentTime, 'yyyy-MM-dd');
     const todayDateInfoKey = viewMode === 'cycle' ? `school-day:${todayKey}` : null;
     const { data: todayDateInfo } = useCachedLoad(todayDateInfoKey, () => fetchDateInfo(currentTime));
 
@@ -89,9 +91,6 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
 
     if (viewMode === 'cycle' && !resolvedCompleteTimetable) return <DayLoader />;
     if (viewMode === 'daily' && !timetableData) return <DayLoader />;
-
-    const viewedKey = date ? format(date, 'yyyy-MM-dd') : (timetableData?.date || todayKey);
-    const viewedDate = date || new Date(`${viewedKey}T00:00`);
 
     const devDayEvent = calendarEvents.find(e => e.info?.date === viewedKey)?.items?.find(item =>
         item.title && /school development day/i.test(item.title)
