@@ -134,7 +134,7 @@ const BuildNotesView = ({ onBack }) => {
 
             <button
                 onClick={onBack}
-                className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
             >
                 <ArrowLeft size={14} /> Back to Settings
             </button>
@@ -223,7 +223,7 @@ const BuildNotesView = ({ onBack }) => {
                 ))
             )}
 
-            <p className="text-center font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-600">
+            <p className="text-center font-mono text-[11px] text-zinc-400 dark:text-zinc-600">
                 © Synchron {new Date().getFullYear()}
             </p>
         </div>

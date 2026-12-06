@@ -119,7 +119,7 @@ const FeedbackView = ({ onBack }) => {
   if (activeTab === 'mine') {
     return (
       <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <button onClick={onBack} className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"><ArrowLeft size={14} /> Back to Settings</button>
+        <button onClick={onBack} className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"><ArrowLeft size={14} /> Back to Settings</button>
         <div className="space-y-1"><h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">My feedback</h1></div>
         {tabs}
         {feedbackError && <div className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-4 py-3 text-[13px] text-red-700 dark:text-red-300">{feedbackError}</div>}
@@ -178,7 +178,7 @@ const FeedbackView = ({ onBack }) => {
       <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+          className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
         >
           <ArrowLeft size={14} /> Back to Settings
         </button>
@@ -225,7 +225,7 @@ const FeedbackView = ({ onBack }) => {
     <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <button
         onClick={onBack}
-        className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+        className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
       >
         <ArrowLeft size={14} /> Back to Settings
       </button>
@@ -288,7 +288,7 @@ const FeedbackView = ({ onBack }) => {
                 className="w-full accent-zinc-900 dark:accent-white"
                 aria-label="Severity"
             />
-            <div className="flex justify-between text-[11px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+            <div className="flex justify-between text-xs font-medium text-zinc-400 dark:text-zinc-500">
                 <span>Low</span>
                 <span>Critical</span>
             </div>

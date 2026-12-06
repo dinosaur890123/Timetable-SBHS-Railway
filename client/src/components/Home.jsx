@@ -539,9 +539,10 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             .then(enrolments => {
                 if (!active) return;
                 const members = Array.isArray(enrolments?.member) ? enrolments.member : [];
-                const birthDate = members
-                    .find(enrolment => Number(enrolment?.schoolYear) === Number(todayKey.slice(0, 4)))
-                    ?.student?.personal?.birthDate;
+                const birthDate = (
+                    members.find(enrolment => Number(enrolment?.schoolYear) === Number(todayKey.slice(0, 4)))
+                    || members.find(enrolment => enrolment?.student?.personal?.birthDate)
+                )?.student?.personal?.birthDate;
                 setBirthDate(birthDate ?? null);
             })
             .catch(() => { if (active) setBirthDate(null); });

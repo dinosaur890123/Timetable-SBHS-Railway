@@ -17,7 +17,7 @@ const Section = ({ icon: Icon, title, children }) => (
 const Item = ({ label, children }) => (
     <div className="px-5 py-3.5">
         {label && (
-            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-600 dark:text-zinc-400 mb-1">
+            <div className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
                 {label}
             </div>
         )}
@@ -95,14 +95,14 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
         {publicOnly ? (
             <a
                 href="/"
-                className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
             >
                 <ArrowLeft size={14} /> Back to Synchron
             </a>
         ) : (
             <button
                 onClick={onBack}
-                className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
             >
                 <ArrowLeft size={14} /> Back to Settings
             </button>
@@ -183,7 +183,7 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
                     <thead>
                         <tr className="border-b border-zinc-900/[0.06] dark:border-white/[0.06]">
                             {['What', 'Stored where', 'Kept for', 'Deletable?'].map(h => (
-                                <th key={h} className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-600 dark:text-zinc-400 font-medium">{h}</th>
+                                <th key={h} className="px-5 py-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">{h}</th>
                             ))}
                         </tr>
                     </thead>
@@ -289,7 +289,7 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
             </Item>
         </Section>
 
-        <p className="text-center font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-600 dark:text-zinc-400">
+        <p className="text-center font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
             © Synchron {new Date().getFullYear()}
         </p>
     </div>

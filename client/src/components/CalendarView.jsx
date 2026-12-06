@@ -208,7 +208,7 @@ const DayEvents = ({ date, group, closure }) => {
                 <h3 className={`font-semibold text-zinc-900 dark:text-zinc-100 text-sm leading-tight ${event.status === 'Completed' ? 'line-through opacity-50' : ''}`}>
                   {event.title}
                 </h3>
-                <span className={`shrink-0 px-1.5 sm:px-2 py-1 text-[10px] sm:text-xs font-semibold uppercase tracking-wider rounded border ${getEventTypeColor(event.type)}`}>
+                <span className={`shrink-0 px-1.5 sm:px-2 py-1 text-[10px] sm:text-xs font-semibold rounded border ${getEventTypeColor(event.type)}`}>
                   {event.type}
                 </span>
               </div>
@@ -347,7 +347,7 @@ const CalendarView = ({ user }) => {
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
                   <div key={day} className="bg-m-panel px-1 py-2 sm:py-2.5 text-center">
                     <span className="sm:hidden font-mono text-[10px] font-semibold text-zinc-400 dark:text-zinc-500">{day[0]}</span>
-                    <span className="hidden sm:inline font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500">{day}</span>
+                    <span className="hidden sm:inline font-mono text-[10px] font-semibold text-zinc-400 dark:text-zinc-500">{day}</span>
                   </div>
                 ))}
               </div>
@@ -406,10 +406,10 @@ const CalendarView = ({ user }) => {
                         <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-m-line bg-m-panel">
                           <div className="flex items-center justify-between">
                             <div>
-                              <div className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hidden sm:block">
+                              <div className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 hidden sm:block">
                                 {format(selectedDate, 'EEEE')}
                               </div>
-                              <div className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 sm:hidden">
+                              <div className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 sm:hidden">
                                 {format(selectedDate, 'EEE')}
                               </div>
                               <div className="text-xl sm:text-2xl font-bold dark:text-white text-zinc-900 mt-0.5">

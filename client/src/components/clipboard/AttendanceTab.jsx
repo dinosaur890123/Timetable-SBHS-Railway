@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
 import {
     addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, isToday,
     startOfMonth, startOfWeek
@@ -102,12 +102,23 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
             <header className="nf-att__head">
                 <div>
                     <h2 className="nf-att__title">Attendance</h2>
-                    <p className="nf-meta">Clipboard sessions, absences &amp; pre-explained absences</p>
                 </div>
-                <button type="button" className="nf-cb-btn" onClick={onRefresh} disabled={refreshing} data-no-press>
-                    <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'nf-att__spin' : undefined} />
-                    <span>Refresh</span>
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <a
+                        href="https://sbhs.co/absport"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="nf-cb-btn"
+                        style={{ textDecoration: 'none' }}
+                    >
+                        <span>Explain absence</span>
+                        <ExternalLink size={13} strokeWidth={1.75} />
+                    </a>
+                    <button type="button" className="nf-cb-btn" onClick={onRefresh} disabled={refreshing} data-no-press>
+                        <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'nf-att__spin' : undefined} />
+                        <span>Refresh</span>
+                    </button>
+                </div>
             </header>
 
             {records.length === 0 ? (
@@ -132,10 +143,6 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
                             </li>
                         ))}
                     </ul>
-                    <p className="nf-att__note nf-meta">
-                        Overall {overall.pct == null ? '—' : `${overall.pct}%`} across {pluralise(records.length, 'session')}.
-                        Explained absences aren't counted against you.
-                    </p>
                 </>
             )}
 

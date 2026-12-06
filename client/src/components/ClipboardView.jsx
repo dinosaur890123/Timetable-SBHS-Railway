@@ -9,8 +9,7 @@ import AttendanceTab from './clipboard/AttendanceTab';
 const TABS = [
     { id: 'calendar', label: 'Calendar' },
     { id: 'teams', label: 'Teams' },
-    { id: 'attendance', label: 'Attendance' },
-    { id: 'absences', label: 'Absences' }
+    { id: 'attendance', label: 'Attendance' }
 ];
 
 const ClipboardSkeleton = () => (
@@ -135,35 +134,6 @@ const ClipboardView = ({ user }) => {
                         refreshing={refreshing}
                         onRefresh={refresh}
                     />
-                )}
-
-                {activeTab === 'absences' && (
-                    <>
-                        <p className="nf-cb-note">
-                            Explain sport or debating absences at least 48 hours before the session. Your
-                            department coordinator approves each one.
-                        </p>
-                        {preExplained.length > 0 ? (
-                            <ul className="nf-cb-rows">
-                                {preExplained.map(pea => (
-                                    <li key={pea.id}>
-                                        <div className="nf-cb-rows__main">
-                                            <b>{pea.reason}</b>
-                                            <div className="nf-meta tnum">
-                                                {pea.startDate === pea.endDate ? pea.startDate : `${pea.startDate} to ${pea.endDate}`}
-                                            </div>
-                                        </div>
-                                        <span className={`nf-cb-status ${pea.status === 'Approved' ? 'nf-cb-status--ok' : ''}`}>
-                                            {pea.status === 'Approved' && <Tick size={15} />}
-                                            {pea.status}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : (
-                            <p className="nf-cb-empty">No absences explained in advance.</p>
-                        )}
-                    </>
                 )}
             </div>
 

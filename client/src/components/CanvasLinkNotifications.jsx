@@ -263,7 +263,7 @@ const CanvasLinkNotifications = ({
                             <>
                                 {notices.length > 0 && (
                                     <section>
-                                        <div className="px-4 pt-3 pb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">
+                                        <div className="px-4 pt-3 pb-1 text-xs font-medium text-zinc-400">
                                             Updates
                                         </div>
                                         <ul className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
@@ -309,7 +309,7 @@ const CanvasLinkNotifications = ({
 
                                 {shownAdminNotices.length > 0 && (
                                     <section>
-                                        <div className={`px-4 pt-3 pb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 ${notices.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
+                                        <div className={`px-4 pt-3 pb-1 text-xs font-medium text-zinc-400 ${notices.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
                                             Admin alerts
                                         </div>
                                         <ul className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
@@ -368,7 +368,7 @@ const CanvasLinkNotifications = ({
 
                                 {shownLinkNotices.length > 0 && (
                                     <section>
-                                        <div className={`px-4 pt-3 pb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 ${notices.length > 0 || shownAdminNotices.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
+                                        <div className={`px-4 pt-3 pb-1 text-xs font-medium text-zinc-400 ${notices.length > 0 || shownAdminNotices.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
                                             Class link updates
                                         </div>
                                         <ul className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
@@ -421,7 +421,7 @@ const CanvasLinkNotifications = ({
 
                                 {shownPending.length > 0 && (
                                     <section>
-                                        <div className={`px-4 pt-3 pb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 ${notices.length > 0 || shownAdminNotices.length > 0 || shownLinkNotices.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
+                                        <div className={`px-4 pt-3 pb-1 text-xs font-medium text-zinc-400 ${notices.length > 0 || shownAdminNotices.length > 0 || shownLinkNotices.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
                                             Class link suggestions
                                         </div>
                                         <ul className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
@@ -477,7 +477,7 @@ const CanvasLinkNotifications = ({
 
                                 {shownBuildNotes.length > 0 && (
                                     <section>
-                                        <div className={`px-4 pt-3 pb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 ${notices.length > 0 || shownAdminNotices.length > 0 || shownLinkNotices.length > 0 || shownPending.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
+                                        <div className={`px-4 pt-3 pb-1 text-xs font-medium text-zinc-400 ${notices.length > 0 || shownAdminNotices.length > 0 || shownLinkNotices.length > 0 || shownPending.length > 0 ? 'border-t border-zinc-900/[0.06] dark:border-white/[0.06]' : ''}`}>
                                             Build notes
                                         </div>
                                         <ul className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">

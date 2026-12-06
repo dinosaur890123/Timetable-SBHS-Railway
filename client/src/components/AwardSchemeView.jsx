@@ -56,7 +56,7 @@ const formatDate = (iso, withYear = false) => {
 };
 
 const Eyebrow = ({ children, className = '' }) => (
-    <div className={`font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500 ${className}`}>{children}</div>
+    <div className={`text-xs font-semibold text-zinc-500 dark:text-zinc-400 ${className}`}>{children}</div>
 );
 
 const Card = ({ children, className = '' }) => (
@@ -160,16 +160,17 @@ const PrizeBanner = ({ summary, className = '' }) => {
                 <Stat
                     label="Nominations"
                     value={issuedNominations}
+                    valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25]"
                     sub={nominationDetails}
                 />
                 <div className="min-w-0 flex-1">
                     <Stat
                         label="Current Tier"
                         value={currentPrize ? currentPrize.name : 'None yet'}
-                        valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25] sm:leading-[1.5]"
+                        valueClass="text-xl sm:text-2xl tracking-[-0.02em] leading-[1.25]"
                     />
                     {nominationsNeededForNextTier > 0 && nextPrize.state !== 'won' && (
-                        <div className="mt-2 flex max-w-[300px] items-center gap-3">
+                        <div className="mt-0.5 flex max-w-[300px] items-center gap-3">
                             <div className="min-w-0 flex-1">
                                 <Bar value={Math.min(nominationsTowardNextTier, nominationsNeededForNextTier)} max={nominationsNeededForNextTier} tone="accent" />
                             </div>
