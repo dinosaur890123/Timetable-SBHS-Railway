@@ -10,7 +10,7 @@ const getHeaders = async () => {
     };
 };
 
-export const submitFeedback = async ({ category, severity, details, attachment }) => {
+export const submitFeedback = async ({ category, severity, details, attachments = [] }) => {
     try {
         const token = await getValidAccessToken();
         const headers = { 'Authorization': token ? `Bearer ${token}` : '' };
@@ -19,7 +19,11 @@ export const submitFeedback = async ({ category, severity, details, attachment }
         body.append('category', category);
         body.append('severity', String(severity));
         body.append('details', details);
-        if (attachment) body.append('attachment', attachment);
+        if (Array.isArray(attachments)) {
+            attachments.forEach((file) => {
+                if (file) body.append('attachments', file);
+            });
+        }
 
         const response = await fetch(`${API_URL}/feedback`, { method: 'POST', headers, body });
 
