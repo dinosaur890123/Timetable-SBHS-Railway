@@ -13,25 +13,6 @@ const WalkIcon = ({ size = 14, className = '' }) => (
     </svg>
 );
 
-const FerryIcon = ({ size = 14, className = '' }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-        <path d="M4 18l1.5-5.5A2 2 0 0 1 7.4 11h9.2a2 2 0 0 1 1.9 1.5L20 18" />
-        <path d="M8 11V7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v4" />
-        <path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" />
-    </svg>
-);
-
-const TramIcon = ({ size = 14, className = '' }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-        <path d="M8 4h8" />
-        <path d="M12 4v3" />
-        <rect x="6" y="7" width="12" height="11" rx="2.5" />
-        <path d="M6 13h12" />
-        <path d="M9 18l-2 3" />
-        <path d="M15 18l2 3" />
-    </svg>
-);
-
 const SwapIcon = ({ size = 15, className = '' }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
         <path d="M7 16l-4-4 4-4" />
@@ -43,10 +24,14 @@ const SwapIcon = ({ size = 15, className = '' }) => (
 
 const ModeIcon = ({ mode, size = 15, className = '' }) => {
     if (/footpath|walk/i.test(mode)) return <WalkIcon size={size} className={className} />;
-    if (/bus|coach/i.test(mode)) return <Bus size={size} className={className} />;
-    if (/ferry/i.test(mode)) return <FerryIcon size={size} className={className} />;
-    if (/light.?rail/i.test(mode)) return <TramIcon size={size} className={className} />;
-    return <Train size={size} className={className} />;
+    const type = /bus|coach/i.test(mode) ? 'B'
+        : /ferry/i.test(mode) ? 'F'
+            : /light.?rail|tram/i.test(mode) ? 'L'
+                : /metro|subway/i.test(mode) ? 'M'
+                    : /train|rail/i.test(mode) ? 'T'
+                        : null;
+    if (!type) return <Train size={size} className={className} />;
+    return <img src={`/250px-TfNSW_${type}.svg.png`} width={size} height={size} alt="" aria-hidden="true" className={`shrink-0 object-contain ${className}`} />;
 };
 
 const StopTypeIcon = ({ type }) => {
@@ -239,7 +224,7 @@ const JourneyRow = ({ journey, onClick }) => {
                                 </span>
                             ) : (
                                 <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-white" style={{ backgroundColor: color }}>
-                                    <ModeIcon mode={mode} size={13} className="shrink-0" />
+                                    <ModeIcon mode={mode} size={17} className="shrink-0" />
                                     <span className="truncate font-semibold">{route}</span>
                                 </span>
                             )}
@@ -278,7 +263,7 @@ const JourneySheet = ({ journey, onClose }) => {
                 </div>
                 <button type="button" aria-label="Close trip details" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-m-line text-zinc-500 hover:bg-m-panel"><X size={17} /></button>
             </div>
-            <div className="overflow-y-auto px-5 py-4 sm:px-6">
+            <div className="overflow-y-auto px-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-4">
                 <div className="space-y-3">
                     {legs.map((leg, legIndex) => {
                         const walk = isWalkLeg(leg);
@@ -312,7 +297,7 @@ const JourneySheet = ({ journey, onClose }) => {
                         return <article key={`${legIndex}-${leg.origin?.id}`} className="overflow-hidden rounded-2xl border border-m-line bg-m-panel">
                             <div className="flex items-start gap-3 px-4 py-3.5">
                                 <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundColor: color }}>
-                                    <ModeIcon mode={mode} size={16} />
+                                    <ModeIcon mode={mode} size={20} />
                                 </span>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -381,21 +366,32 @@ const TransitView = () => {
     const [loading, setLoading] = useState(false);
     const [hasSearched, setHasSearched] = useState(false);
     const [error, setError] = useState('');
+    const [loadingDirection, setLoadingDirection] = useState(null);
     const [hasPrevious, setHasPrevious] = useState(false);
     const [when, setWhen] = useState(() => localDateTime(new Date()));
     const [timeMode, setTimeMode] = useState('depart');
 
-    const plan = async (time = when, direction = 'next', nextOrigin = origin, nextDestination = destination) => {
+    const plan = async (time = when, direction = 'next', nextOrigin = origin, nextDestination = destination, append = false) => {
         if (!nextOrigin || !nextDestination) return;
-        setLoading(true); setError(''); setJourneys([]); setSelectedJourney(null); setHasSearched(true);
+        setLoading(true); setLoadingDirection(direction); setError(''); if (!append) setJourneys([]); setSelectedJourney(null); setHasSearched(true);
         try {
             const result = await planTransitTrip(nextOrigin.id, nextDestination.id, new Date(time).toISOString(), timeMode === 'arrive');
             const nextJourneys = Array.isArray(result.journeys) ? result.journeys.slice(0, 6) : [];
-            setJourneys(nextJourneys);
+            setJourneys(current => {
+                if (!append) return nextJourneys;
+                const combined = direction === 'previous' ? [...nextJourneys, ...current] : [...current, ...nextJourneys];
+                const seen = new Set();
+                return combined.filter(journey => {
+                    const key = `${journey.legs?.[0]?.origin?.departureTimePlanned || ''}-${journey.legs?.[journey.legs.length - 1]?.destination?.arrivalTimePlanned || ''}`;
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                });
+            });
             if (direction === 'next' && nextJourneys.length) setHasPrevious(true);
             if (direction === 'previous' && nextJourneys.length) setHasPrevious(true);
         } catch { setError('Could not plan this trip. Check the TfNSW server key and try again.'); }
-        finally { setLoading(false); }
+        finally { setLoading(false); setLoadingDirection(null); }
     };
 
     const swapStops = () => {
@@ -420,7 +416,7 @@ const TransitView = () => {
             : lastJourney?.legs?.[0]?.origin?.departureTimePlanned;
         const next = pageTime ? new Date(new Date(pageTime).getTime() + 60000) : new Date(new Date(when).getTime() + 30 * 60000);
         const value = localDateTime(next);
-        setWhen(value); plan(value, 'next');
+        setWhen(value); plan(value, 'next', origin, destination, true);
     };
     const pageEarlier = () => {
         const firstJourney = journeys[0];
@@ -429,7 +425,7 @@ const TransitView = () => {
             : firstJourney?.legs?.[0]?.origin?.departureTimePlanned;
         const previous = pageTime ? new Date(new Date(pageTime).getTime() - 30 * 60000) : new Date(new Date(when).getTime() - 30 * 60000);
         const value = localDateTime(previous);
-        setWhen(value); plan(value, 'previous');
+        setWhen(value); plan(value, 'previous', origin, destination, true);
     };
     const canPlan = Boolean(origin && destination);
 
@@ -463,7 +459,7 @@ const TransitView = () => {
                         <input data-bare aria-label={timeMode === 'arrive' ? 'Trip arrival time' : 'Trip departure time'} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" />
                     </label>
                 </div>
-                <button type="button" onClick={() => plan()} disabled={!canPlan || loading} className="h-10 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading ? 'Planning…' : 'Find trips'}</button>
+                <button type="button" onClick={() => plan()} disabled={!canPlan || loading} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading && !journeys.length && <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-current/30 border-t-current animate-spin" />}{loading && !journeys.length ? 'Finding trips…' : 'Find trips'}</button>
             </div>
         </section>
 
@@ -473,12 +469,12 @@ const TransitView = () => {
                 <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
                     {timeMode === 'arrive' ? 'Recommended arrivals' : 'Next departures'} <span className="ml-1 font-normal text-zinc-400">({journeys.length})</span>
                 </h2>
-                <button type="button" onClick={pageEarlier} disabled={!hasPrevious || loading} className="rounded-full border border-m-line px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">← Earlier</button>
+                <button type="button" onClick={pageEarlier} disabled={!hasPrevious || loading} className="inline-flex items-center gap-2 rounded-full border border-m-line px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">{loadingDirection === 'previous' && <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border-2 border-current/30 border-t-current animate-spin" />}← Earlier</button>
             </div>
             <div className="space-y-2">{journeys.map((journey, index) => <JourneyRow key={`${index}-${journey.legs?.[0]?.origin?.departureTimePlanned}`} journey={journey} onClick={() => setSelectedJourney(journey)} />)}</div>
-            <div className="flex justify-center pt-1"><button type="button" onClick={pageLater} disabled={loading || journeys.length < 1} className="rounded-full border border-m-line px-5 py-2 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">{loading ? 'Loading…' : 'Later →'}</button></div>
+            <div className="flex justify-center pt-1"><button type="button" onClick={pageLater} disabled={loading || journeys.length < 1} className="inline-flex items-center gap-2 rounded-full border border-m-line px-5 py-2 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">{loadingDirection === 'next' && journeys.length > 0 && <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border-2 border-current/30 border-t-current animate-spin" />}{loading && loadingDirection === 'next' ? 'Loading…' : 'Later →'}</button></div>
         </section>}
-        {loading && journeys.length === 0 && <div className="space-y-2" aria-label="Loading trips"><div className="h-[88px] animate-pulse rounded-2xl bg-m-panel" /><div className="h-[88px] animate-pulse rounded-2xl bg-m-panel" /></div>}
+        {loading && journeys.length === 0 && <div className="flex min-h-32 items-center justify-center" role="status" aria-label="Finding trips"><span className="h-7 w-7 rounded-full border-[3px] border-accent/25 border-t-accent animate-spin" /></div>}
         {!loading && !error && hasSearched && journeys.length === 0 && canPlan && <p className="text-sm text-zinc-500">No journey options found. Try different stops or departure time.</p>}
         <JourneySheet journey={selectedJourney} onClose={() => setSelectedJourney(null)} />
     </div>;
