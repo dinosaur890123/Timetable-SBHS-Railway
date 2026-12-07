@@ -289,7 +289,6 @@ export const ModernDock = ({ currentView, setView, onOpenPalette, hiddenPages = 
         { id: 'home', icon: Home, label: 'Home' },
         { id: 'clipboard', icon: Clipboard, label: 'Clipboard' },
         { id: 'notices', icon: Newspaper, label: 'Notices' },
-        { id: 'transit', icon: Bus, label: 'Transit' },
         ...(!hiddenPages.includes('awards')
             ? [{ id: 'awards', icon: Award, label: 'Awards' }]
             : [])
@@ -349,7 +348,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
     const filtered = useMemo(() => {
         const searchQuery = isMobile ? '' : query.trim().toLowerCase();
         const pool = isMobile
-            ? commands.filter(c => c.group === 'Admin' || c.group === 'Actions' || c.group === 'Account')
+            ? commands.filter(c => c.group === 'Admin' || c.group === 'Actions' || c.group === 'Account' || c.id === 'nav-transit')
             : commands;
         if (!searchQuery) return pool;
         return pool.filter(c => `${c.label} ${c.group} ${c.keywords || ''}`.toLowerCase().includes(searchQuery));

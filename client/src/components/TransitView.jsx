@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRightLeft, Bus, Clock3, MapPin, Train, X } from 'lucide-react';
+import { ArrowDown, Bus, MapPin, Train, X } from 'lucide-react';
 import { planTransitTrip, fetchTransitStops } from '../services/api';
 
 const localDateTime = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -42,13 +42,31 @@ const StopSearch = ({ label, value, onChange, placeholder }) => {
 
 const timeAtStop = value => value ? new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }).format(new Date(value)) : '—';
 const minutes = seconds => Math.max(1, Math.round((Number(seconds) || 0) / 60));
+const routeColor = leg => {
+    const mode = `${leg.transportation?.product?.name || ''} ${leg.transportation?.name || ''}`.toLowerCase();
+    const route = String(leg.transportation?.number || '').toUpperCase();
+    const lineColors = {
+        T1: '#F99D1C', T2: '#0098CD', T3: '#F37021', T4: '#005AA3', T5: '#C4258F',
+        T6: '#7C3E21', T7: '#6F818E', T8: '#00954C', T9: '#D11F2F',
+        M1: '#168388', L1: '#BE1622', L2: '#DD1E25', L3: '#781140', L4: '#BB2043', NLR: '#EE343F'
+    };
+    if (lineColors[route]) return lineColors[route];
+    // Use a line colour only for a line with a published exact match above;
+    // otherwise fall back to the broader mode colour.
+    if (/metro/i.test(mode)) return '#168388';
+    if (/light.?rail/i.test(mode)) return '#BE1622';
+    if (/bus|coach/i.test(mode)) return '#00B5EF';
+    if (/ferry/i.test(mode)) return '#5AB031';
+    if (/train|rail/i.test(mode)) return '#F6891F';
+    return '#64748B';
+};
 const timeUntil = value => {
     if (!value) return '';
     const n = Math.round((new Date(value).getTime() - Date.now()) / 60000);
     return n >= 0 ? `in ${n} minutes` : `${Math.abs(n)} minutes ago`;
 };
 
-const JourneyRow = ({ journey, index, onClick }) => {
+const JourneyRow = ({ journey, onClick }) => {
     const legs = journey.legs || [];
     const first = legs[0];
     const last = legs[legs.length - 1];
@@ -66,18 +84,18 @@ const JourneyRow = ({ journey, index, onClick }) => {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-zinc-900 dark:text-white">
                     <span>{timeAtStop(departure)}</span><span className="text-zinc-400">→</span><span>{timeAtStop(arrival)}</span>
                     <span className="text-xs font-normal text-zinc-500">{minutes(duration)} min</span>
-                    <span className="text-xs font-normal text-zinc-500">{journey.interchanges || 0} changes</span>
                 </div>
                 <div className="mt-2 flex min-w-0 flex-wrap gap-2">
                     {legs.map((leg, legIndex) => {
                         const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Walk';
                         const route = leg.transportation?.number || leg.transportation?.disassembledName || mode;
                         const Icon = /bus/i.test(mode) ? Bus : Train;
-                        return <span key={`${legIndex}-${leg.origin?.id}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-m-line bg-m-panel px-2.5 py-1.5 text-xs text-zinc-700 dark:text-zinc-200"><Icon size={13} className="shrink-0 text-accent" /><span className="truncate font-medium">{route}</span><span className="text-zinc-400">to {leg.destination?.disassembledName || leg.destination?.name || 'Next stop'}</span></span>;
+                        const color = routeColor(leg);
+                        return <span key={`${legIndex}-${leg.origin?.id}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-white" style={{ backgroundColor: color }}><Icon size={13} className="shrink-0" /><span className="truncate font-semibold">{route}</span></span>;
                     })}
                 </div>
             </div>
-            <div className="hidden shrink-0 text-right sm:block"><div className="text-xs text-zinc-400">Arrive</div><div className="mt-1 text-sm font-medium tabular-nums text-zinc-800 dark:text-zinc-200">{timeAtStop(arrival)}</div><div className="mt-1 text-[10px] text-zinc-400">Trip {index + 1}</div></div>
+            <div className="hidden shrink-0 text-right sm:block"><div className="text-xs text-zinc-400">Arrive</div><div className="mt-1 text-sm font-medium tabular-nums text-zinc-800 dark:text-zinc-200">{timeAtStop(arrival)}</div></div>
             <span className="shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true">›</span>
         </div>
     </button>;
@@ -92,12 +110,11 @@ const JourneySheet = ({ journey, onClose }) => {
     if (!journey) return null;
     const legs = journey.legs || [];
     const first = legs[0];
-    const last = legs[legs.length - 1];
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
     return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
         <section role="dialog" aria-modal="true" aria-label="Trip details" className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-m-line bg-m-card shadow-2xl sm:rounded-3xl">
             <div className="flex items-start justify-between gap-4 border-b border-m-line px-5 py-4 sm:px-6">
-                <div className="min-w-0"><div className="text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400">Trip details</div><h2 className="mt-1 truncate text-lg font-semibold text-zinc-900 dark:text-white">{first?.origin?.disassembledName || first?.origin?.name || 'Departure'} <span className="text-zinc-400">→</span> {last?.destination?.disassembledName || last?.destination?.name || 'Arrival'}</h2><div className="mt-1 text-xs text-zinc-500">{timeAtStop(first?.origin?.departureTimePlanned)} to {timeAtStop(last?.destination?.arrivalTimePlanned)} · {minutes(duration)} min · {journey.interchanges || 0} changes</div></div>
+                <div className="min-w-0"><div className="text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400">Trip details</div><h2 className="mt-1 truncate text-lg font-semibold text-zinc-900 dark:text-white">{first?.origin?.disassembledName || first?.origin?.name || 'Departure'} <span className="text-zinc-400">→</span> {legs[legs.length - 1]?.destination?.disassembledName || legs[legs.length - 1]?.destination?.name || 'Arrival'}</h2><div className="mt-1 text-xs text-zinc-500">{timeAtStop(first?.origin?.departureTimePlanned)} to {timeAtStop(legs[legs.length - 1]?.destination?.arrivalTimePlanned)} · {minutes(duration)} min</div></div>
                 <button type="button" aria-label="Close trip details" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-m-line text-zinc-500 hover:bg-m-panel"><X size={17} /></button>
             </div>
             <div className="overflow-y-auto px-5 py-4 sm:px-6">
@@ -106,11 +123,12 @@ const JourneySheet = ({ journey, onClose }) => {
                         const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Walk';
                         const route = leg.transportation?.number || leg.transportation?.disassembledName || mode;
                         const Icon = /bus/i.test(mode) ? Bus : Train;
-                        const stops = leg.stopSequence || [];
+                        const color = routeColor(leg);
+                        const stops = (leg.stopSequence || []).filter(stop => stop.arrivalTimePlanned || stop.departureTimePlanned);
                         return <article key={`${legIndex}-${leg.origin?.id}`} className="overflow-hidden rounded-2xl border border-m-line bg-m-panel">
                             <div className="flex items-start gap-3 border-b border-m-line px-4 py-3">
-                                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"><Icon size={16} /></span>
-                                <div className="min-w-0 flex-1"><div className="font-semibold text-zinc-900 dark:text-white">{route}</div><div className="mt-0.5 text-xs text-zinc-500">{leg.origin?.disassembledName || leg.origin?.name} to {leg.destination?.disassembledName || leg.destination?.name}</div>{leg.platform && <div className="mt-1 text-xs text-accent">Departing {leg.platform}</div>}</div>
+                                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundColor: color }}><Icon size={16} /></span>
+                                <div className="min-w-0 flex-1"><div className="font-semibold text-zinc-900 dark:text-white">{route}</div>{leg.platform && <div className="mt-1 text-xs text-accent">Departing {leg.platform}</div>}</div>
                                 <div className="shrink-0 text-right text-xs tabular-nums text-zinc-500">{timeAtStop(leg.origin?.departureTimePlanned)}<br />{minutes(leg.duration)} min</div>
                             </div>
                             {stops.length > 0 && <div className="px-4 py-3"><div className="mb-2 text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400">Stops along the way</div><ol className="ml-1 border-l border-accent/30 pl-4">
@@ -120,7 +138,6 @@ const JourneySheet = ({ journey, onClose }) => {
                     })}
                 </div>
             </div>
-            <div className="border-t border-m-line px-5 py-3 text-[11px] text-zinc-400 sm:px-6">Trip {timeUntil(first?.origin?.departureTimePlanned)}</div>
         </section>
     </div>;
 };
@@ -179,7 +196,7 @@ const TransitView = () => {
         {error && <p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
         {journeys.length > 0 && <section aria-label="Trip results" className="space-y-3">
             <div className="flex items-center justify-between gap-3 px-1"><h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Next departures <span className="ml-1 font-normal text-zinc-400">({journeys.length})</span></h2><button type="button" onClick={pageEarlier} disabled={!hasPrevious || loading} className="rounded-full border border-m-line px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">← Earlier</button></div>
-            <div className="space-y-2">{journeys.map((journey, index) => <JourneyRow key={`${index}-${journey.legs?.[0]?.origin?.departureTimePlanned}`} journey={journey} index={index} onClick={() => setSelectedJourney(journey)} />)}</div>
+            <div className="space-y-2">{journeys.map((journey, index) => <JourneyRow key={`${index}-${journey.legs?.[0]?.origin?.departureTimePlanned}`} journey={journey} onClick={() => setSelectedJourney(journey)} />)}</div>
             <div className="flex justify-center pt-1"><button type="button" onClick={pageLater} disabled={loading || journeys.length < 1} className="rounded-full border border-m-line px-5 py-2 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">{loading ? 'Loading…' : 'Later →'}</button></div>
         </section>}
         {loading && journeys.length === 0 && <div className="space-y-2" aria-label="Loading trips"><div className="h-[88px] animate-pulse rounded-2xl bg-m-panel" /><div className="h-[88px] animate-pulse rounded-2xl bg-m-panel" /></div>}
