@@ -2731,7 +2731,7 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
         const url = new URL('https://api.transport.nsw.gov.au/v1/tp/trip');
         url.searchParams.set('outputFormat', 'rapidJSON');
         url.searchParams.set('coordOutputFormat', 'EPSG:4326');
-        url.searchParams.set('depArrMacro', 'dep');
+        url.searchParams.set('depArrMacro', req.query.arriveBy === '1' ? 'arr' : 'dep');
         url.searchParams.set('itdDate', `${parts.year}${parts.month}${parts.day}`);
         url.searchParams.set('itdTime', `${parts.hour}${parts.minute}`);
         url.searchParams.set('calcNumberOfTrips', '6');

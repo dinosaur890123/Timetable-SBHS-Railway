@@ -48,10 +48,17 @@ const routeColor = leg => {
     const lineColors = {
         T1: '#F99D1C', T2: '#0098CD', T3: '#F37021', T4: '#005AA3', T5: '#C4258F',
         T6: '#7C3E21', T7: '#6F818E', T8: '#00954C', T9: '#D11F2F',
-        M1: '#168388', L1: '#BE1622', L2: '#DD1E25', L3: '#781140', L4: '#BB2043', NLR: '#EE343F'
+        M1: '#168388', L1: '#BE1622', L2: '#DD1E25', L3: '#781140', L4: '#BB2043', NLR: '#EE343F',
+        'SOUTH COAST': '#005AA3', 'BLUE MOUNTAINS': '#F99D1C', 'CENTRAL COAST & NEWCASTLE': '#D11F2F',
+        'HUNTER': '#833134', 'SOUTHERN HIGHLANDS': '#00954C',
+        F1: '#00774B', F2: '#144734', F3: '#648C3C', F4: '#BFD730', F5: '#286142',
+        F6: '#00AB51', F7: '#00B189', F8: '#55622B', F9: '#65B32E', F10: '#5AB031',
+        STKN: '#5AB031'
     };
-    const lineMatch = route.match(/\b(T[1-9]|M1|L[1-4]|NLR)\b/);
+    const lineMatch = route.match(/\b(T[1-9]|M1|L[1-4]|NLR|F(?:10|[1-9])|STKN)\b/);
     if (lineMatch && lineColors[lineMatch[1]]) return lineColors[lineMatch[1]];
+    const namedLine = Object.keys(lineColors).sort((a, b) => b.length - a.length).find(name => route.includes(name));
+    if (namedLine) return lineColors[namedLine];
     // Use a line colour only for a line with a published exact match above;
     // otherwise fall back to the broader mode colour.
     if (/metro/i.test(mode)) return '#168388';
@@ -132,14 +139,27 @@ const JourneySheet = ({ journey, onClose }) => {
                                 <div className="min-w-0 flex-1"><div className="font-semibold text-zinc-900 dark:text-white">{route}</div>{leg.platform && <div className="mt-1 text-xs text-accent">Departing {leg.platform}</div>}</div>
                                 <div className="shrink-0 text-right text-xs tabular-nums text-zinc-500">{timeAtStop(leg.origin?.departureTimePlanned)}<br />{minutes(leg.duration)} min</div>
                             </div>
-                            {stops.length > 0 && <div className="px-4 py-3"><div className="mb-2 text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400">Stops along the way</div><ol className="ml-1 border-l border-accent/30 pl-4">
-                                {stops.map((stop, stopIndex) => {
-                                    const name = stop.disassembledName || stop.name || '';
-                                    const platform = stop.platform || '';
-                                    const platformSuffix = platform && !name.toLowerCase().includes(platform.toLowerCase()) ? ` · ${platform}` : '';
-                                    return <li key={`${stop.id}-${stopIndex}`} className="relative flex items-center justify-between gap-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300"><span className="absolute -left-[21px] top-[13px] h-2 w-2 rounded-full bg-accent/60" /><span className="min-w-0 truncate">{name}{platformSuffix}</span><span className="shrink-0 tabular-nums text-zinc-400">{timeAtStop(stop.departureTimePlanned || stop.arrivalTimePlanned)}</span></li>;
-                                })}
-                            </ol></div>}
+                            {stops.length > 0 && <details className="group/stops border-t border-m-line px-4">
+                                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-xs font-medium text-zinc-600 marker:hidden dark:text-zinc-300">
+                                    <span>Stopping at <span className="ml-1 font-normal text-zinc-400">{stops.length} stops</span></span>
+                                    <span className="text-zinc-400 transition-transform group-open/stops:rotate-180" aria-hidden="true">⌄</span>
+                                </summary>
+                                <ol className="ml-1 pb-3">
+                                    {stops.map((stop, stopIndex) => {
+                                        const name = stop.disassembledName || stop.name || '';
+                                        const platform = stop.platform || '';
+                                        const platformSuffix = platform && !name.toLowerCase().includes(platform.toLowerCase()) ? ` · ${platform}` : '';
+                                        const isFirst = stopIndex === 0;
+                                        const isLast = stopIndex === stops.length - 1;
+                                        return <li key={`${stop.id}-${stopIndex}`} className="relative grid min-h-9 grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-x-3 text-xs">
+                                            <span className={`relative z-10 h-2 w-2 justify-self-center rounded-full ring-2 ring-m-panel ${isFirst || isLast ? 'bg-accent' : 'bg-zinc-400 dark:bg-zinc-500'}`} />
+                                            {!isLast && <span aria-hidden="true" className="absolute bottom-0 left-[5px] top-1/2 w-px bg-m-line" />}
+                                            <span className={`min-w-0 truncate ${isFirst || isLast ? 'font-medium text-zinc-800 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-300'}`}>{name}{platformSuffix}</span>
+                                            <span className="shrink-0 tabular-nums text-zinc-400">{timeAtStop(stop.departureTimePlanned || stop.arrivalTimePlanned)}</span>
+                                        </li>;
+                                    })}
+                                </ol>
+                            </details>}
                         </article>;
                     })}
                 </div>
@@ -157,12 +177,13 @@ const TransitView = () => {
     const [error, setError] = useState('');
     const [hasPrevious, setHasPrevious] = useState(false);
     const [when, setWhen] = useState(() => localDateTime(new Date()));
+    const [timeMode, setTimeMode] = useState('depart');
 
     const plan = async (time = when, direction = 'next') => {
         if (!origin || !destination) return;
         setLoading(true); setError(''); setJourneys([]); setSelectedJourney(null);
         try {
-            const result = await planTransitTrip(origin.id, destination.id, new Date(time).toISOString());
+            const result = await planTransitTrip(origin.id, destination.id, new Date(time).toISOString(), timeMode === 'arrive');
             const nextJourneys = Array.isArray(result.journeys) ? result.journeys.slice(0, 6) : [];
             setJourneys(nextJourneys);
             if (direction === 'next' && nextJourneys.length) setHasPrevious(true);
@@ -172,14 +193,20 @@ const TransitView = () => {
     };
 
     const pageLater = () => {
-        const lastDeparture = journeys[journeys.length - 1]?.legs?.[0]?.origin?.departureTimePlanned;
-        const next = lastDeparture ? new Date(new Date(lastDeparture).getTime() + 60000) : new Date(new Date(when).getTime() + 30 * 60000);
+        const lastJourney = journeys[journeys.length - 1];
+        const pageTime = timeMode === 'arrive'
+            ? lastJourney?.legs?.[lastJourney.legs.length - 1]?.destination?.arrivalTimePlanned
+            : lastJourney?.legs?.[0]?.origin?.departureTimePlanned;
+        const next = pageTime ? new Date(new Date(pageTime).getTime() + 60000) : new Date(new Date(when).getTime() + 30 * 60000);
         const value = localDateTime(next);
         setWhen(value); plan(value, 'next');
     };
     const pageEarlier = () => {
-        const firstDeparture = journeys[0]?.legs?.[0]?.origin?.departureTimePlanned;
-        const previous = firstDeparture ? new Date(new Date(firstDeparture).getTime() - 30 * 60000) : new Date(new Date(when).getTime() - 30 * 60000);
+        const firstJourney = journeys[0];
+        const pageTime = timeMode === 'arrive'
+            ? firstJourney?.legs?.[firstJourney.legs.length - 1]?.destination?.arrivalTimePlanned
+            : firstJourney?.legs?.[0]?.origin?.departureTimePlanned;
+        const previous = pageTime ? new Date(new Date(pageTime).getTime() - 30 * 60000) : new Date(new Date(when).getTime() - 30 * 60000);
         const value = localDateTime(previous);
         setWhen(value); plan(value, 'previous');
     };
@@ -194,7 +221,13 @@ const TransitView = () => {
                 <StopSearch label="To" value={destination} onChange={value => { setDestination(value); setJourneys([]); }} placeholder="Search a destination" />
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-m-line pt-4">
-                <label className="flex items-center gap-2 rounded-full border border-m-line px-3 py-1.5 text-xs text-zinc-500">Leaving at <input aria-label="Trip departure time" type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" /></label>
+                <div className="flex flex-wrap items-center gap-3">
+                    <div role="group" aria-label="Time preference" className="inline-flex rounded-lg border border-m-line p-0.5">
+                        <button type="button" aria-pressed={timeMode === 'depart'} onClick={() => setTimeMode('depart')} className={`rounded-md px-3 py-1.5 text-xs ${timeMode === 'depart' ? 'bg-m-panel font-medium text-zinc-900 dark:text-white' : 'text-zinc-500'}`}>Leave at</button>
+                        <button type="button" aria-pressed={timeMode === 'arrive'} onClick={() => setTimeMode('arrive')} className={`rounded-md px-3 py-1.5 text-xs ${timeMode === 'arrive' ? 'bg-m-panel font-medium text-zinc-900 dark:text-white' : 'text-zinc-500'}`}>Arrive by</button>
+                    </div>
+                    <label className="flex items-center gap-2 rounded-full border border-m-line px-3 py-1.5 text-xs text-zinc-500">{timeMode === 'arrive' ? 'Arrive by' : 'Leaving at'} <input aria-label={timeMode === 'arrive' ? 'Trip arrival time' : 'Trip departure time'} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" /></label>
+                </div>
                 <button onClick={() => plan()} disabled={!canPlan || loading} className="h-10 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading ? 'Planning…' : 'Find trips'}</button>
             </div>
         </section>
