@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-    Home, CalendarDays, Newspaper, Award, Clipboard, Settings, Mail,
+    Home, CalendarDays, Newspaper, Award, Clipboard, Settings, Mail, Bus,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
     CornerDownLeft, WifiOff, Database, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
@@ -11,6 +11,7 @@ export const VIEW_LABELS = {
     home: 'My Synchron',
     timetable: 'Timetable',
     calendar: 'Calendar',
+    transit: 'Transit',
     notices: 'Notices',
     awards: 'Awards',
     clipboard: 'Clipboard',
@@ -53,7 +54,8 @@ const buildNavGroups = (isAdmin, hiddenPages = []) => {
             items: [
                 { id: 'home', icon: Home },
                 { id: 'calendar', icon: CalendarDays },
-                { id: 'notices', icon: Newspaper }
+                { id: 'notices', icon: Newspaper },
+                { id: 'transit', icon: Bus }
             ].filter(item => !hiddenPages.includes(item.id))
         },
         {
@@ -287,6 +289,7 @@ export const ModernDock = ({ currentView, setView, onOpenPalette, hiddenPages = 
         { id: 'home', icon: Home, label: 'Home' },
         { id: 'clipboard', icon: Clipboard, label: 'Clipboard' },
         { id: 'notices', icon: Newspaper, label: 'Notices' },
+        { id: 'transit', icon: Bus, label: 'Transit' },
         ...(!hiddenPages.includes('awards')
             ? [{ id: 'awards', icon: Award, label: 'Awards' }]
             : [])

@@ -2694,122 +2694,87 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
             return res.status(404).json({ error: 'User not found' });
         }
 
-        const { stopName = 'Moore Park Light Rail' } = req.query;
-        const stopToQuery = stopName;
+        const stopToQuery = String(req.query.stopName || 'Moore Park Light Rail').trim().slice(0, 120);
+        if (!stopToQuery) return res.status(400).json({ error: 'invalid_stop_name' });
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
 
-        if (apiKey) {
-            console.log(`[transit] Querying TfNSW APIs for: "${stopToQuery}" `);
-
-            const stopFinderUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
-            stopFinderUrl.searchParams.append('outputFormat', 'rapidJSON');
-            stopFinderUrl.searchParams.append('type_sf', 'any');
-            stopFinderUrl.searchParams.append('name_sf', stopToQuery);
-            stopFinderUrl.searchParams.append('TfNSWStopFinder', 'true');
-
-            const stopFinderRes = await fetch(stopFinderUrl.toString(), {
-                headers: { 'Authorization': `Apikey ${apiKey}` }
-            });
-
-            if (!stopFinderRes.ok) {
-                throw new Error(`Stop Finder failed with status ${stopFinderRes.status}`);
-            }
-
-            const stopFinderData = await stopFinderRes.json();
-            const points = stopFinderData.stopFinder?.points || [];
-
-            const matchedPoint = points.find(p => p.type === 'stop' || p.type === 'station') || points[0];
-
-            if (!matchedPoint || !matchedPoint.id) {
-                return res.json([]);
-            }
-
-            const stopId = matchedPoint.id;
-            console.log(`[transit] Resolved stop ID: ${stopId} (${matchedPoint.name})`);
-
-            const depMonUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/departure_mon');
-            depMonUrl.searchParams.append('outputFormat', 'rapidJSON');
-            depMonUrl.searchParams.append('coordOutputFormat', 'EPSG:4326');
-            depMonUrl.searchParams.append('mode', 'direct');
-            depMonUrl.searchParams.append('type_dm', 'stop');
-            depMonUrl.searchParams.append('name_dm', stopId);
-            depMonUrl.searchParams.append('TfNSWDM', 'true');
-
-            const depMonRes = await fetch(depMonUrl.toString(), {
-                headers: { 'Authorization': `Apikey ${apiKey}` }
-            });
-
-            if (!depMonRes.ok) {
-                throw new Error(`Departure Monitor failed with status ${depMonRes.status}`);
-            }
-
-            const depMonData = await depMonRes.json();
-            const stopEvents = depMonData.stopEvents || [];
-
-            const now = new Date();
-            const departures = stopEvents.map(event => {
-                const planned = new Date(event.departureTimePlanned);
-                const estimated = event.departureTimeEstimated ? new Date(event.departureTimeEstimated) : null;
-                const actualTime = estimated || planned;
-                const diffMs = actualTime - now;
-                const minutes = Math.max(0, Math.round(diffMs / 60000));
-
-                const route = event.transportation?.number || event.transportation?.name || 'Bus';
-                let type = 'Bus';
-                if (route.startsWith('L') && !isNaN(route.substring(1))) {
-                    type = 'Light Rail';
-                } else if (route.startsWith('T') && !isNaN(route.substring(1))) {
-                    type = 'Train';
-                }
-
-                return {
-                    route,
-                    destination: event.transportation?.destination?.name || 'Unknown',
-                    minutes,
-                    realtime: !!event.departureTimeEstimated,
-                    type
-                };
-            });
-
-            return res.json(departures.slice(0, 10));
-        } else {
-            const nowMs = Date.now();
-            const getMockMinutes = (interval, offset) => {
-                const cycle = interval * 60 * 1000;
-                const elapsed = (nowMs + offset * 60 * 1000) % cycle;
-                return Math.max(0, Math.round((cycle - elapsed) / 60000));
-            };
-
-            let departures = [];
-            const cleanStopName = stopToQuery.toLowerCase();
-            if (cleanStopName.includes('moore') || cleanStopName.includes('park')) {
-                departures = [
-                    { route: 'L2', destination: 'Circular Quay via Central', minutes: getMockMinutes(10, 0), realtime: true, type: 'Light Rail' },
-                    { route: 'L3', destination: 'Circular Quay via Central', minutes: getMockMinutes(12, 3), realtime: true, type: 'Light Rail' },
-                    { route: 'L2', destination: 'Randwick', minutes: getMockMinutes(10, 5), realtime: true, type: 'Light Rail' },
-                    { route: 'L3', destination: 'Kingsford', minutes: getMockMinutes(12, 8), realtime: true, type: 'Light Rail' },
-                    { route: '396', destination: 'Circular Quay', minutes: getMockMinutes(15, 2), realtime: false, type: 'Bus' },
-                    { route: '374', destination: 'Central Pitt St', minutes: getMockMinutes(20, 11), realtime: true, type: 'Bus' }
-                ];
-            } else if (cleanStopName.includes('central')) {
-                departures = [
-                    { route: 'T1', destination: 'Hornsby via Chatswood', minutes: getMockMinutes(6, 1), realtime: true, type: 'Train' },
-                    { route: 'T2', destination: 'Parramatta', minutes: getMockMinutes(8, 2), realtime: true, type: 'Train' },
-                    { route: 'T8', destination: 'Macarthur via Airport', minutes: getMockMinutes(10, 4), realtime: true, type: 'Train' },
-                    { route: 'L2', destination: 'Randwick', minutes: getMockMinutes(10, 0), realtime: true, type: 'Light Rail' },
-                    { route: 'L3', destination: 'Kingsford', minutes: getMockMinutes(12, 2), realtime: true, type: 'Light Rail' }
-                ];
-            } else {
-                departures = [
-                    { route: '396', destination: 'City Circular Quay', minutes: getMockMinutes(15, 0), realtime: true, type: 'Bus' },
-                    { route: '373', destination: 'Coogee Beach', minutes: getMockMinutes(12, 4), realtime: true, type: 'Bus' },
-                    { route: 'L2', destination: 'Circular Quay', minutes: getMockMinutes(10, 5), realtime: true, type: 'Light Rail' }
-                ];
-            }
-            departures.sort((a, b) => a.minutes - b.minutes);
-
-            return res.json(departures);
+        if (!apiKey) {
+            return res.status(503).json({ error: 'transit_not_configured', message: 'Live transit is not configured.' });
         }
+
+        console.log(`[transit] Querying TfNSW APIs for: "${stopToQuery}" `);
+
+        const stopFinderUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
+        stopFinderUrl.searchParams.append('outputFormat', 'rapidJSON');
+        stopFinderUrl.searchParams.append('type_sf', 'any');
+        stopFinderUrl.searchParams.append('name_sf', stopToQuery);
+        stopFinderUrl.searchParams.append('TfNSWStopFinder', 'true');
+
+        const stopFinderRes = await fetch(stopFinderUrl.toString(), {
+            headers: { 'Authorization': `Apikey ${apiKey}` }
+        });
+
+        if (!stopFinderRes.ok) {
+            throw new Error(`Stop Finder failed with status ${stopFinderRes.status}`);
+        }
+
+        const stopFinderData = await stopFinderRes.json();
+        const points = stopFinderData.stopFinder?.points || [];
+
+        const matchedPoint = points.find(p => p.type === 'stop' || p.type === 'station') || points[0];
+
+        if (!matchedPoint || !matchedPoint.id) {
+            return res.json([]);
+        }
+
+        const stopId = matchedPoint.id;
+        console.log(`[transit] Resolved stop ID: ${stopId} (${matchedPoint.name})`);
+
+        const depMonUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/departure_mon');
+        depMonUrl.searchParams.append('outputFormat', 'rapidJSON');
+        depMonUrl.searchParams.append('coordOutputFormat', 'EPSG:4326');
+        depMonUrl.searchParams.append('mode', 'direct');
+        depMonUrl.searchParams.append('type_dm', 'stop');
+        depMonUrl.searchParams.append('name_dm', stopId);
+        depMonUrl.searchParams.append('TfNSWDM', 'true');
+
+        const depMonRes = await fetch(depMonUrl.toString(), {
+            headers: { 'Authorization': `Apikey ${apiKey}` }
+        });
+
+        if (!depMonRes.ok) {
+            throw new Error(`Departure Monitor failed with status ${depMonRes.status}`);
+        }
+
+        const depMonData = await depMonRes.json();
+        const stopEvents = depMonData.stopEvents || [];
+
+        const now = new Date();
+        const departures = stopEvents.map(event => {
+            const planned = new Date(event.departureTimePlanned);
+            const estimated = event.departureTimeEstimated ? new Date(event.departureTimeEstimated) : null;
+            const actualTime = estimated || planned;
+            const diffMs = actualTime - now;
+            const minutes = Math.max(0, Math.round(diffMs / 60000));
+
+            const route = event.transportation?.number || event.transportation?.name || 'Bus';
+            let type = 'Bus';
+            if (route.startsWith('L') && !isNaN(route.substring(1))) {
+                type = 'Light Rail';
+            } else if (route.startsWith('T') && !isNaN(route.substring(1))) {
+                type = 'Train';
+            }
+
+            return {
+                route,
+                destination: event.transportation?.destination?.name || 'Unknown',
+                minutes,
+                realtime: !!event.departureTimeEstimated,
+                type
+            };
+        });
+
+        return res.json(departures.slice(0, 10));
     } catch (e) {
         console.error('Transit API error:', e);
         res.status(500).json({ error: 'Failed to fetch transit departures' });

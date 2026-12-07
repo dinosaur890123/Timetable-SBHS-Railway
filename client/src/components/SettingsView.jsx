@@ -107,7 +107,8 @@ const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] 
 
 const SettingsView = ({
     user, theme, setTheme, colorTheme, setColorTheme, customAccent, setCustomAccent,
-    showClipboardEvents, setShowClipboardEvents, canvasLinksEnabled, setCanvasLinksEnabled, uiLook, setUiLook, onSignOut, setView
+    showClipboardEvents, setShowClipboardEvents, canvasLinksEnabled, setCanvasLinksEnabled,
+    uiLook, setUiLook, onSignOut, setView
 }) => {
     const { isInstalled, hasPrompt, isIOS, promptToInstall } = usePWAInstall();
     const isPaperLook = uiLook === 'paper';

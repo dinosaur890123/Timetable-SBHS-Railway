@@ -10,6 +10,7 @@ import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
 
 const pageLoaders = {
     timetable: () => import('./components/Timetable'),
+    transit: () => import('./components/TransitView'),
     calendar: () => import('./components/CalendarView'),
     notices: () => import('./components/DailyNotices'),
     awards: () => import('./components/AwardSchemeView'),
@@ -40,6 +41,7 @@ const lazyPage = (loader) => {
 };
 
 const Timetable = lazyPage(pageLoaders.timetable);
+const TransitView = lazyPage(pageLoaders.transit);
 const CalendarView = lazyPage(pageLoaders.calendar);
 const DailyNotices = lazyPage(pageLoaders.notices);
 const AdminPanel = lazyPage(pageLoaders.admin);
@@ -692,7 +694,6 @@ function App() {
                 dashboardLayoutDesktop: JSON.parse(localStorage.getItem('dashboard_layout_desktop') || 'null'),
                 clockWidgetFormat: localStorage.getItem('clock_widget_format') || null,
                 scratchpadContent: localStorage.getItem('scratchpad_content') || '',
-                transitWidgetStop: localStorage.getItem('transit_widget_stop') || null,
                 customSubjectColours: getCustomSubjectColours()
             };
 
@@ -987,9 +988,6 @@ function App() {
                         }
                         if (prefs.scratchpadContent !== undefined) {
                             localStorage.setItem('scratchpad_content', prefs.scratchpadContent);
-                        }
-                        if (prefs.transitWidgetStop) {
-                            localStorage.setItem('transit_widget_stop', prefs.transitWidgetStop);
                         }
                         syncPreferencesToServer.current = true;
                     }).catch(e => {
@@ -1588,6 +1586,8 @@ function App() {
                             )}
 
                             {currentView === 'calendar' && <CalendarView user={user} />}
+
+                            {currentView === 'transit' && <TransitView />}
 
                             {currentView === 'notices' && (
                                 <DailyNotices notices={notices} user={user} />
