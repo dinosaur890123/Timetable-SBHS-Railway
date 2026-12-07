@@ -44,13 +44,14 @@ const timeAtStop = value => value ? new Intl.DateTimeFormat('en-AU', { timeZone:
 const minutes = seconds => Math.max(1, Math.round((Number(seconds) || 0) / 60));
 const routeColor = leg => {
     const mode = `${leg.transportation?.product?.name || ''} ${leg.transportation?.name || ''}`.toLowerCase();
-    const route = String(leg.transportation?.number || '').toUpperCase();
+    const route = `${leg.transportation?.number || ''} ${leg.transportation?.disassembledName || ''} ${leg.transportation?.name || ''}`.toUpperCase();
     const lineColors = {
         T1: '#F99D1C', T2: '#0098CD', T3: '#F37021', T4: '#005AA3', T5: '#C4258F',
         T6: '#7C3E21', T7: '#6F818E', T8: '#00954C', T9: '#D11F2F',
         M1: '#168388', L1: '#BE1622', L2: '#DD1E25', L3: '#781140', L4: '#BB2043', NLR: '#EE343F'
     };
-    if (lineColors[route]) return lineColors[route];
+    const lineMatch = route.match(/\b(T[1-9]|M1|L[1-4]|NLR)\b/);
+    if (lineMatch && lineColors[lineMatch[1]]) return lineColors[lineMatch[1]];
     // Use a line colour only for a line with a published exact match above;
     // otherwise fall back to the broader mode colour.
     if (/metro/i.test(mode)) return '#168388';
