@@ -2704,7 +2704,9 @@ registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
         if (!response.ok) throw new Error(`Stop Finder failed (${response.status})`);
         const data = await response.json();
         const locations = Array.isArray(data.locations) ? data.locations : [];
+        const priority = { station: 0, stop: 1, platform: 1.5, poi: 2, point: 2 };
         return res.json(locations.filter(location => location.id && location.name)
+            .sort((a, b) => (priority[a.type] ?? 3) - (priority[b.type] ?? 3))
             .slice(0, 8).map(({ id, name, type }) => ({ id, name, type })));
     } catch (error) {
         console.error('Transit stop search failed:', error);
@@ -2717,19 +2719,22 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
         const origin = String(req.query.origin || '').trim().slice(0, 100);
         const destination = String(req.query.destination || '').trim().slice(0, 100);
+        const requestedTime = req.query.when ? new Date(req.query.when) : new Date();
         if (!origin || !destination) return res.status(400).json({ error: 'origin_and_destination_required' });
+        if (Number.isNaN(requestedTime.getTime())) return res.status(400).json({ error: 'invalid_time' });
         if (!apiKey) return res.status(503).json({ error: 'transit_not_configured' });
 
         const parts = new Intl.DateTimeFormat('en-AU', {
             timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit',
             hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-        }).formatToParts(new Date()).reduce((result, part) => ({ ...result, [part.type]: part.value }), {});
+        }).formatToParts(requestedTime).reduce((result, part) => ({ ...result, [part.type]: part.value }), {});
         const url = new URL('https://api.transport.nsw.gov.au/v1/tp/trip');
         url.searchParams.set('outputFormat', 'rapidJSON');
         url.searchParams.set('coordOutputFormat', 'EPSG:4326');
         url.searchParams.set('depArrMacro', 'dep');
         url.searchParams.set('itdDate', `${parts.year}${parts.month}${parts.day}`);
         url.searchParams.set('itdTime', `${parts.hour}${parts.minute}`);
+        url.searchParams.set('calcNumberOfTrips', '3');
         url.searchParams.set('type_origin', 'any');
         url.searchParams.set('name_origin', origin);
         url.searchParams.set('type_destination', 'any');
@@ -2738,7 +2743,7 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
         const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
         if (!response.ok) throw new Error(`Trip Planner failed (${response.status})`);
         const data = await response.json();
-        const journeys = (Array.isArray(data.journeys) ? data.journeys : []).slice(0, 6).map(journey => ({
+        const journeys = (Array.isArray(data.journeys) ? data.journeys : []).slice(0, 3).map(journey => ({
             interchanges: journey.interchanges || 0,
             isAdditional: Boolean(journey.isAdditional),
             legs: (journey.legs || []).slice(0, 8).map(leg => ({
@@ -2755,6 +2760,15 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
                     disassembledName: leg.destination?.disassembledName,
                     arrivalTimePlanned: leg.destination?.arrivalTimePlanned
                 },
+                stopSequence: (leg.stopSequence || []).slice(0, 20).map(stop => ({
+                    id: stop.id,
+                    name: stop.name,
+                    disassembledName: stop.disassembledName,
+                    arrivalTimePlanned: stop.arrivalTimePlanned,
+                    departureTimePlanned: stop.departureTimePlanned,
+                    platform: stop.properties?.platformName || stop.properties?.plannedPlatformName || stop.properties?.platform || null
+                })),
+                platform: leg.origin?.properties?.platformName || leg.origin?.properties?.plannedPlatformName || null,
                 transportation: leg.transportation ? {
                     name: leg.transportation.name,
                     disassembledName: leg.transportation.disassembledName,

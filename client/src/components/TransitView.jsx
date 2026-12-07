@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRightLeft, Bus, Clock3, MapPin, Search, Train } from 'lucide-react';
+import { ArrowDown, ArrowRightLeft, Bus, Clock3, MapPin, Train } from 'lucide-react';
 import { planTransitTrip, fetchTransitStops } from '../services/api';
 
 const StopSearch = ({ label, value, onChange, placeholder }) => {
@@ -43,7 +43,7 @@ const StopSearch = ({ label, value, onChange, placeholder }) => {
                     {error ? <p className="px-3 py-2.5 text-xs text-amber-700 dark:text-amber-300">Stop search unavailable. Check the TfNSW server key and try again.</p>
                         : results.length ? results.map(stop => (
                             <button key={stop.id} type="button" onClick={() => { onChange(stop); setQuery(''); setResults([]); }} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] text-zinc-700 hover:bg-zinc-900/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.05]">
-                                <MapPin size={14} className="shrink-0 text-zinc-400" /><span className="min-w-0 flex-1 truncate">{stop.name}</span><span className="text-[10px] text-zinc-400">{stop.type}</span>
+                                <MapPin size={14} className="shrink-0 text-zinc-400" /><span className="min-w-0 flex-1 truncate">{stop.name}</span><span className="text-[10px] capitalize text-zinc-400">{{station:'Station',stop:'Stop',poi:'Place'}[stop.type] || stop.type}</span>
                             </button>
                         )) : <p className="px-3 py-2.5 text-xs text-zinc-500">No matching stops.</p>}
                 </div>
@@ -54,6 +54,11 @@ const StopSearch = ({ label, value, onChange, placeholder }) => {
 
 const timeAtStop = (value) => value ? new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }).format(new Date(value)) : null;
 const minutes = (seconds = 0) => Math.max(1, Math.round(Number(seconds) / 60));
+const timeUntil = value => {
+    if (!value) return '';
+    const n = Math.round((new Date(value).getTime() - Date.now()) / 60000);
+    return n >= 0 ? `in ${n} minutes` : `${Math.abs(n)} minutes ago`;
+};
 
 const JourneyCard = ({ journey, index }) => {
     const legs = journey.legs || [];
@@ -61,10 +66,11 @@ const JourneyCard = ({ journey, index }) => {
     const last = legs[legs.length - 1];
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
     return (
-        <article className="rounded-2xl border border-m-line bg-m-card p-4 md:p-5">
+        <details className="group rounded-2xl border border-m-line bg-m-card p-4 md:p-5">
+            <summary className="cursor-pointer list-none">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-m-line pb-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-white">
-                    <span>{timeAtStop(first?.origin?.departureTimePlanned)}</span><span className="text-zinc-400">→</span><span>{timeAtStop(last?.destination?.arrivalTimePlanned)}</span>
+                    <span>{timeAtStop(first?.origin?.departureTimePlanned)}</span><span className="text-zinc-400">→</span><span>{timeAtStop(last?.destination?.arrivalTimePlanned)}</span><span className="ml-2 text-xs font-normal text-accent">{timeUntil(first?.origin?.departureTimePlanned)}</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-zinc-500">
                     <span className="inline-flex items-center gap-1"><Clock3 size={13} />{minutes(duration)} min</span>
@@ -83,8 +89,21 @@ const JourneyCard = ({ journey, index }) => {
                     </div>;
                 })}
             </div>
-            <div className="mt-3 text-[11px] text-zinc-400">Option {index + 1}{journey.isAdditional ? ' · additional route' : ''}</div>
-        </article>
+            <div className="mt-3 flex justify-between text-[11px] text-zinc-400"><span>Option {index + 1}{journey.isAdditional ? ' · additional route' : ''}</span><span>View stops and platforms</span></div>
+            </summary>
+            <div className="mt-4 border-t border-m-line pt-3">
+                {legs.map((leg, legIndex) => <div key={`stops-${legIndex}`} className="mb-4 last:mb-0">
+                    <div className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200">{leg.transportation?.number || leg.transportation?.name || 'Walk'}{leg.platform ? ` · Platform ${leg.platform.replace(/^Platform /i, '')}` : ''}</div>
+                    <ol className="ml-2 border-l border-accent/30 pl-4">
+                        {(leg.stopSequence || []).map((stop, stopIndex) => <li key={`${stop.id}-${stopIndex}`} className="relative flex justify-between gap-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                            <span className="absolute -left-[21px] top-2.5 h-2 w-2 rounded-full bg-accent/60" />
+                            <span className="min-w-0 truncate">{stop.disassembledName || stop.name}{stop.platform ? ` · ${stop.platform}` : ''}</span>
+                            <span className="shrink-0 tabular-nums text-zinc-400">{timeAtStop(stop.departureTimePlanned || stop.arrivalTimePlanned)}</span>
+                        </li>)}
+                    </ol>
+                </div>)}
+            </div>
+        </details>
     );
 };
 
@@ -94,14 +113,18 @@ const TransitView = () => {
     const [journeys, setJourneys] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [when, setWhen] = useState(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    });
 
-    const plan = async () => {
+    const plan = async (time = when) => {
         if (!origin || !destination) return;
         setLoading(true);
         setError('');
         setJourneys([]);
         try {
-            const result = await planTransitTrip(origin.id, destination.id);
+            const result = await planTransitTrip(origin.id, destination.id, new Date(time).toISOString());
             setJourneys(Array.isArray(result.journeys) ? result.journeys : []);
         } catch {
             setError('Could not plan this trip. Check the TfNSW server key and try again.');
@@ -109,23 +132,33 @@ const TransitView = () => {
             setLoading(false);
         }
     };
+    const shiftWhen = amount => {
+        const d = new Date(when);
+        d.setMinutes(d.getMinutes() + amount);
+        const next = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        setWhen(next);
+        plan(next);
+    };
 
     return (
         <div className="mx-auto max-w-7xl space-y-6 p-4 pb-28 md:p-8">
             <header>
-                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">Getting around</div>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">Transit</h1>
-                <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Plan a public transport trip.</p>
             </header>
 
-            <section className="rounded-2xl border border-m-line bg-m-card p-4 md:p-5">
-                <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
+            <section className="rounded-2xl border border-m-line bg-m-card p-4 md:p-6">
+                <div className="grid items-end gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
                     <StopSearch label="From" value={origin} onChange={setOrigin} placeholder="Search a station or stop" />
                     <ArrowDown className="hidden lg:block mb-3 text-zinc-400" size={17} />
                     <StopSearch label="To" value={destination} onChange={setDestination} placeholder="Search a destination" />
-                    <button onClick={plan} disabled={!origin || !destination || loading} className="h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">
-                        {loading ? 'Planning…' : 'Plan trip'}
-                    </button>
+                </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-m-line pt-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button onClick={() => shiftWhen(-30)} disabled={!origin || !destination || loading} className="rounded-full border border-m-line px-3 py-2 text-xs text-zinc-600 disabled:opacity-40 hover:bg-m-panel dark:text-zinc-300">Earlier</button>
+                        <label className="flex items-center gap-2 rounded-full border border-m-line px-3 py-1.5 text-xs text-zinc-500">Leaving at <input aria-label="Trip departure time" type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" /></label>
+                        <button onClick={() => shiftWhen(30)} disabled={!origin || !destination || loading} className="rounded-full border border-m-line px-3 py-2 text-xs text-zinc-600 disabled:opacity-40 hover:bg-m-panel dark:text-zinc-300">Later</button>
+                    </div>
+                    <button onClick={plan} disabled={!origin || !destination || loading} className="h-10 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading ? 'Planning…' : 'Find trips'}</button>
                 </div>
             </section>
 
