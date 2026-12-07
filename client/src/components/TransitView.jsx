@@ -133,7 +133,12 @@ const JourneySheet = ({ journey, onClose }) => {
                                 <div className="shrink-0 text-right text-xs tabular-nums text-zinc-500">{timeAtStop(leg.origin?.departureTimePlanned)}<br />{minutes(leg.duration)} min</div>
                             </div>
                             {stops.length > 0 && <div className="px-4 py-3"><div className="mb-2 text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400">Stops along the way</div><ol className="ml-1 border-l border-accent/30 pl-4">
-                                {stops.map((stop, stopIndex) => <li key={`${stop.id}-${stopIndex}`} className="relative flex items-center justify-between gap-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300"><span className="absolute -left-[21px] top-[13px] h-2 w-2 rounded-full bg-accent/60" /><span className="min-w-0 truncate">{stop.disassembledName || stop.name}{stop.platform ? ` · ${stop.platform}` : ''}</span><span className="shrink-0 tabular-nums text-zinc-400">{timeAtStop(stop.departureTimePlanned || stop.arrivalTimePlanned)}</span></li>)}
+                                {stops.map((stop, stopIndex) => {
+                                    const name = stop.disassembledName || stop.name || '';
+                                    const platform = stop.platform || '';
+                                    const platformSuffix = platform && !name.toLowerCase().includes(platform.toLowerCase()) ? ` · ${platform}` : '';
+                                    return <li key={`${stop.id}-${stopIndex}`} className="relative flex items-center justify-between gap-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300"><span className="absolute -left-[21px] top-[13px] h-2 w-2 rounded-full bg-accent/60" /><span className="min-w-0 truncate">{name}{platformSuffix}</span><span className="shrink-0 tabular-nums text-zinc-400">{timeAtStop(stop.departureTimePlanned || stop.arrivalTimePlanned)}</span></li>;
+                                })}
                             </ol></div>}
                         </article>;
                     })}
