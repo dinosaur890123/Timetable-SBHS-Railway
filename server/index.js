@@ -2734,7 +2734,7 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
         url.searchParams.set('depArrMacro', 'dep');
         url.searchParams.set('itdDate', `${parts.year}${parts.month}${parts.day}`);
         url.searchParams.set('itdTime', `${parts.hour}${parts.minute}`);
-        url.searchParams.set('calcNumberOfTrips', '3');
+        url.searchParams.set('calcNumberOfTrips', '6');
         url.searchParams.set('type_origin', 'any');
         url.searchParams.set('name_origin', origin);
         url.searchParams.set('type_destination', 'any');
@@ -2743,7 +2743,7 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
         const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
         if (!response.ok) throw new Error(`Trip Planner failed (${response.status})`);
         const data = await response.json();
-        const journeys = (Array.isArray(data.journeys) ? data.journeys : []).slice(0, 3).map(journey => ({
+        const journeys = (Array.isArray(data.journeys) ? data.journeys : []).slice(0, 6).map(journey => ({
             interchanges: journey.interchanges || 0,
             isAdditional: Boolean(journey.isAdditional),
             legs: (journey.legs || []).slice(0, 8).map(leg => ({
