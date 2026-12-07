@@ -2686,7 +2686,6 @@ registerRoutePair('/clipboard/teams/:id', requireStudentAuth, (req, res) => {
     resolveGlobalPortalApi(req, res, `clipboard/teams/${id}`, () => null);
 });
 
-const transitCache = { at: 0, departures: null, pending: null };
 registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
     try {
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
@@ -2696,145 +2695,80 @@ registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
 
         const url = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
         url.searchParams.set('outputFormat', 'rapidJSON');
+        url.searchParams.set('coordOutputFormat', 'EPSG:4326');
         url.searchParams.set('type_sf', 'any');
         url.searchParams.set('name_sf', query);
-        url.searchParams.set('coordOutputFormat', 'EPSG:4326');
-        url.searchParams.set('anyMaxSizeHitList', '10');
+        url.searchParams.set('anyMaxSizeHitList', '8');
         url.searchParams.set('TfNSWSF', 'true');
         const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
         if (!response.ok) throw new Error(`Stop Finder failed (${response.status})`);
         const data = await response.json();
-        const locations = data.locations || [];
-        return res.json(locations.filter(location => location.id && ['stop', 'station'].includes(location.type))
-            .slice(0, 8).map(location => ({ id: location.id, name: location.name, type: location.type })));
+        const locations = Array.isArray(data.locations) ? data.locations : [];
+        return res.json(locations.filter(location => location.id && location.name)
+            .slice(0, 8).map(({ id, name, type }) => ({ id, name, type })));
     } catch (error) {
         console.error('Transit stop search failed:', error);
         return res.status(502).json({ error: 'stop_search_failed' });
     }
 });
-registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) => {
+
+registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
     try {
-        const studentId = String(req.user.studentId);
-        const dbUser = await getUserById(studentId);
-        if (!dbUser) {
-            return res.status(404).json({ error: 'User not found' });
-        }
-
-        const stopToQuery = String(req.query.stopName || 'Moore Park Light Rail').trim().slice(0, 120);
-        const requestedStopId = String(req.query.stopId || '').trim().slice(0, 100);
-        if (!stopToQuery) return res.status(400).json({ error: 'invalid_stop_name' });
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
+        const origin = String(req.query.origin || '').trim().slice(0, 100);
+        const destination = String(req.query.destination || '').trim().slice(0, 100);
+        if (!origin || !destination) return res.status(400).json({ error: 'origin_and_destination_required' });
+        if (!apiKey) return res.status(503).json({ error: 'transit_not_configured' });
 
-        if (!apiKey) {
-            return res.status(503).json({ error: 'transit_not_configured', message: 'Live transit is not configured.' });
-        }
-
-        const isDefaultStop = !requestedStopId && stopToQuery.toLowerCase() === 'moore park light rail';
-        if (isDefaultStop && transitCache.departures && Date.now() - transitCache.at < 20_000) {
-            return res.json(transitCache.departures);
-        }
-        if (isDefaultStop && transitCache.pending) return res.json(await transitCache.pending);
-
-        const fetchDepartures = async () => {
-        let stopId = requestedStopId;
-        if (!stopId) {
-        const stopFinderUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
-        stopFinderUrl.searchParams.append('outputFormat', 'rapidJSON');
-        stopFinderUrl.searchParams.append('type_sf', 'any');
-        stopFinderUrl.searchParams.append('name_sf', stopToQuery);
-        stopFinderUrl.searchParams.append('coordOutputFormat', 'EPSG:4326');
-        stopFinderUrl.searchParams.append('anyMaxSizeHitList', '10');
-        stopFinderUrl.searchParams.append('TfNSWSF', 'true');
-
-        const stopFinderRes = await fetch(stopFinderUrl.toString(), {
-            headers: { 'Authorization': `Apikey ${apiKey}` }
-        });
-
-        if (!stopFinderRes.ok) {
-            throw new Error(`Stop Finder failed with status ${stopFinderRes.status}`);
-        }
-
-        const stopFinderData = await stopFinderRes.json();
-        const locations = stopFinderData.locations || [];
-        const matchedPoint = locations.find(location => ['stop', 'station'].includes(location.type));
-
-        if (!matchedPoint || !matchedPoint.id) return [];
-
-        stopId = matchedPoint.id;
-        console.log(`[transit] Resolved stop ID: ${stopId} (${matchedPoint.name})`);
-        }
-
-        const depMonUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/departure_mon');
-        depMonUrl.searchParams.append('outputFormat', 'rapidJSON');
-        depMonUrl.searchParams.append('coordOutputFormat', 'EPSG:4326');
-        depMonUrl.searchParams.append('mode', 'direct');
-        depMonUrl.searchParams.append('type_dm', 'stop');
-        depMonUrl.searchParams.append('name_dm', stopId);
-        depMonUrl.searchParams.append('depArrMacro', 'dep');
-        const sydneyNow = new Intl.DateTimeFormat('en-AU', {
+        const parts = new Intl.DateTimeFormat('en-AU', {
             timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit',
             hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-        }).formatToParts(new Date()).reduce((parts, part) => ({ ...parts, [part.type]: part.value }), {});
-        depMonUrl.searchParams.append('itdDate', `${sydneyNow.year}${sydneyNow.month}${sydneyNow.day}`);
-        depMonUrl.searchParams.append('itdTime', `${sydneyNow.hour}${sydneyNow.minute}`);
-        depMonUrl.searchParams.append('TfNSWDM', 'true');
-
-        const depMonRes = await fetch(depMonUrl.toString(), {
-            headers: { 'Authorization': `Apikey ${apiKey}` }
-        });
-
-        if (!depMonRes.ok) {
-            throw new Error(`Departure Monitor failed with status ${depMonRes.status}`);
-        }
-
-        const depMonData = await depMonRes.json();
-        const stopEvents = depMonData.stopEvents || [];
-
-        const now = new Date();
-        const departures = stopEvents.map(event => {
-            const planned = new Date(event.departureTimePlanned);
-            const estimated = event.departureTimeEstimated ? new Date(event.departureTimeEstimated) : null;
-            const actualTime = estimated || planned;
-            const diffMs = actualTime - now;
-            const minutes = Math.max(0, Math.round(diffMs / 60000));
-
-            const route = event.transportation?.number || event.transportation?.name || 'Bus';
-            let type = 'Bus';
-            if (route.startsWith('L') && !isNaN(route.substring(1))) {
-                type = 'Light Rail';
-            } else if (route.startsWith('T') && !isNaN(route.substring(1))) {
-                type = 'Train';
-            }
-
-            return {
-                route,
-                destination: event.transportation?.destination?.name || 'Unknown',
-                minutes,
-                realtime: !!event.departureTimeEstimated,
-                type
-            };
-        });
-
-        return departures.slice(0, 10);
-        };
-
-        if (isDefaultStop) {
-            transitCache.pending = fetchDepartures();
-            const departures = await transitCache.pending;
-            transitCache.departures = departures;
-            transitCache.at = Date.now();
-            return res.json(departures);
-        }
-        return res.json(await fetchDepartures());
-    } catch (e) {
-        transitCache.pending = null;
-        console.error('Transit API error:', e);
-        res.status(500).json({ error: 'Failed to fetch transit departures' });
-    } finally {
-        transitCache.pending = null;
+        }).formatToParts(new Date()).reduce((result, part) => ({ ...result, [part.type]: part.value }), {});
+        const url = new URL('https://api.transport.nsw.gov.au/v1/tp/trip');
+        url.searchParams.set('outputFormat', 'rapidJSON');
+        url.searchParams.set('coordOutputFormat', 'EPSG:4326');
+        url.searchParams.set('depArrMacro', 'dep');
+        url.searchParams.set('itdDate', `${parts.year}${parts.month}${parts.day}`);
+        url.searchParams.set('itdTime', `${parts.hour}${parts.minute}`);
+        url.searchParams.set('type_origin', 'any');
+        url.searchParams.set('name_origin', origin);
+        url.searchParams.set('type_destination', 'any');
+        url.searchParams.set('name_destination', destination);
+        url.searchParams.set('TfNSWTR', 'true');
+        const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
+        if (!response.ok) throw new Error(`Trip Planner failed (${response.status})`);
+        const data = await response.json();
+        const journeys = (Array.isArray(data.journeys) ? data.journeys : []).slice(0, 6).map(journey => ({
+            interchanges: journey.interchanges || 0,
+            isAdditional: Boolean(journey.isAdditional),
+            legs: (journey.legs || []).slice(0, 8).map(leg => ({
+                duration: Number(leg.duration) || 0,
+                origin: {
+                    id: leg.origin?.id,
+                    name: leg.origin?.name,
+                    disassembledName: leg.origin?.disassembledName,
+                    departureTimePlanned: leg.origin?.departureTimePlanned
+                },
+                destination: {
+                    id: leg.destination?.id,
+                    name: leg.destination?.name,
+                    disassembledName: leg.destination?.disassembledName,
+                    arrivalTimePlanned: leg.destination?.arrivalTimePlanned
+                },
+                transportation: leg.transportation ? {
+                    name: leg.transportation.name,
+                    disassembledName: leg.transportation.disassembledName,
+                    number: leg.transportation.number,
+                    product: { name: leg.transportation.product?.name }
+                } : null
+            }))
+        }));
+        return res.json({ journeys });
+    } catch (error) {
+        console.error('Transit trip planning failed:', error);
+        return res.status(502).json({ error: 'trip_planning_failed' });
     }
 });
-
 const SBHS_TOKEN_ENDPOINT = 'https://auth.sbhs.net.au/token';
 const envFirst = (...names) => names.map(n => String(process.env[n] || '').trim()).find(Boolean) || '';
 const tokenLimit = rateLimit(

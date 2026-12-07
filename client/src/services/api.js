@@ -428,11 +428,11 @@ export const fetchStudentAwards = (studentId) =>
 export const fetchStudentEnrolments = (studentId, schoolYear) =>
     fetchFromBackend(`/students/${encodeURIComponent(studentId)}/enrolments?context=${encodeURIComponent(schoolYear)}`);
 export const fetchTransitStops = (query) => fetchFromBackend(`/transit/stops?query=${encodeURIComponent(query)}`);
-export const fetchTransitDepartures = (stopId, stopName) => {
+export const planTransitTrip = (origin, destination) => {
     const params = new URLSearchParams();
-    if (stopId) params.set('stopId', stopId);
-    if (stopName) params.set('stopName', stopName);
-    return fetchFromBackend(`/transit/departures?${params.toString()}`);
+    params.set('origin', origin);
+    params.set('destination', destination);
+    return fetchFromBackend(`/transit/plan?${params.toString()}`);
 };
 export const fetchStudentAttendanceScanIn = async (studentId, date) => {
     try {
