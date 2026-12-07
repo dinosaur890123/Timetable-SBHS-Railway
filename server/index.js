@@ -2698,13 +2698,15 @@ registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
         url.searchParams.set('outputFormat', 'rapidJSON');
         url.searchParams.set('type_sf', 'any');
         url.searchParams.set('name_sf', query);
-        url.searchParams.set('TfNSWStopFinder', 'true');
+        url.searchParams.set('coordOutputFormat', 'EPSG:4326');
+        url.searchParams.set('anyMaxSizeHitList', '10');
+        url.searchParams.set('TfNSWSF', 'true');
         const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
         if (!response.ok) throw new Error(`Stop Finder failed (${response.status})`);
         const data = await response.json();
-        const points = data.stopFinder?.points || [];
-        return res.json(points.filter(point => point.id && ['stop', 'station'].includes(point.type))
-            .slice(0, 8).map(point => ({ id: point.id, name: point.name, type: point.type })));
+        const locations = data.locations || [];
+        return res.json(locations.filter(location => location.id && ['stop', 'station'].includes(location.type))
+            .slice(0, 8).map(location => ({ id: location.id, name: location.name, type: location.type })));
     } catch (error) {
         console.error('Transit stop search failed:', error);
         return res.status(502).json({ error: 'stop_search_failed' });
@@ -2740,7 +2742,9 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
         stopFinderUrl.searchParams.append('outputFormat', 'rapidJSON');
         stopFinderUrl.searchParams.append('type_sf', 'any');
         stopFinderUrl.searchParams.append('name_sf', stopToQuery);
-        stopFinderUrl.searchParams.append('TfNSWStopFinder', 'true');
+        stopFinderUrl.searchParams.append('coordOutputFormat', 'EPSG:4326');
+        stopFinderUrl.searchParams.append('anyMaxSizeHitList', '10');
+        stopFinderUrl.searchParams.append('TfNSWSF', 'true');
 
         const stopFinderRes = await fetch(stopFinderUrl.toString(), {
             headers: { 'Authorization': `Apikey ${apiKey}` }
@@ -2751,9 +2755,8 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
         }
 
         const stopFinderData = await stopFinderRes.json();
-        const points = stopFinderData.stopFinder?.points || [];
-
-        const matchedPoint = points.find(p => p.type === 'stop' || p.type === 'station') || points[0];
+        const locations = stopFinderData.locations || [];
+        const matchedPoint = locations.find(location => ['stop', 'station'].includes(location.type));
 
         if (!matchedPoint || !matchedPoint.id) return [];
 
@@ -2767,6 +2770,13 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
         depMonUrl.searchParams.append('mode', 'direct');
         depMonUrl.searchParams.append('type_dm', 'stop');
         depMonUrl.searchParams.append('name_dm', stopId);
+        depMonUrl.searchParams.append('depArrMacro', 'dep');
+        const sydneyNow = new Intl.DateTimeFormat('en-AU', {
+            timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(new Date()).reduce((parts, part) => ({ ...parts, [part.type]: part.value }), {});
+        depMonUrl.searchParams.append('itdDate', `${sydneyNow.year}${sydneyNow.month}${sydneyNow.day}`);
+        depMonUrl.searchParams.append('itdTime', `${sydneyNow.hour}${sydneyNow.minute}`);
         depMonUrl.searchParams.append('TfNSWDM', 'true');
 
         const depMonRes = await fetch(depMonUrl.toString(), {
