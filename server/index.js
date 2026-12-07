@@ -2686,6 +2686,30 @@ registerRoutePair('/clipboard/teams/:id', requireStudentAuth, (req, res) => {
     resolveGlobalPortalApi(req, res, `clipboard/teams/${id}`, () => null);
 });
 
+const transitCache = { at: 0, departures: null, pending: null };
+registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
+    try {
+        const apiKey = process.env.TRANSPORT_NSW_API_KEY;
+        const query = String(req.query.query || '').trim().slice(0, 100);
+        if (query.length < 2) return res.json([]);
+        if (!apiKey) return res.status(503).json({ error: 'transit_not_configured' });
+
+        const url = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
+        url.searchParams.set('outputFormat', 'rapidJSON');
+        url.searchParams.set('type_sf', 'any');
+        url.searchParams.set('name_sf', query);
+        url.searchParams.set('TfNSWStopFinder', 'true');
+        const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
+        if (!response.ok) throw new Error(`Stop Finder failed (${response.status})`);
+        const data = await response.json();
+        const points = data.stopFinder?.points || [];
+        return res.json(points.filter(point => point.id && ['stop', 'station'].includes(point.type))
+            .slice(0, 8).map(point => ({ id: point.id, name: point.name, type: point.type })));
+    } catch (error) {
+        console.error('Transit stop search failed:', error);
+        return res.status(502).json({ error: 'stop_search_failed' });
+    }
+});
 registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) => {
     try {
         const studentId = String(req.user.studentId);
@@ -2695,6 +2719,7 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
         }
 
         const stopToQuery = String(req.query.stopName || 'Moore Park Light Rail').trim().slice(0, 120);
+        const requestedStopId = String(req.query.stopId || '').trim().slice(0, 100);
         if (!stopToQuery) return res.status(400).json({ error: 'invalid_stop_name' });
         const apiKey = process.env.TRANSPORT_NSW_API_KEY;
 
@@ -2702,8 +2727,15 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
             return res.status(503).json({ error: 'transit_not_configured', message: 'Live transit is not configured.' });
         }
 
-        console.log(`[transit] Querying TfNSW APIs for: "${stopToQuery}" `);
+        const isDefaultStop = !requestedStopId && stopToQuery.toLowerCase() === 'moore park light rail';
+        if (isDefaultStop && transitCache.departures && Date.now() - transitCache.at < 20_000) {
+            return res.json(transitCache.departures);
+        }
+        if (isDefaultStop && transitCache.pending) return res.json(await transitCache.pending);
 
+        const fetchDepartures = async () => {
+        let stopId = requestedStopId;
+        if (!stopId) {
         const stopFinderUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/stop_finder');
         stopFinderUrl.searchParams.append('outputFormat', 'rapidJSON');
         stopFinderUrl.searchParams.append('type_sf', 'any');
@@ -2723,12 +2755,11 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
 
         const matchedPoint = points.find(p => p.type === 'stop' || p.type === 'station') || points[0];
 
-        if (!matchedPoint || !matchedPoint.id) {
-            return res.json([]);
-        }
+        if (!matchedPoint || !matchedPoint.id) return [];
 
-        const stopId = matchedPoint.id;
+        stopId = matchedPoint.id;
         console.log(`[transit] Resolved stop ID: ${stopId} (${matchedPoint.name})`);
+        }
 
         const depMonUrl = new URL('https://api.transport.nsw.gov.au/v1/tp/departure_mon');
         depMonUrl.searchParams.append('outputFormat', 'rapidJSON');
@@ -2774,10 +2805,23 @@ registerRoutePair('/transit/departures', requireStudentAuth, async (req, res) =>
             };
         });
 
-        return res.json(departures.slice(0, 10));
+        return departures.slice(0, 10);
+        };
+
+        if (isDefaultStop) {
+            transitCache.pending = fetchDepartures();
+            const departures = await transitCache.pending;
+            transitCache.departures = departures;
+            transitCache.at = Date.now();
+            return res.json(departures);
+        }
+        return res.json(await fetchDepartures());
     } catch (e) {
+        transitCache.pending = null;
         console.error('Transit API error:', e);
         res.status(500).json({ error: 'Failed to fetch transit departures' });
+    } finally {
+        transitCache.pending = null;
     }
 });
 

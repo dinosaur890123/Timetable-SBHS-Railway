@@ -427,7 +427,13 @@ export const fetchStudentAwards = (studentId) =>
     fetchFromBackend(`/students/${studentId}/award-scheme/awards`).then(data => normaliseList(data, normaliseIssuedAward));
 export const fetchStudentEnrolments = (studentId, schoolYear) =>
     fetchFromBackend(`/students/${encodeURIComponent(studentId)}/enrolments?context=${encodeURIComponent(schoolYear)}`);
-export const fetchTransitDepartures = () => fetchFromBackend('/transit/departures');
+export const fetchTransitStops = (query) => fetchFromBackend(`/transit/stops?query=${encodeURIComponent(query)}`);
+export const fetchTransitDepartures = (stopId, stopName) => {
+    const params = new URLSearchParams();
+    if (stopId) params.set('stopId', stopId);
+    if (stopName) params.set('stopName', stopName);
+    return fetchFromBackend(`/transit/departures?${params.toString()}`);
+};
 export const fetchStudentAttendanceScanIn = async (studentId, date) => {
     try {
         return await fetchFromBackend(`/students/${studentId}/attendance/scan-ins/${encodeURIComponent(date)}`);
