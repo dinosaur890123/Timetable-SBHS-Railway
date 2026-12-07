@@ -1,48 +1,163 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowDown, Bus, MapPin, Train, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bus, ChevronDown, ChevronRight, Clock, MapPin, Train, X } from 'lucide-react';
 import { planTransitTrip, fetchTransitStops } from '../services/api';
 
 const localDateTime = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+const WalkIcon = ({ size = 14, className = '' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <circle cx="13" cy="4.5" r="1.5" />
+        <path d="M13 8l-2 4.5 3 2.5v5" />
+        <path d="M11 12.5L8.5 20" />
+        <path d="M9.5 10.5L13 8l3 2.5" />
+    </svg>
+);
+
+const FerryIcon = ({ size = 14, className = '' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <path d="M4 18l1.5-5.5A2 2 0 0 1 7.4 11h9.2a2 2 0 0 1 1.9 1.5L20 18" />
+        <path d="M8 11V7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v4" />
+        <path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" />
+    </svg>
+);
+
+const TramIcon = ({ size = 14, className = '' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <path d="M8 4h8" />
+        <path d="M12 4v3" />
+        <rect x="6" y="7" width="12" height="11" rx="2.5" />
+        <path d="M6 13h12" />
+        <path d="M9 18l-2 3" />
+        <path d="M15 18l2 3" />
+    </svg>
+);
+
+const SwapIcon = ({ size = 15, className = '' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <path d="M7 16l-4-4 4-4" />
+        <path d="M3 12h14" />
+        <path d="M17 8l4 4-4 4" />
+        <path d="M21 12H7" />
+    </svg>
+);
+
+const ModeIcon = ({ mode, size = 15, className = '' }) => {
+    if (/footpath|walk/i.test(mode)) return <WalkIcon size={size} className={className} />;
+    if (/bus|coach/i.test(mode)) return <Bus size={size} className={className} />;
+    if (/ferry/i.test(mode)) return <FerryIcon size={size} className={className} />;
+    if (/light.?rail/i.test(mode)) return <TramIcon size={size} className={className} />;
+    return <Train size={size} className={className} />;
+};
+
+const StopTypeIcon = ({ type }) => {
+    if (type === 'station') return <Train size={14} className="shrink-0 text-zinc-400" />;
+    if (type === 'stop' || type === 'platform') return <Bus size={14} className="shrink-0 text-zinc-400" />;
+    return <MapPin size={14} className="shrink-0 text-zinc-400" />;
+};
 
 const StopSearch = ({ label, value, onChange, placeholder }) => {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
+    const [searchedQuery, setSearchedQuery] = useState('');
+    const [open, setOpen] = useState(false);
+    const rootRef = useRef(null);
 
     useEffect(() => {
-        if (query.trim().length < 2) { setResults([]); setError(false); return; }
+        const handleOutsideClick = event => {
+            if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('mousedown', handleOutsideClick);
+        return () => document.removeEventListener('mousedown', handleOutsideClick);
+    }, []);
+
+    useEffect(() => {
+        const trimmed = query.trim();
+        if (trimmed.length < 2) {
+            setResults([]);
+            setError(false);
+            setLoading(false);
+            setSearchedQuery('');
+            return;
+        }
         let active = true;
+        setLoading(true);
+        setError(false);
         const timer = setTimeout(async () => {
-            setLoading(true); setError(false);
             try {
-                const matches = await fetchTransitStops(query.trim());
-                if (active) setResults(Array.isArray(matches) ? matches.slice(0, 5) : []);
-            } catch { if (active) setError(true); }
-            finally { if (active) setLoading(false); }
+                const matches = await fetchTransitStops(trimmed);
+                if (active) {
+                    setResults(Array.isArray(matches) ? matches.slice(0, 5) : []);
+                    setSearchedQuery(trimmed);
+                }
+            } catch {
+                if (active) {
+                    setError(true);
+                    setSearchedQuery(trimmed);
+                }
+            } finally {
+                if (active) setLoading(false);
+            }
         }, 300);
         return () => { active = false; clearTimeout(timer); };
     }, [query]);
 
-    return <div className="min-w-0">
-        <label className="mb-2 block text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400">{label}</label>
-        <div className={`flex h-11 items-center gap-2 rounded-xl border px-3 ${value ? 'border-accent/40 bg-accent/[0.04]' : 'border-m-line bg-m-panel'}`}>
-            <MapPin size={15} className="shrink-0 text-zinc-400" />
-            <input value={value?.name || query} onChange={event => { onChange(null); setQuery(event.target.value); }} placeholder={placeholder} className="min-w-0 flex-1 bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-400 dark:text-white" />
-            {loading && <span className="text-[11px] text-zinc-400">Searching…</span>}
+    const trimmed = query.trim();
+    const hasSearchedCurrent = searchedQuery === trimmed && !loading;
+    const showDropdown = open && !value && trimmed.length >= 2 && (error || results.length > 0 || hasSearchedCurrent);
+
+    return <div ref={rootRef} className="relative min-w-0">
+        <label className="mb-1.5 block text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400">{label}</label>
+        <div className={`flex h-11 items-center gap-2 rounded-xl border px-3 transition-colors focus-within:border-accent/60 ${value ? 'border-accent/40 bg-accent/[0.04]' : 'border-m-line bg-m-panel'}`}>
+            <StopTypeIcon type={value?.type} />
+            <input
+                data-bare
+                value={value?.name || query}
+                onFocus={() => setOpen(true)}
+                onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }}
+                onChange={event => { onChange(null); setQuery(event.target.value); setOpen(true); }}
+                placeholder={placeholder}
+                className="min-w-0 flex-1 bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-400 dark:text-white"
+            />
+            {loading && <span className="shrink-0 text-[11px] text-zinc-400">Searching…</span>}
+            {(value || query) && (
+                <button
+                    type="button"
+                    aria-label={`Clear ${label.toLowerCase()} stop`}
+                    onClick={() => { onChange(null); setQuery(''); setResults([]); setOpen(false); }}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-900/[0.05] hover:text-zinc-700 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+                >
+                    <X size={13} />
+                </button>
+            )}
         </div>
-        {query.length >= 2 && !value && (error || results.length > 0 || (!loading && !error)) && <div className="mt-2 overflow-hidden rounded-xl border border-m-line bg-m-card shadow-sm">
+        {showDropdown && <div className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-m-line bg-m-card shadow-lg">
             {error ? <p className="px-3 py-2.5 text-xs text-amber-700 dark:text-amber-300">Stop search unavailable. Check the TfNSW server key and try again.</p>
-                : results.length ? results.map(stop => <button key={stop.id} type="button" onClick={() => { onChange(stop); setQuery(''); setResults([]); }} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] text-zinc-700 hover:bg-zinc-900/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.05]">
-                    <MapPin size={14} className="shrink-0 text-zinc-400" /><span className="min-w-0 flex-1 truncate">{stop.name}</span><span className="text-[10px] capitalize text-zinc-400">{{ station: 'Station', stop: 'Stop', poi: 'Place', point: 'Point' }[stop.type] || stop.type}</span>
+                : results.length ? results.map(stop => <button key={stop.id} type="button" onClick={() => { onChange(stop); setQuery(''); setResults([]); setOpen(false); }} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-[13px] text-zinc-700 hover:bg-zinc-900/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.05]">
+                    <StopTypeIcon type={stop.type} /><span className="min-w-0 flex-1 truncate">{stop.name}</span><span className="text-[10px] capitalize text-zinc-400">{{ station: 'Station', stop: 'Stop', poi: 'Place', point: 'Point' }[stop.type] || stop.type}</span>
                 </button>) : <p className="px-3 py-2.5 text-xs text-zinc-500">No matching stops.</p>}
         </div>}
     </div>;
 };
 
 const timeAtStop = value => value ? new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }).format(new Date(value)) : '—';
-const minutes = seconds => Math.max(1, Math.round((Number(seconds) || 0) / 60));
+const totalMinutes = seconds => Math.max(1, Math.round((Number(seconds) || 0) / 60));
+const formatDuration = seconds => {
+    const mins = totalMinutes(seconds);
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return hrs > 0 ? (rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`) : `${mins} min`;
+};
+
+const isWalkLeg = leg => {
+    if (!leg?.transportation) return true;
+    const mode = `${leg.transportation.product?.name || ''} ${leg.transportation.name || ''}`.toLowerCase();
+    return /footpath|walk/.test(mode) && !leg.transportation.number;
+};
+
 const routeColor = leg => {
+    if (isWalkLeg(leg)) return '#64748B';
     const mode = `${leg.transportation?.product?.name || ''} ${leg.transportation?.name || ''}`.toLowerCase();
     const route = `${leg.transportation?.number || ''} ${leg.transportation?.disassembledName || ''} ${leg.transportation?.name || ''}`.toUpperCase();
     const lineColors = {
@@ -68,11 +183,21 @@ const routeColor = leg => {
     if (/train|rail/i.test(mode)) return '#F6891F';
     return '#64748B';
 };
+
 const timeUntil = value => {
     if (!value) return '';
     const n = Math.round((new Date(value).getTime() - Date.now()) / 60000);
-    return n >= 0 ? `in ${n} minutes` : `${Math.abs(n)} minutes ago`;
+    if (n === 0) return 'Now';
+    return n > 0 ? `in ${n} min` : `${Math.abs(n)} min ago`;
 };
+
+const dottedTrackStyle = color => ({
+    color,
+    backgroundImage: 'radial-gradient(circle, currentColor 1.25px, transparent 1.4px)',
+    backgroundSize: '4px 6px',
+    backgroundPosition: 'center top',
+    backgroundRepeat: 'repeat-y'
+});
 
 const JourneyRow = ({ journey, onClick }) => {
     const legs = journey.legs || [];
@@ -81,30 +206,48 @@ const JourneyRow = ({ journey, onClick }) => {
     const departure = first?.origin?.departureTimePlanned;
     const arrival = last?.destination?.arrivalTimePlanned;
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
-    return <button type="button" onClick={onClick} className="group w-full rounded-2xl border border-m-line bg-m-card p-4 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
-        <div className="flex items-center gap-4 md:gap-6">
-            <div className="w-[76px] shrink-0 rounded-xl bg-m-panel px-2 py-2.5 text-center">
-                <div className="text-[10px] uppercase tracking-wide text-zinc-400">Depart</div>
-                <div className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-900 dark:text-white">{timeAtStop(departure)}</div>
-                <div className="mt-1 text-[10px] text-accent">{timeUntil(departure)}</div>
-            </div>
+    const transitLegsCount = legs.filter(leg => !isWalkLeg(leg)).length;
+    const changes = Math.max(0, transitLegsCount - 1);
+
+    return <button type="button" onClick={onClick} className="group w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
+        <div className="flex items-center gap-3 md:gap-5">
             <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-zinc-900 dark:text-white">
-                    <span>{timeAtStop(departure)}</span><span className="text-zinc-400">→</span><span>{timeAtStop(arrival)}</span>
-                    <span className="text-xs font-normal text-zinc-500">{minutes(duration)} min</span>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                        <span className="text-[15px] font-semibold tabular-nums text-zinc-900 dark:text-white">
+                            {timeAtStop(departure)} <span className="font-normal text-zinc-400">→</span> {timeAtStop(arrival)}
+                        </span>
+                        {departure && <span className="text-xs font-medium text-accent">{timeUntil(departure)}</span>}
+                    </div>
+                    <div className="text-xs tabular-nums text-zinc-500">
+                        <span className="font-medium text-zinc-700 dark:text-zinc-300">{formatDuration(duration)}</span>
+                        {transitLegsCount > 0 && <span className="text-zinc-400"> · {changes === 0 ? 'Direct' : `${changes} ${changes === 1 ? 'change' : 'changes'}`}</span>}
+                    </div>
                 </div>
-                <div className="mt-2 flex min-w-0 flex-wrap gap-2">
+                <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
                     {legs.map((leg, legIndex) => {
+                        const walk = isWalkLeg(leg);
                         const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Walk';
                         const route = leg.transportation?.number || leg.transportation?.disassembledName || mode;
-                        const Icon = /bus/i.test(mode) ? Bus : Train;
                         const color = routeColor(leg);
-                        return <span key={`${legIndex}-${leg.origin?.id}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-white" style={{ backgroundColor: color }}><Icon size={13} className="shrink-0" /><span className="truncate font-semibold">{route}</span></span>;
+                        return <React.Fragment key={`${legIndex}-${leg.origin?.id}`}>
+                            {legIndex > 0 && <ChevronRight size={12} className="shrink-0 text-zinc-300 dark:text-zinc-600" aria-hidden="true" />}
+                            {walk ? (
+                                <span className="inline-flex items-center gap-1 rounded-lg border border-m-line bg-m-panel px-2 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                    <WalkIcon size={12} className="shrink-0" />
+                                    <span>{totalMinutes(leg.duration)}m</span>
+                                </span>
+                            ) : (
+                                <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-white" style={{ backgroundColor: color }}>
+                                    <ModeIcon mode={mode} size={13} className="shrink-0" />
+                                    <span className="truncate font-semibold">{route}</span>
+                                </span>
+                            )}
+                        </React.Fragment>;
                     })}
                 </div>
             </div>
-            <div className="hidden shrink-0 text-right sm:block"><div className="text-xs text-zinc-400">Arrive</div><div className="mt-1 text-sm font-medium tabular-nums text-zinc-800 dark:text-zinc-200">{timeAtStop(arrival)}</div></div>
-            <span className="shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true">›</span>
+            <ChevronRight size={16} className="shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </div>
     </button>;
 };
@@ -118,47 +261,109 @@ const JourneySheet = ({ journey, onClose }) => {
     if (!journey) return null;
     const legs = journey.legs || [];
     const first = legs[0];
+    const last = legs[legs.length - 1];
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
+
     return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-        <section role="dialog" aria-modal="true" aria-label="Trip details" className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-m-line bg-m-card shadow-2xl sm:rounded-3xl">
+        <section role="dialog" aria-modal="true" aria-label="Trip details" className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-m-line bg-m-card shadow-2xl sm:rounded-3xl">
             <div className="flex items-start justify-between gap-4 border-b border-m-line px-5 py-4 sm:px-6">
-                <div className="min-w-0"><div className="text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400">Trip details</div><h2 className="mt-1 truncate text-lg font-semibold text-zinc-900 dark:text-white">{first?.origin?.disassembledName || first?.origin?.name || 'Departure'} <span className="text-zinc-400">→</span> {legs[legs.length - 1]?.destination?.disassembledName || legs[legs.length - 1]?.destination?.name || 'Arrival'}</h2><div className="mt-1 text-xs text-zinc-500">{timeAtStop(first?.origin?.departureTimePlanned)} to {timeAtStop(legs[legs.length - 1]?.destination?.arrivalTimePlanned)} · {minutes(duration)} min</div></div>
+                <div className="min-w-0">
+                    <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400">Trip details</div>
+                    <h2 className="mt-1 truncate text-lg font-semibold text-zinc-900 dark:text-white">
+                        {first?.origin?.disassembledName || first?.origin?.name || 'Departure'} <span className="font-normal text-zinc-400">→</span> {last?.destination?.disassembledName || last?.destination?.name || 'Arrival'}
+                    </h2>
+                    <div className="mt-1 text-xs tabular-nums text-zinc-500">
+                        {timeAtStop(first?.origin?.departureTimePlanned)} – {timeAtStop(last?.destination?.arrivalTimePlanned)} · {formatDuration(duration)}
+                    </div>
+                </div>
                 <button type="button" aria-label="Close trip details" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-m-line text-zinc-500 hover:bg-m-panel"><X size={17} /></button>
             </div>
             <div className="overflow-y-auto px-5 py-4 sm:px-6">
                 <div className="space-y-3">
                     {legs.map((leg, legIndex) => {
-                        const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Walk';
+                        const walk = isWalkLeg(leg);
+                        const originName = leg.origin?.disassembledName || leg.origin?.name || 'Origin';
+                        const destName = leg.destination?.disassembledName || leg.destination?.name || 'Destination';
+                        const depTime = timeAtStop(leg.origin?.departureTimePlanned);
+                        const arrTime = timeAtStop(leg.destination?.arrivalTimePlanned);
+
+                        if (walk) {
+                            const walkLabel = destName && destName !== originName ? `Walk to ${destName}` : 'Walk';
+                            return <div key={`${legIndex}-${leg.origin?.id}`} className="flex items-center gap-3 px-2 py-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                <div className="flex w-8 shrink-0 flex-col items-center">
+                                    <span aria-hidden="true" className="h-2.5 w-1 opacity-45" style={dottedTrackStyle('rgb(var(--zinc-400))')} />
+                                    <span className="my-1 grid h-6 w-6 place-items-center rounded-full border border-m-line bg-m-panel text-zinc-500 dark:text-zinc-400">
+                                        <WalkIcon size={12} />
+                                    </span>
+                                    <span aria-hidden="true" className="h-2.5 w-1 opacity-45" style={dottedTrackStyle('rgb(var(--zinc-400))')} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <div className="truncate font-medium text-zinc-700 dark:text-zinc-200">{walkLabel}</div>
+                                    <div className="mt-0.5 text-[11px] tabular-nums text-zinc-400">{formatDuration(leg.duration)} · {depTime} – {arrTime}</div>
+                                </div>
+                            </div>;
+                        }
+
+                        const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Transit';
                         const route = leg.transportation?.number || leg.transportation?.disassembledName || mode;
-                        const Icon = /bus/i.test(mode) ? Bus : Train;
                         const color = routeColor(leg);
                         const stops = (leg.stopSequence || []).filter(stop => stop.arrivalTimePlanned || stop.departureTimePlanned);
+
                         return <article key={`${legIndex}-${leg.origin?.id}`} className="overflow-hidden rounded-2xl border border-m-line bg-m-panel">
-                            <div className="flex items-start gap-3 border-b border-m-line px-4 py-3">
-                                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundColor: color }}><Icon size={16} /></span>
-                                <div className="min-w-0 flex-1"><div className="font-semibold text-zinc-900 dark:text-white">{route}</div>{leg.platform && <div className="mt-1 text-xs text-accent">Departing {leg.platform}</div>}</div>
-                                <div className="shrink-0 text-right text-xs tabular-nums text-zinc-500">{timeAtStop(leg.origin?.departureTimePlanned)}<br />{minutes(leg.duration)} min</div>
+                            <div className="flex items-start gap-3 px-4 py-3.5">
+                                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundColor: color }}>
+                                    <ModeIcon mode={mode} size={16} />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span className="font-semibold text-zinc-900 dark:text-white">{route}</span>
+                                        {leg.platform && <span className="rounded-md border border-m-line bg-m-card px-1.5 py-0.5 text-[11px] font-medium text-accent">{leg.platform}</span>}
+                                    </div>
+                                    <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                        {originName} <span className="text-zinc-400">→</span> {destName}
+                                    </div>
+                                </div>
+                                <div className="shrink-0 text-right text-xs tabular-nums">
+                                    <div className="font-medium text-zinc-800 dark:text-zinc-200">{depTime}</div>
+                                    <div className="mt-0.5 text-zinc-400">{formatDuration(leg.duration)}</div>
+                                </div>
                             </div>
-                            {stops.length > 0 && <details className="group/stops border-t border-m-line px-4">
-                                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-xs font-medium text-zinc-600 marker:hidden dark:text-zinc-300">
-                                    <span>Stopping at <span className="ml-1 font-normal text-zinc-400">{stops.length} stops</span></span>
-                                    <span className="text-zinc-400 transition-transform group-open/stops:rotate-180" aria-hidden="true">⌄</span>
+                            {stops.length > 0 && <details className="group/stops border-t border-m-line">
+                                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-xs font-medium text-zinc-600 marker:hidden hover:bg-zinc-900/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.02]">
+                                    <span>Stopping at <span className="ml-1 font-normal text-zinc-400">{stops.length} {stops.length === 1 ? 'stop' : 'stops'}</span></span>
+                                    <ChevronDown size={14} className="text-zinc-400 transition-transform duration-200 group-open/stops:rotate-180" aria-hidden="true" />
                                 </summary>
-                                <ol className="ml-1 pb-3">
-                                    {stops.map((stop, stopIndex) => {
-                                        const name = stop.disassembledName || stop.name || '';
-                                        const platform = stop.platform || '';
-                                        const platformSuffix = platform && !name.toLowerCase().includes(platform.toLowerCase()) ? ` · ${platform}` : '';
-                                        const isFirst = stopIndex === 0;
-                                        const isLast = stopIndex === stops.length - 1;
-                                        return <li key={`${stop.id}-${stopIndex}`} className="relative grid min-h-9 grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-x-3 text-xs">
-                                            <span className={`relative z-10 h-2 w-2 justify-self-center rounded-full ring-2 ring-m-panel ${isFirst || isLast ? 'bg-accent' : 'bg-zinc-400 dark:bg-zinc-500'}`} />
-                                            {!isLast && <span aria-hidden="true" className="absolute bottom-0 left-[5px] top-1/2 w-px bg-m-line" />}
-                                            <span className={`min-w-0 truncate ${isFirst || isLast ? 'font-medium text-zinc-800 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-300'}`}>{name}{platformSuffix}</span>
-                                            <span className="shrink-0 tabular-nums text-zinc-400">{timeAtStop(stop.departureTimePlanned || stop.arrivalTimePlanned)}</span>
-                                        </li>;
-                                    })}
-                                </ol>
+                                <div className="px-4 pb-3.5 pt-1">
+                                    <ol className="relative">
+                                        {stops.length > 1 && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[6px] w-1 opacity-55" style={dottedTrackStyle(color)} />}
+                                        {stops.map((stop, stopIndex) => {
+                                            const name = stop.disassembledName || stop.name || '';
+                                            const platform = stop.platform || '';
+                                            const platformSuffix = platform && !name.toLowerCase().includes(platform.toLowerCase()) ? ` · ${platform}` : '';
+                                            const isFirst = stopIndex === 0;
+                                            const isLast = stopIndex === stops.length - 1;
+                                            const isEndpoint = isFirst || isLast;
+                                            return <li key={`${stop.id}-${stopIndex}`} className="relative grid min-h-8 grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-3 text-xs">
+                                                <span className="relative flex w-4 items-center justify-center self-stretch">
+                                                    {isFirst && <span aria-hidden="true" className="absolute inset-x-0 top-0 bottom-1/2 bg-m-panel" />}
+                                                    {isLast && <span aria-hidden="true" className="absolute inset-x-0 top-1/2 bottom-0 bg-m-panel" />}
+                                                    <span className="relative z-10 flex items-center justify-center rounded-full bg-m-panel p-[3px]">
+                                                        {isEndpoint ? (
+                                                            <span className="block h-2.5 w-2.5 rounded-full border-[2.5px] bg-m-panel" style={{ borderColor: color }} />
+                                                        ) : (
+                                                            <span className="block h-1.5 w-1.5 rounded-full opacity-80" style={{ backgroundColor: color }} />
+                                                        )}
+                                                    </span>
+                                                </span>
+                                                <span className={`min-w-0 truncate py-1 ${isEndpoint ? 'font-medium text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-300'}`}>
+                                                    {name}
+                                                    {platformSuffix && <span className="text-zinc-400">{platformSuffix}</span>}
+                                                </span>
+                                                <span className="shrink-0 tabular-nums text-zinc-400">{timeAtStop(stop.departureTimePlanned || stop.arrivalTimePlanned)}</span>
+                                            </li>;
+                                        })}
+                                    </ol>
+                                </div>
                             </details>}
                         </article>;
                     })}
@@ -174,22 +379,38 @@ const TransitView = () => {
     const [journeys, setJourneys] = useState([]);
     const [selectedJourney, setSelectedJourney] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [hasSearched, setHasSearched] = useState(false);
     const [error, setError] = useState('');
     const [hasPrevious, setHasPrevious] = useState(false);
     const [when, setWhen] = useState(() => localDateTime(new Date()));
     const [timeMode, setTimeMode] = useState('depart');
 
-    const plan = async (time = when, direction = 'next') => {
-        if (!origin || !destination) return;
-        setLoading(true); setError(''); setJourneys([]); setSelectedJourney(null);
+    const plan = async (time = when, direction = 'next', nextOrigin = origin, nextDestination = destination) => {
+        if (!nextOrigin || !nextDestination) return;
+        setLoading(true); setError(''); setJourneys([]); setSelectedJourney(null); setHasSearched(true);
         try {
-            const result = await planTransitTrip(origin.id, destination.id, new Date(time).toISOString(), timeMode === 'arrive');
+            const result = await planTransitTrip(nextOrigin.id, nextDestination.id, new Date(time).toISOString(), timeMode === 'arrive');
             const nextJourneys = Array.isArray(result.journeys) ? result.journeys.slice(0, 6) : [];
             setJourneys(nextJourneys);
             if (direction === 'next' && nextJourneys.length) setHasPrevious(true);
             if (direction === 'previous' && nextJourneys.length) setHasPrevious(true);
         } catch { setError('Could not plan this trip. Check the TfNSW server key and try again.'); }
         finally { setLoading(false); }
+    };
+
+    const swapStops = () => {
+        const nextOrigin = destination;
+        const nextDestination = origin;
+        setOrigin(nextOrigin);
+        setDestination(nextDestination);
+        setError('');
+        setHasPrevious(false);
+        if (nextOrigin && nextDestination && hasSearched) {
+            plan(when, 'next', nextOrigin, nextDestination);
+        } else {
+            setJourneys([]);
+            setHasSearched(false);
+        }
     };
 
     const pageLater = () => {
@@ -215,31 +436,50 @@ const TransitView = () => {
     return <div className="mx-auto max-w-5xl space-y-5 p-4 pb-28 md:p-8">
         <header><h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">Transit</h1><p className="mt-1 text-sm text-zinc-500">Plan a journey across NSW public transport.</p></header>
         <section className="rounded-2xl border border-m-line bg-m-card p-4 md:p-6">
-            <div className="grid items-end gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-                <StopSearch label="From" value={origin} onChange={value => { setOrigin(value); setJourneys([]); }} placeholder="Search a station or stop" />
-                <ArrowDown className="mb-3 hidden text-zinc-400 lg:block" size={17} />
-                <StopSearch label="To" value={destination} onChange={value => { setDestination(value); setJourneys([]); }} placeholder="Search a destination" />
+            <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                <StopSearch label="From" value={origin} onChange={value => { setOrigin(value); setJourneys([]); setHasSearched(false); setHasPrevious(false); }} placeholder="Search a station or stop" />
+                <div className="flex justify-center lg:pb-1">
+                    <button
+                        type="button"
+                        onClick={swapStops}
+                        disabled={!origin && !destination}
+                        aria-label="Swap origin and destination"
+                        title="Swap origin and destination"
+                        className="grid h-9 w-9 place-items-center rounded-full border border-m-line bg-m-panel text-zinc-500 transition-colors hover:border-accent/40 hover:text-zinc-900 disabled:opacity-40 dark:hover:text-white"
+                    >
+                        <SwapIcon size={15} className="rotate-90 lg:rotate-0" />
+                    </button>
+                </div>
+                <StopSearch label="To" value={destination} onChange={value => { setDestination(value); setJourneys([]); setHasSearched(false); setHasPrevious(false); }} placeholder="Search a destination" />
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-m-line pt-4">
-                <div className="flex flex-wrap items-center gap-3">
-                    <div role="group" aria-label="Time preference" className="inline-flex rounded-lg border border-m-line p-0.5">
-                        <button type="button" aria-pressed={timeMode === 'depart'} onClick={() => setTimeMode('depart')} className={`rounded-md px-3 py-1.5 text-xs ${timeMode === 'depart' ? 'bg-m-panel font-medium text-zinc-900 dark:text-white' : 'text-zinc-500'}`}>Leave at</button>
-                        <button type="button" aria-pressed={timeMode === 'arrive'} onClick={() => setTimeMode('arrive')} className={`rounded-md px-3 py-1.5 text-xs ${timeMode === 'arrive' ? 'bg-m-panel font-medium text-zinc-900 dark:text-white' : 'text-zinc-500'}`}>Arrive by</button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <div role="group" aria-label="Time preference" className="inline-flex rounded-xl border border-m-line bg-m-panel p-0.5">
+                        <button type="button" aria-pressed={timeMode === 'depart'} onClick={() => setTimeMode('depart')} className={`rounded-[10px] px-3 py-1.5 text-xs transition-colors ${timeMode === 'depart' ? 'bg-m-card font-medium text-zinc-900 shadow-sm dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}>Leave at</button>
+                        <button type="button" aria-pressed={timeMode === 'arrive'} onClick={() => setTimeMode('arrive')} className={`rounded-[10px] px-3 py-1.5 text-xs transition-colors ${timeMode === 'arrive' ? 'bg-m-card font-medium text-zinc-900 shadow-sm dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}>Arrive by</button>
                     </div>
-                    <label className="flex items-center gap-2 rounded-full border border-m-line px-3 py-1.5 text-xs text-zinc-500">{timeMode === 'arrive' ? 'Arrive by' : 'Leaving at'} <input aria-label={timeMode === 'arrive' ? 'Trip arrival time' : 'Trip departure time'} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" /></label>
+                    <label className="flex h-9 items-center gap-2 rounded-xl border border-m-line bg-m-panel px-3 text-xs text-zinc-600 focus-within:border-accent/60 dark:text-zinc-300">
+                        <Clock size={13} className="shrink-0 text-zinc-400" />
+                        <input data-bare aria-label={timeMode === 'arrive' ? 'Trip arrival time' : 'Trip departure time'} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" />
+                    </label>
                 </div>
-                <button onClick={() => plan()} disabled={!canPlan || loading} className="h-10 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading ? 'Planning…' : 'Find trips'}</button>
+                <button type="button" onClick={() => plan()} disabled={!canPlan || loading} className="h-10 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading ? 'Planning…' : 'Find trips'}</button>
             </div>
         </section>
 
         {error && <p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
         {journeys.length > 0 && <section aria-label="Trip results" className="space-y-3">
-            <div className="flex items-center justify-between gap-3 px-1"><h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Next departures <span className="ml-1 font-normal text-zinc-400">({journeys.length})</span></h2><button type="button" onClick={pageEarlier} disabled={!hasPrevious || loading} className="rounded-full border border-m-line px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">← Earlier</button></div>
+            <div className="flex items-center justify-between gap-3 px-1">
+                <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                    {timeMode === 'arrive' ? 'Recommended arrivals' : 'Next departures'} <span className="ml-1 font-normal text-zinc-400">({journeys.length})</span>
+                </h2>
+                <button type="button" onClick={pageEarlier} disabled={!hasPrevious || loading} className="rounded-full border border-m-line px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">← Earlier</button>
+            </div>
             <div className="space-y-2">{journeys.map((journey, index) => <JourneyRow key={`${index}-${journey.legs?.[0]?.origin?.departureTimePlanned}`} journey={journey} onClick={() => setSelectedJourney(journey)} />)}</div>
             <div className="flex justify-center pt-1"><button type="button" onClick={pageLater} disabled={loading || journeys.length < 1} className="rounded-full border border-m-line px-5 py-2 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">{loading ? 'Loading…' : 'Later →'}</button></div>
         </section>}
         {loading && journeys.length === 0 && <div className="space-y-2" aria-label="Loading trips"><div className="h-[88px] animate-pulse rounded-2xl bg-m-panel" /><div className="h-[88px] animate-pulse rounded-2xl bg-m-panel" /></div>}
-        {!loading && !error && journeys.length === 0 && canPlan && <p className="text-sm text-zinc-500">No journey options found. Try different stops or departure time.</p>}
+        {!loading && !error && hasSearched && journeys.length === 0 && canPlan && <p className="text-sm text-zinc-500">No journey options found. Try different stops or departure time.</p>}
         <JourneySheet journey={selectedJourney} onClose={() => setSelectedJourney(null)} />
     </div>;
 };
