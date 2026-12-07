@@ -919,7 +919,7 @@ const escapeHtml = (str) => String(str ?? '')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const sendFeedbackNotificationEmail = async ({ ticketNumber, studentId, studentName, senderEmail, category, severity, details, attachment }) => {
+const sendFeedbackNotificationEmail = async ({ ticketNumber, studentId, studentName, senderEmail, category, severity, details, attachments = [] }) => {
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) return;
 
@@ -985,11 +985,11 @@ const sendFeedbackNotificationEmail = async ({ ticketNumber, studentId, studentN
         payload.reply_to = senderEmail;
     }
 
-    if (attachment) {
-        payload.attachments = [{
-            filename: attachment.originalname,
-            content: attachment.buffer.toString('base64')
-        }];
+    if (Array.isArray(attachments) && attachments.length > 0) {
+        payload.attachments = attachments.map(file => ({
+            filename: file.originalname,
+            content: file.buffer.toString('base64')
+        }));
     }
 
     const response = await fetch('https://api.resend.com/emails', {
@@ -1016,7 +1016,7 @@ const feedbackUpload = multer({
     }
 });
 
-app.post('/api/feedback', requireStudentAuth, feedbackUpload.single('attachment'), async (req, res) => {
+app.post('/api/feedback', requireStudentAuth, feedbackUpload.array('attachments', 5), async (req, res) => {
     try {
         const studentId = String(req.user.studentId);
         const category = String(req.body?.category || '').toLowerCase().trim();
@@ -1078,7 +1078,7 @@ app.post('/api/feedback', requireStudentAuth, feedbackUpload.single('attachment'
             category,
             severity,
             details,
-            attachment: req.file || null
+            attachments: Array.isArray(req.files) ? req.files : []
         }).catch((err) => {
             console.error('Feedback email notification error:', err.message);
         });

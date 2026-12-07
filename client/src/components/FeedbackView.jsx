@@ -77,7 +77,8 @@ const FeedbackView = ({ onBack }) => {
   const [category, setCategory] = useState(initialDraft?.category ?? 'error');
   const [severity, setSeverity] = useState(initialDraft?.severity ?? 3);
   const [details, setDetails] = useState(initialDraft?.details ?? '');
-  const [attachment, setAttachment] = useState(null);
+  const [attachments, setAttachments] = useState([]);
+  const [attachmentTooBig, setAttachmentTooBig] = useState(false);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -159,12 +160,13 @@ const FeedbackView = ({ onBack }) => {
         category,
         severity,
         details: trimmedDetails,
-        attachment: attachment instanceof File ? attachment : null
+        attachments: attachments.filter((file) => file instanceof File)
       });
 
       setSubmittedTicket(response.ticket || response.feedback?.ticketNumber || null);
       setDetails('');
-      setAttachment(null);
+      setAttachments([]);
+      setAttachmentTooBig(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (err) {
       setError(err.message || 'Failed to submit feedback. Please try again.');
@@ -310,45 +312,60 @@ const FeedbackView = ({ onBack }) => {
             </div>
         </Section>
 
-        <Section icon={Paperclip} title="Attachment (optional)">
-            <div>
-                <FieldLabel>Screenshot or video – max 10 MB</FieldLabel>
-                {attachment ? (
-                    <div className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-white/[0.03] px-4 py-3">
-                        <Paperclip size={14} className="shrink-0 text-zinc-400" />
-                        <span className="text-[13px] text-zinc-700 dark:text-zinc-300 truncate flex-1">{attachment.name}</span>
-                        <span className="text-[11px] text-zinc-400 shrink-0">{(attachment.size / 1024).toFixed(0)} KB</span>
-                        <button
-                            type="button"
-                            onClick={() => { setAttachment(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                            className="shrink-0 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
-                            aria-label="Remove attachment"
-                        >
-                            <X size={14} />
-                        </button>
+        <Section icon={Paperclip} title="Attachments (optional)">
+            <div className="space-y-3">
+                <FieldLabel>Screenshots or videos – max 10 MB each (up to 5 files)</FieldLabel>
+                {attachments.length > 0 && (
+                    <div className="space-y-2">
+                        {attachments.map((file, index) => (
+                            <div key={`${file.name}-${file.size}-${file.lastModified}-${index}`} className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-white/[0.03] px-4 py-3">
+                                <Paperclip size={14} className="shrink-0 text-zinc-400" />
+                                <span className="text-[13px] text-zinc-700 dark:text-zinc-300 truncate flex-1">{file.name}</span>
+                                <span className="text-[11px] text-zinc-400 shrink-0">{(file.size / 1024).toFixed(0)} KB</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== index))}
+                                    className="shrink-0 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
+                                    aria-label={`Remove ${file.name}`}
+                                >
+                                    <X size={14} />
+                                </button>
+                            </div>
+                        ))}
                     </div>
-                ) : attachment === 'toobig' ? (
+                )}
+                {attachmentTooBig && (
                     <div className="rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 px-4 py-3 text-[13px] text-zinc-500 space-y-1">
-                        <p>File too large to attach. Send it to <span className="font-semibold text-zinc-800 dark:text-zinc-200">synchron.work@gmail.com</span> with your ticket number once submitted.</p>
-                        <button type="button" onClick={() => setAttachment(null)} className="text-xs underline underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors">Try a different file</button>
+                        <p>One or more files were too large to attach (max 10 MB). Send them to <span className="font-semibold text-zinc-800 dark:text-zinc-200">synchron.work@gmail.com</span> with your ticket number once submitted.</p>
+                        <button type="button" onClick={() => setAttachmentTooBig(false)} className="text-xs underline underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors">Dismiss</button>
                     </div>
-                ) : (
+                )}
+                {attachments.length < 5 && (
                     <label className="flex items-center gap-2 cursor-pointer rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 px-4 py-3 text-[13px] text-zinc-500 hover:border-zinc-400 dark:hover:border-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors">
                         <Paperclip size={14} className="shrink-0" />
-                        <span>Choose file…</span>
+                        <span>{attachments.length > 0 ? 'Add more files…' : 'Choose files…'}</span>
                         <input
                             ref={fileInputRef}
                             type="file"
+                            multiple
                             accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime"
                             className="sr-only"
                             onChange={(e) => {
-                                const file = e.target.files?.[0] || null;
-                                if (file && file.size > 10 * 1024 * 1024) {
-                                    setAttachment('toobig');
-                                    e.target.value = '';
-                                    return;
+                                const selected = Array.from(e.target.files || []);
+                                const validFiles = [];
+                                let hasTooBig = false;
+                                for (const file of selected) {
+                                    if (file.size > 10 * 1024 * 1024) {
+                                        hasTooBig = true;
+                                    } else {
+                                        validFiles.push(file);
+                                    }
                                 }
-                                setAttachment(file);
+                                if (hasTooBig) setAttachmentTooBig(true);
+                                if (validFiles.length > 0) {
+                                    setAttachments((prev) => [...prev, ...validFiles].slice(0, 5));
+                                }
+                                e.target.value = '';
                             }}
                         />
                     </label>
