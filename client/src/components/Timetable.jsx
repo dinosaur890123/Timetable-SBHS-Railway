@@ -111,7 +111,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     const innerTimetable = timetable?.timetable || timetable;
     const servedKey = /^\d{4}-\d{2}-\d{2}$/.test(timetableData?.date || '') ? timetableData.date : viewedKey;
 
-    if (viewMode === 'daily' && (!bells || !innerTimetable?.periods || servedKey > viewedKey)) {
+    if (viewMode === 'daily' && (!bells || !innerTimetable?.periods || servedKey !== viewedKey)) {
         const nowKeyed = viewedKey < todayKey ? Infinity : viewedKey > todayKey ? -1 : minutesOf(currentTime);
         const daySessions = clipboardSessions
             .filter(s => dayKeyOf(s) === viewedKey)

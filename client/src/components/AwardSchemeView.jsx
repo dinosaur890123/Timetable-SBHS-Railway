@@ -204,9 +204,9 @@ const AreasCard = ({ summary, className = '' }) => {
                     {areas.map(area => {
                         const next = area.next;
                         const base = area.basePoints || 0;
-                        const required = area.levelGap || 30;
+                        const required = area.levelGap || 0;
                         const toward = next ? Math.max(0, next.points - base) : area.points;
-                        const reached = next?.state === 'reached';
+                        const reached = area.complete || next?.state === 'reached';
                         const progress = required > 0 ? Math.min(1, toward / required) : 1;
                         const tone = reached ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-600 dark:text-zinc-300';
                         const fill = reached ? 'bg-emerald-500' : 'bg-accent';

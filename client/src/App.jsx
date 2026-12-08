@@ -1090,13 +1090,13 @@ function App() {
         const dateKey = format(viewDate, 'yyyy-MM-dd');
         viewedDayKey.current = dateKey;
 
-        const cachedData = peekDayTimetable(viewDate);
+        const cachedData = peekDayTimetable(dateKey);
         if (cachedData) {
             setTimetable(cachedData);
             setTimetableKey(dateKey);
         }
 
-        fetchDayTimetable(viewDate)
+        fetchDayTimetable(dateKey)
             .then(data => {
                 if (viewedDayKey.current !== dateKey) return;
                 setTimetable(data);
@@ -1214,7 +1214,7 @@ function App() {
 
     const viewKey = format(viewDate, 'yyyy-MM-dd');
     const dayTimetable = schoolDayResolved
-        ? (peekDayTimetable(viewDate) || (timetableKey === viewKey ? timetable : null))
+        ? (peekDayTimetable(viewKey) || (timetableKey === viewKey ? timetable : null))
         : null;
 
     const nextDay = () => setViewDateFromUser(d => addDays(d, 1));
