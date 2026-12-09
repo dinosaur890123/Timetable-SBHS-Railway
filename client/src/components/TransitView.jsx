@@ -187,6 +187,14 @@ const departureStatus = leg => {
     return { label: station ? `${status} at ${station}` : status, tone };
 };
 
+const statusToneClass = tone => (
+    tone === 'late'
+        ? 'text-amber-600 dark:text-amber-400'
+        : tone === 'early'
+            ? 'text-sky-600 dark:text-sky-400'
+            : 'text-emerald-600 dark:text-emerald-400'
+);
+
 const SAVED_TRIPS_KEY = 'sbhs_transit_saved_v1';
 
 const loadSavedTrips = () => {
@@ -223,31 +231,24 @@ const JourneyRow = ({ journey, onClick }) => {
     const arrival = last?.destination?.arrivalTimeEstimated || last?.destination?.arrivalTimePlanned;
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
     const transitLegs = legs.filter(leg => !isWalkLeg(leg));
-    const transitLegsCount = transitLegs.length;
-    const changes = Math.max(0, transitLegsCount - 1);
     const realtime = departureStatus(transitLegs[0] || first);
-    const statusClass = realtime?.tone === 'late'
-        ? 'text-amber-600 dark:text-amber-400'
-        : realtime?.tone === 'early'
-            ? 'text-sky-600 dark:text-sky-400'
-            : 'text-emerald-600 dark:text-emerald-400';
+    const countdown = departure ? timeUntil(departure) : '';
 
     return <button type="button" onClick={onClick} className="group w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
-        <div className="flex items-center gap-3 md:gap-5">
-            <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                        <span className="text-[15px] font-semibold tabular-nums text-zinc-900 dark:text-white">
-                            {timeAtStop(departure)} <span className="font-normal text-zinc-400">→</span> {timeAtStop(arrival)}
-                        </span>
-                        {departure && <span className="text-xs font-medium text-accent">{timeUntil(departure)}</span>}
-                        {realtime && <span className={`text-xs font-medium ${statusClass}`}>{realtime.label}</span>}
-                    </div>
-                    <div className="text-xs tabular-nums text-zinc-500">
-                        <span className="font-medium text-zinc-700 dark:text-zinc-300">{formatDuration(duration)}</span>
-                        {transitLegsCount > 0 && <span className="text-zinc-400"> · {changes === 0 ? 'Direct' : `${changes} ${changes === 1 ? 'change' : 'changes'}`}</span>}
-                    </div>
+        <div className="flex items-center gap-3 md:gap-4">
+            {countdown && (
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-m-line bg-m-panel px-1 text-center">
+                    <span className="text-[11px] font-semibold leading-tight text-accent">{countdown}</span>
                 </div>
+            )}
+            <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-x-4">
+                    <span className="text-[15px] font-semibold tabular-nums text-zinc-900 dark:text-white">
+                        {timeAtStop(departure)} <span className="font-normal text-zinc-400">→</span> {timeAtStop(arrival)}
+                    </span>
+                    <span className="text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">{formatDuration(duration)}</span>
+                </div>
+                {realtime && <div className={`mt-1 text-xs font-medium ${statusToneClass(realtime.tone)}`}>{realtime.label}</div>}
                 <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
                     {legs.map((leg, legIndex) => {
                         const walk = isWalkLeg(leg);
@@ -308,8 +309,9 @@ const JourneySheet = ({ journey, onClose }) => {
                         const walk = isWalkLeg(leg);
                         const originName = leg.origin?.disassembledName || leg.origin?.name || 'Origin';
                         const destName = leg.destination?.disassembledName || leg.destination?.name || 'Destination';
-                        const depTime = timeAtStop(leg.origin?.departureTimePlanned);
-                        const arrTime = timeAtStop(leg.destination?.arrivalTimePlanned);
+                        const depTime = timeAtStop(leg.origin?.departureTimeEstimated || leg.origin?.departureTimePlanned);
+                        const arrTime = timeAtStop(leg.destination?.arrivalTimeEstimated || leg.destination?.arrivalTimePlanned);
+                        const legStatus = departureStatus(leg);
 
                         if (walk) {
                             const walkLabel = destName && destName !== originName ? `Walk to ${destName}` : 'Walk';
@@ -346,6 +348,7 @@ const JourneySheet = ({ journey, onClose }) => {
                                     <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
                                         {originName} <span className="text-zinc-400">→</span> {destName}
                                     </div>
+                                    {legStatus && <div className={`mt-1 text-xs font-medium ${statusToneClass(legStatus.tone)}`}>{legStatus.label}</div>}
                                 </div>
                                 <div className="shrink-0 text-right text-xs tabular-nums">
                                     <div className="font-medium text-zinc-800 dark:text-zinc-200">{depTime}</div>
