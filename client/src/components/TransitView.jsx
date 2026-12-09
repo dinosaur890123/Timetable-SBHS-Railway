@@ -277,6 +277,8 @@ const JourneyRow = ({ journey, onClick }) => {
     </button>;
 };
 
+const cleanStopName = name => String(name || '').replace(/,\s*Platform\s*\S+/i, '').trim();
+
 const JourneySheet = ({ journey, onClose }) => {
     useEffect(() => {
         const closeOnEscape = event => { if (event.key === 'Escape') onClose(); };
@@ -290,25 +292,25 @@ const JourneySheet = ({ journey, onClose }) => {
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
 
     return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-        <section role="dialog" aria-modal="true" aria-label="Trip details" className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-m-line bg-m-card shadow-2xl sm:rounded-3xl">
-            <div className="flex items-start justify-between gap-4 border-b border-m-line px-5 py-4 sm:px-6">
+        <style>{`@keyframes sheetSnap{from{transform:translateY(10px) scale(.985)}to{transform:translateY(0) scale(1)}}`}</style>
+        <section role="dialog" aria-modal="true" aria-label="Trip details" className="flex max-h-[88dvh] w-full max-w-2xl animate-[sheetSnap_130ms_cubic-bezier(0.2,0.8,0.2,1)] flex-col overflow-hidden rounded-t-2xl border border-m-line bg-m-card shadow-2xl sm:rounded-3xl">
+            <div className="flex items-start justify-between gap-3 border-b border-m-line px-4 py-3.5 sm:px-6 sm:py-4">
                 <div className="min-w-0">
-                    <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400">Trip details</div>
-                    <h2 className="mt-1 truncate text-lg font-semibold text-zinc-900 dark:text-white">
-                        {first?.origin?.disassembledName || first?.origin?.name || 'Departure'} <span className="font-normal text-zinc-400">→</span> {last?.destination?.disassembledName || last?.destination?.name || 'Arrival'}
+                    <h2 className="truncate text-base font-semibold text-zinc-900 dark:text-white sm:text-lg">
+                        {cleanStopName(first?.origin?.disassembledName || first?.origin?.name) || 'Departure'} <span className="font-normal text-zinc-400">→</span> {cleanStopName(last?.destination?.disassembledName || last?.destination?.name) || 'Arrival'}
                     </h2>
-                    <div className="mt-1 text-xs tabular-nums text-zinc-500">
-                        {timeAtStop(first?.origin?.departureTimePlanned)} – {timeAtStop(last?.destination?.arrivalTimePlanned)} · {formatDuration(duration)}
+                    <div className="mt-0.5 text-xs tabular-nums text-zinc-500">
+                        {timeAtStop(first?.origin?.departureTimeEstimated || first?.origin?.departureTimePlanned)} – {timeAtStop(last?.destination?.arrivalTimeEstimated || last?.destination?.arrivalTimePlanned)} · {formatDuration(duration)}
                     </div>
                 </div>
-                <button type="button" aria-label="Close trip details" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-m-line text-zinc-500 hover:bg-m-panel"><X size={17} /></button>
+                <button type="button" aria-label="Close trip details" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-m-line text-zinc-500 hover:bg-m-panel sm:h-9 sm:w-9"><X size={16} /></button>
             </div>
-            <div className="overflow-y-auto px-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-4">
-                <div className="space-y-3">
+            <div className="overflow-y-auto px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5 sm:pt-4">
+                <div className="space-y-2.5 sm:space-y-3">
                     {legs.map((leg, legIndex) => {
                         const walk = isWalkLeg(leg);
-                        const originName = leg.origin?.disassembledName || leg.origin?.name || 'Origin';
-                        const destName = leg.destination?.disassembledName || leg.destination?.name || 'Destination';
+                        const originName = cleanStopName(leg.origin?.disassembledName || leg.origin?.name) || 'Origin';
+                        const destName = cleanStopName(leg.destination?.disassembledName || leg.destination?.name) || 'Destination';
                         const depTime = timeAtStop(leg.origin?.departureTimeEstimated || leg.origin?.departureTimePlanned);
                         const arrTime = timeAtStop(leg.destination?.arrivalTimeEstimated || leg.destination?.arrivalTimePlanned);
                         const legStatus = departureStatus(leg);
