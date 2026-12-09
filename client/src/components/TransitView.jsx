@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bus, ChevronDown, ChevronRight, Clock, MapPin, Star, Train, X } from 'lucide-react';
 import { planTransitTrip, fetchTransitStops } from '../services/api';
 
@@ -182,7 +183,7 @@ const departureStatus = leg => {
     if (!planned || !estimated) return null;
     const diffMin = Math.round((new Date(estimated).getTime() - new Date(planned).getTime()) / 60000);
     const status = diffMin >= 1 ? `+${diffMin} min late` : diffMin <= -1 ? 'Early' : 'On time';
-    const station = leg.origin?.disassembledName || leg.origin?.name || '';
+    const station = cleanStopName(leg.origin?.disassembledName || leg.origin?.name);
     const tone = diffMin >= 1 ? 'late' : diffMin <= -1 ? 'early' : 'ontime';
     return { label: station ? `${status} at ${station}` : status, tone };
 };
@@ -237,7 +238,7 @@ const JourneyRow = ({ journey, onClick }) => {
     return <button type="button" onClick={onClick} className="group w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
         <div className="flex items-center gap-3 md:gap-4">
             {countdown && (
-                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-m-line bg-m-panel px-1 text-center">
+                <div className="flex h-12 min-w-12 max-w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-m-line bg-m-panel px-1.5 text-center">
                     <span className="text-[11px] font-semibold leading-tight text-accent">{countdown}</span>
                 </div>
             )}
@@ -291,7 +292,7 @@ const JourneySheet = ({ journey, onClose }) => {
     const last = legs[legs.length - 1];
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
 
-    return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    return createPortal(<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
         <style>{`@keyframes sheetSnap{from{transform:translateY(10px) scale(.985)}to{transform:translateY(0) scale(1)}}`}</style>
         <section role="dialog" aria-modal="true" aria-label="Trip details" className="flex max-h-[88dvh] w-full max-w-2xl animate-[sheetSnap_130ms_cubic-bezier(0.2,0.8,0.2,1)] flex-col overflow-hidden rounded-t-2xl border border-m-line bg-m-card shadow-2xl sm:rounded-3xl">
             <div className="flex items-start justify-between gap-3 border-b border-m-line px-4 py-3.5 sm:px-6 sm:py-4">
@@ -305,7 +306,7 @@ const JourneySheet = ({ journey, onClose }) => {
                 </div>
                 <button type="button" aria-label="Close trip details" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-m-line text-zinc-500 hover:bg-m-panel sm:h-9 sm:w-9"><X size={16} /></button>
             </div>
-            <div className="overflow-y-auto px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5 sm:pt-4">
+            <div className="overflow-y-auto px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3.5 sm:px-6 sm:pb-5 sm:pt-4">
                 <div className="space-y-2.5 sm:space-y-3">
                     {legs.map((leg, legIndex) => {
                         const walk = isWalkLeg(leg);
@@ -399,7 +400,7 @@ const JourneySheet = ({ journey, onClose }) => {
                 </div>
             </div>
         </section>
-    </div>;
+    </div>, document.body);
 };
 
 const TransitView = () => {
