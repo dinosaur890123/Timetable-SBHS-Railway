@@ -282,9 +282,17 @@ const pruneBroadcastNotificationsMemory = () => {
     }
 };
 
+const VALID_YEAR_GROUPS = ['7', '8', '9', '10', '11', '12'];
+const normalizeTargetYears = (years) => {
+    if (!Array.isArray(years) || years.length === 0) return null;
+    const valid = [...new Set(years.map(String).filter(y => VALID_YEAR_GROUPS.includes(y)))];
+    return valid.length === 0 || valid.length === VALID_YEAR_GROUPS.length ? null : valid;
+};
+
 const toBroadcastNotification = (n, extra = {}) => ({
     id: n.id,
     message: n.message,
+    targetYears: n.target_years ?? n.targetYears ?? null,
     createdBy: n.created_by ?? n.createdBy ?? null,
     createdByName: n.created_by_name ?? null,
     createdAt: n.created_at instanceof Date ? n.created_at.toISOString() : (n.created_at || n.createdAt),
@@ -292,40 +300,47 @@ const toBroadcastNotification = (n, extra = {}) => ({
     ...extra
 });
 
-async function createBroadcastNotification(message, createdBy) {
-    const record = { id: crypto.randomUUID(), message, createdBy: createdBy || null, createdAt: new Date().toISOString() };
+async function createBroadcastNotification(message, createdBy, targetYears = null) {
+    const normalizedYears = normalizeTargetYears(targetYears);
+    const record = { id: crypto.randomUUID(), message, targetYears: normalizedYears, createdBy: createdBy || null, createdAt: new Date().toISOString() };
     if (!isDbEnabled) {
         broadcastNotificationsMemory.unshift(record);
         pruneBroadcastNotificationsMemory();
         return record;
     }
     await db.query(
-        'INSERT INTO broadcast_notifications (id, message, created_by) VALUES ($1, $2, $3)',
-        [record.id, message, record.createdBy]
+        'INSERT INTO broadcast_notifications (id, message, created_by, target_years) VALUES ($1, $2, $3, $4)',
+        [record.id, message, record.createdBy, normalizedYears]
     );
     await db.query(`DELETE FROM broadcast_notifications WHERE created_at < NOW() - INTERVAL '30 days'`);
     return record;
 }
 
-async function listBroadcastNotifications(studentId) {
+async function listBroadcastNotifications(studentId, yearGroup = null) {
+    const year = yearGroup ? String(yearGroup) : null;
     if (!isDbEnabled) {
         pruneBroadcastNotificationsMemory();
         const cutoff = Date.now() - BROADCAST_NOTIFICATION_TTL_MS;
         return broadcastNotificationsMemory
-            .filter(n => new Date(n.createdAt).getTime() >= cutoff && !broadcastNotificationDismissalsMemory.has(`${n.id}:${studentId}`))
+            .filter(n =>
+                new Date(n.createdAt).getTime() >= cutoff &&
+                !broadcastNotificationDismissalsMemory.has(`${n.id}:${studentId}`) &&
+                (!n.targetYears || (year && n.targetYears.includes(year)))
+            )
             .map(n => toBroadcastNotification(n));
     }
     await db.query(`DELETE FROM broadcast_notifications WHERE created_at < NOW() - INTERVAL '30 days'`);
     const result = await db.query(
-        `SELECT n.id, n.message, n.created_at
+        `SELECT n.id, n.message, n.target_years, n.created_at
          FROM broadcast_notifications n
          WHERE n.created_at > NOW() - INTERVAL '30 days'
+           AND (n.target_years IS NULL OR ($2::text IS NOT NULL AND $2::text = ANY(n.target_years)))
            AND NOT EXISTS (
                SELECT 1 FROM broadcast_notification_dismissals d
                WHERE d.broadcast_id = n.id AND d.student_id = $1
            )
          ORDER BY n.created_at DESC LIMIT 50`,
-        [String(studentId)]
+        [String(studentId), year]
     );
     return result.rows.map(r => toBroadcastNotification(r));
 }
@@ -367,7 +382,7 @@ async function listBroadcastNotificationHistory() {
         }));
     }
     const result = await db.query(
-        `SELECT n.id, n.message, n.created_by, u.name AS created_by_name, n.created_at,
+        `SELECT n.id, n.message, n.target_years, n.created_by, u.name AS created_by_name, n.created_at,
                 (SELECT COUNT(*)::int FROM broadcast_notification_dismissals d WHERE d.broadcast_id = n.id) AS dismissals
          FROM broadcast_notifications n
          LEFT JOIN app_users u ON u.id = n.created_by
@@ -1722,11 +1737,12 @@ app.get('/api/logs', requireAuth, async (req, res) => {
 
 app.post('/api/broadcast', requireAuth, async (req, res) => {
     try {
-        const { message, type } = req.body || {};
+        const { message, type, targetYears } = req.body || {};
 
         if (message && type === 'notification') {
-            const notification = await createBroadcastNotification(message, req.user?.studentId);
-            await addLog('BROADCAST', 'ADMIN', `Notification broadcast: "${message}"`);
+            const notification = await createBroadcastNotification(message, req.user?.studentId, targetYears);
+            const scope = notification.targetYears ? ` [Years ${notification.targetYears.join(', ')}]` : '';
+            await addLog('BROADCAST', 'ADMIN', `Notification broadcast${scope}: "${message}"`);
             return res.json({ success: true, broadcast: null, notification });
         }
 
@@ -1754,7 +1770,7 @@ app.get('/api/broadcast', requireAuth, async (req, res) => {
 
 app.get('/api/broadcast/notifications', requireStudentAuth, async (req, res) => {
     try {
-        const notifications = await listBroadcastNotifications(String(req.user.studentId));
+        const notifications = await listBroadcastNotifications(String(req.user.studentId), req.user?.yearGroup || null);
         res.json({ notifications });
     } catch (e) {
         console.error('Broadcast notifications error:', e);

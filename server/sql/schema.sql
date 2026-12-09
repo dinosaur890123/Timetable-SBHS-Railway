@@ -194,8 +194,11 @@ CREATE TABLE IF NOT EXISTS broadcast_notifications (
   id TEXT PRIMARY KEY,
   message TEXT NOT NULL,
   created_by TEXT NULL,
+  target_years TEXT[] NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE broadcast_notifications ADD COLUMN IF NOT EXISTS target_years TEXT[] NULL;
 
 CREATE INDEX IF NOT EXISTS broadcast_notifications_created_at_idx ON broadcast_notifications (created_at DESC);
 

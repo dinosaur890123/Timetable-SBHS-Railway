@@ -112,6 +112,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
 
     const [broadcastMsg, setBroadcastMsg] = useState('');
     const [broadcastType, setBroadcastType] = useState('info');
+    const [broadcastYears, setBroadcastYears] = useState([]);
     const [broadcastHistory, setBroadcastHistory] = useState([]);
     const [broadcastHistoryBusy, setBroadcastHistoryBusy] = useState(null);
 
@@ -662,9 +663,10 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
     const handleBroadcast = async (e) => {
         e.preventDefault();
         try {
-            await setBroadcast(broadcastMsg, broadcastType);
+            await setBroadcast(broadcastMsg, broadcastType, broadcastType === 'notification' ? broadcastYears : null);
             alert("Broadcast updated successfully!");
             setBroadcastMsg('');
+            setBroadcastYears([]);
             loadData();
             loadBroadcastHistory();
         } catch (err) {
@@ -1207,6 +1209,43 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                     </div>
                 </div>
 
+                {broadcastType === 'notification' && (
+                    <div>
+                        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Target Year Groups</label>
+                        <div className="flex flex-wrap gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setBroadcastYears([])}
+                                className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${broadcastYears.length === 0
+                                    ? 'bg-violet-50 border-violet-500 text-violet-700 dark:bg-violet-900/20 dark:text-violet-400'
+                                    : 'bg-white dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-700'
+                                }`}
+                            >
+                                All
+                            </button>
+                            {['7', '8', '9', '10', '11', '12'].map((yr) => {
+                                const selected = broadcastYears.includes(yr);
+                                return (
+                                    <button
+                                        key={yr}
+                                        type="button"
+                                        onClick={() => setBroadcastYears(prev => {
+                                            const next = selected ? prev.filter(y => y !== yr) : [...prev, yr];
+                                            return next.length === 6 ? [] : next;
+                                        })}
+                                        className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${selected
+                                            ? 'bg-violet-50 border-violet-500 text-violet-700 dark:bg-violet-900/20 dark:text-violet-400'
+                                            : 'bg-white dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-700'
+                                        }`}
+                                    >
+                                        Year {yr}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+
                 <div className="pt-4 flex gap-4">
                     {currentBroadcast && (
                         <button
@@ -1251,6 +1290,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                                     <p className="text-sm text-zinc-900 dark:text-white leading-snug">{n.message}</p>
                                     <p className="text-xs text-zinc-500 mt-0.5">
                                         {n.createdAt ? new Date(n.createdAt).toLocaleString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true }) : ''}
+                                        {n.targetYears?.length ? ` · Year${n.targetYears.length > 1 ? 's' : ''} ${n.targetYears.join(', ')}` : ' · All years'}
                                         {` · ${n.dismissals ?? 0} dismissal${(n.dismissals ?? 0) === 1 ? '' : 's'}`}
                                         {n.createdByName ? ` · by ${n.createdByName}` : n.createdBy ? ` · by ${n.createdBy}` : ''}
                                     </p>

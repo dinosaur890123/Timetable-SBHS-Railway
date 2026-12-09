@@ -117,12 +117,12 @@ export const fetchLogs = async () => {
     }
 };
 
-export const setBroadcast = async (message, type = 'info') => {
+export const setBroadcast = async (message, type = 'info', targetYears = null) => {
     try {
         const response = await apiFetch(`${ADMIN_API_URL}/broadcast`, {
             method: 'POST',
             headers: await getHeaders(),
-            body: JSON.stringify({ message, type })
+            body: JSON.stringify({ message, type, ...(targetYears?.length ? { targetYears } : {}) })
         });
         if (!response.ok) throw new Error('Failed to set broadcast');
         return await response.json();
