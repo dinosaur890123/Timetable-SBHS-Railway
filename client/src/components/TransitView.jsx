@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bus, ChevronDown, ChevronRight, Clock, MapPin, Train, X } from 'lucide-react';
+import { Bus, ChevronDown, ChevronRight, Clock, MapPin, Star, Train, X } from 'lucide-react';
 import { planTransitTrip, fetchTransitStops } from '../services/api';
 
 const localDateTime = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -176,6 +176,37 @@ const timeUntil = value => {
     return n > 0 ? `in ${n} min` : `${Math.abs(n)} min ago`;
 };
 
+const departureStatus = leg => {
+    const planned = leg?.origin?.departureTimePlanned;
+    const estimated = leg?.origin?.departureTimeEstimated;
+    if (!planned || !estimated) return null;
+    const diffMin = Math.round((new Date(estimated).getTime() - new Date(planned).getTime()) / 60000);
+    const status = diffMin >= 1 ? `+${diffMin} min late` : diffMin <= -1 ? 'Early' : 'On time';
+    const station = leg.origin?.disassembledName || leg.origin?.name || '';
+    const tone = diffMin >= 1 ? 'late' : diffMin <= -1 ? 'early' : 'ontime';
+    return { label: station ? `${status} at ${station}` : status, tone };
+};
+
+const SAVED_TRIPS_KEY = 'sbhs_transit_saved_v1';
+
+const loadSavedTrips = () => {
+    try {
+        const raw = localStorage.getItem(SAVED_TRIPS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
+    } catch {
+        return [];
+    }
+};
+
+const persistSavedTrips = trips => {
+    try {
+        localStorage.setItem(SAVED_TRIPS_KEY, JSON.stringify(trips.slice(0, 6)));
+    } catch {
+        // Ignore storage quota / private mode errors
+    }
+};
+
 const dottedTrackStyle = color => ({
     color,
     backgroundImage: 'radial-gradient(circle, currentColor 1.25px, transparent 1.4px)',
@@ -188,11 +219,18 @@ const JourneyRow = ({ journey, onClick }) => {
     const legs = journey.legs || [];
     const first = legs[0];
     const last = legs[legs.length - 1];
-    const departure = first?.origin?.departureTimePlanned;
-    const arrival = last?.destination?.arrivalTimePlanned;
+    const departure = first?.origin?.departureTimeEstimated || first?.origin?.departureTimePlanned;
+    const arrival = last?.destination?.arrivalTimeEstimated || last?.destination?.arrivalTimePlanned;
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
-    const transitLegsCount = legs.filter(leg => !isWalkLeg(leg)).length;
+    const transitLegs = legs.filter(leg => !isWalkLeg(leg));
+    const transitLegsCount = transitLegs.length;
     const changes = Math.max(0, transitLegsCount - 1);
+    const realtime = departureStatus(transitLegs[0] || first);
+    const statusClass = realtime?.tone === 'late'
+        ? 'text-amber-600 dark:text-amber-400'
+        : realtime?.tone === 'early'
+            ? 'text-sky-600 dark:text-sky-400'
+            : 'text-emerald-600 dark:text-emerald-400';
 
     return <button type="button" onClick={onClick} className="group w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
         <div className="flex items-center gap-3 md:gap-5">
@@ -203,6 +241,7 @@ const JourneyRow = ({ journey, onClick }) => {
                             {timeAtStop(departure)} <span className="font-normal text-zinc-400">→</span> {timeAtStop(arrival)}
                         </span>
                         {departure && <span className="text-xs font-medium text-accent">{timeUntil(departure)}</span>}
+                        {realtime && <span className={`text-xs font-medium ${statusClass}`}>{realtime.label}</span>}
                     </div>
                     <div className="text-xs tabular-nums text-zinc-500">
                         <span className="font-medium text-zinc-700 dark:text-zinc-300">{formatDuration(duration)}</span>
@@ -370,9 +409,48 @@ const TransitView = () => {
     const [hasPrevious, setHasPrevious] = useState(false);
     const [when, setWhen] = useState(() => localDateTime(new Date()));
     const [timeMode, setTimeMode] = useState('depart');
+    const [savedTrips, setSavedTrips] = useState(loadSavedTrips);
+
+    const recordTrip = (orig, dest) => {
+        if (!orig?.id || !dest?.id) return;
+        const id = `${orig.id}__${dest.id}`;
+        setSavedTrips(prev => {
+            const existing = prev.find(t => t.id === id);
+            const entry = {
+                id,
+                origin: { id: orig.id, name: orig.name, type: orig.type },
+                destination: { id: dest.id, name: dest.name, type: dest.type },
+                pinned: Boolean(existing?.pinned)
+            };
+            const rest = prev.filter(t => t.id !== id);
+            const pinned = entry.pinned ? [entry, ...rest.filter(t => t.pinned)] : rest.filter(t => t.pinned);
+            const recent = entry.pinned ? rest.filter(t => !t.pinned) : [entry, ...rest.filter(t => !t.pinned)];
+            const next = [...pinned, ...recent].slice(0, 6);
+            persistSavedTrips(next);
+            return next;
+        });
+    };
+
+    const togglePinTrip = id => {
+        setSavedTrips(prev => {
+            const updated = prev.map(t => (t.id === id ? { ...t, pinned: !t.pinned } : t));
+            const next = [...updated.filter(t => t.pinned), ...updated.filter(t => !t.pinned)].slice(0, 6);
+            persistSavedTrips(next);
+            return next;
+        });
+    };
+
+    const removeSavedTrip = id => {
+        setSavedTrips(prev => {
+            const next = prev.filter(t => t.id !== id);
+            persistSavedTrips(next);
+            return next;
+        });
+    };
 
     const plan = async (time = when, direction = 'next', nextOrigin = origin, nextDestination = destination, append = false) => {
         if (!nextOrigin || !nextDestination) return;
+        if (!append) recordTrip(nextOrigin, nextDestination);
         setLoading(true); setLoadingDirection(direction); setError(''); if (!append) setJourneys([]); setSelectedJourney(null); setHasSearched(true);
         try {
             const result = await planTransitTrip(nextOrigin.id, nextDestination.id, new Date(time).toISOString(), timeMode === 'arrive');
@@ -462,6 +540,35 @@ const TransitView = () => {
                 <button type="button" onClick={() => plan()} disabled={!canPlan || loading} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading && !journeys.length && <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-current/30 border-t-current animate-spin" />}{loading && !journeys.length ? 'Finding trips…' : 'Find trips'}</button>
             </div>
         </section>
+
+        {savedTrips.length > 0 && <div className="flex flex-wrap items-center gap-2" aria-label="Saved and recent journeys">
+            {savedTrips.map(trip => <div key={trip.id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-m-line bg-m-card py-1 pl-2.5 pr-1.5 text-xs text-zinc-700 dark:text-zinc-200">
+                <button
+                    type="button"
+                    onClick={() => togglePinTrip(trip.id)}
+                    aria-label={trip.pinned ? 'Unpin journey' : 'Pin journey'}
+                    title={trip.pinned ? 'Unpin' : 'Pin'}
+                    className={`shrink-0 transition-colors ${trip.pinned ? 'text-amber-500' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'}`}
+                >
+                    <Star size={12} fill={trip.pinned ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                    type="button"
+                    onClick={() => { setOrigin(trip.origin); setDestination(trip.destination); plan(when, 'next', trip.origin, trip.destination); }}
+                    className="truncate font-medium hover:text-accent"
+                >
+                    {trip.origin.name} → {trip.destination.name}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => removeSavedTrip(trip.id)}
+                    aria-label="Remove saved journey"
+                    className="grid h-4 w-4 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-900/[0.06] hover:text-zinc-700 dark:hover:bg-white/[0.08] dark:hover:text-zinc-200"
+                >
+                    <X size={11} />
+                </button>
+            </div>)}
+        </div>}
 
         {error && <p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
         {journeys.length > 0 && <section aria-label="Trip results" className="space-y-3">

@@ -2752,13 +2752,15 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
                     id: leg.origin?.id,
                     name: leg.origin?.name,
                     disassembledName: leg.origin?.disassembledName,
-                    departureTimePlanned: leg.origin?.departureTimePlanned
+                    departureTimePlanned: leg.origin?.departureTimePlanned,
+                    departureTimeEstimated: leg.origin?.departureTimeEstimated || null
                 },
                 destination: {
                     id: leg.destination?.id,
                     name: leg.destination?.name,
                     disassembledName: leg.destination?.disassembledName,
-                    arrivalTimePlanned: leg.destination?.arrivalTimePlanned
+                    arrivalTimePlanned: leg.destination?.arrivalTimePlanned,
+                    arrivalTimeEstimated: leg.destination?.arrivalTimeEstimated || null
                 },
                 stopSequence: (leg.stopSequence || []).slice(0, 20).map(stop => ({
                     id: stop.id,
