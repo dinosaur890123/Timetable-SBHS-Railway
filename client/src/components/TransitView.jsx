@@ -3,7 +3,8 @@ import { Clock, Star, X } from 'lucide-react';
 import { planTransitTrip } from '../services/api';
 import { StopSearch } from './transit/TransitStopSearch';
 import { JourneyRow, JourneySheet } from './transit/TransitJourney';
-import { SwapIcon, localDateTime, loadSavedTrips, persistSavedTrips } from './transit/transitUtils';
+import { SwapIcon } from './transit/TransitIcons';
+import { localDateTime, loadSavedTrips, persistSavedTrips } from './transit/transitUtils';
 const TransitView = () => {
     const [origin, setOrigin] = useState(null);
     const [destination, setDestination] = useState(null);
