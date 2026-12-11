@@ -227,7 +227,7 @@ const RailCard = ({ children, colour, phase }) => {
     return (
         <section
             {...(colour ? subjectInk(colour) : {})}
-            className="now-card-surface relative rounded-lg border border-zinc-900/[0.07] dark:border-white/[0.08] p-3 sm:p-4"
+            className="now-card-surface relative rounded-xl border border-zinc-900/[0.07] dark:border-white/[0.08] p-3 sm:p-4"
         >
             <AnimatePresence mode="wait" initial={false}>
                 <motion.div

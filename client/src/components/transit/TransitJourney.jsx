@@ -17,7 +17,7 @@ export const JourneyRow = ({ journey, onClick }) => {
     const countdown = departure ? timeUntil(departure) : '';
 
     return <button type="button" onClick={onClick} className="group relative w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
-        {hasDelayNotice && <AlertTriangle size={18} className="absolute right-3 top-3 text-amber-600 dark:text-amber-400" aria-label="Service notice in this trip" title="Service notice in this trip" />}
+        {hasDelayNotice && <AlertTriangle size={18} className="absolute bottom-3 right-3 text-amber-600 dark:text-amber-400" aria-label="Service notice in this trip" title="Service notice in this trip" />}
         <div className="flex items-center gap-3 md:gap-4">
             {countdown && (
                 <div className="flex h-12 min-w-12 max-w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-m-line bg-m-panel px-1.5 text-center">

@@ -126,7 +126,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
     return (
         <li
             {...(colour ? subjectInk(colour) : {})}
-            className={`group relative ml-[4.75rem] rounded-lg border border-zinc-900/[0.06] dark:border-white/[0.06] ${colour ? 'subject-bar' : ''} ${justStarted ? 'period-start' : ''} ${isCurrent ? 'period-card-current' : 'period-card-surface'}`}
+            className={`group relative ml-[4.75rem] rounded-xl border border-zinc-900/[0.06] dark:border-white/[0.06] ${colour ? 'subject-bar' : ''} ${justStarted ? 'period-start' : ''} ${isCurrent ? 'period-card-current' : 'period-card-surface'}`}
         >
             <span className={`absolute -left-[4.125rem] top-1/2 -translate-y-1/2 w-[3.25rem] text-right text-[12px] tabular-nums sm:-left-[4rem] ${isCurrent ? 'font-medium text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'}`}>{formatTime12Hour(bell.time)}</span>
             {!colour && isCurrent && (
@@ -137,7 +137,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
                     href={canvasLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     aria-label={`${name}, open in ${linkProvider}`}
                 >
                     {content}
@@ -145,7 +145,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
             ) : (
                 <button
                     onClick={handleClick}
-                    className="w-full text-left bg-transparent border-0 p-0 cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-full text-left bg-transparent border-0 p-0 cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     disabled={!shouldShowCanvasTooltip}
                 >
                     {content}

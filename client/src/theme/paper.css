@@ -162,12 +162,12 @@ html[data-ui="modern"][data-look="paper"] ::selection {
 
 /* ---- Geometry: NoteFlow's radii, continuous corners where supported ------------------------------ */
 
-html[data-ui="modern"][data-look="paper"] .rounded-lg { border-radius: 6px; }
-html[data-ui="modern"][data-look="paper"] .rounded-xl { border-radius: 8px; }
-html[data-ui="modern"][data-look="paper"] .rounded-2xl { border-radius: 10px; }
+html[data-ui="modern"][data-look="paper"] .rounded-lg { border-radius: 10px; }
+html[data-ui="modern"][data-look="paper"] .rounded-xl { border-radius: 14px; }
+html[data-ui="modern"][data-look="paper"] .rounded-2xl { border-radius: 18px; }
 @supports (corner-shape: squircle) {
-  html[data-ui="modern"][data-look="paper"] .rounded-xl { corner-shape: squircle; border-radius: 12px; }
-  html[data-ui="modern"][data-look="paper"] .rounded-2xl { corner-shape: squircle; border-radius: 16px; }
+  html[data-ui="modern"][data-look="paper"] .rounded-xl { corner-shape: squircle; border-radius: 22px; }
+  html[data-ui="modern"][data-look="paper"] .rounded-2xl { corner-shape: squircle; border-radius: 29px; }
 }
 
 /* ---- Depth is paper on paper: no glows, no ambient light, no gradients ---------------------------- */
