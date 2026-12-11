@@ -1,3 +1,4 @@
+import React from 'react';
 import { Bus, MapPin, Train } from 'lucide-react';
 
 export const WalkIcon = ({ size = 14, className = '' }) => (

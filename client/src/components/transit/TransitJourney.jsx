@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { ModeIcon, WalkIcon } from './TransitIcons';
