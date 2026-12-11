@@ -43,6 +43,15 @@ html[data-ui="modern"] body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Tighter shared corner scale for the modern interface. Keep pills and circles intact. */
+html[data-ui="modern"] .rounded-sm { border-radius: 2px; }
+html[data-ui="modern"] .rounded:not(.rounded-full) { border-radius: 3px; }
+html[data-ui="modern"] .rounded-md { border-radius: 4px; }
+html[data-ui="modern"] .rounded-lg { border-radius: 6px; }
+html[data-ui="modern"] .rounded-xl { border-radius: 8px; }
+html[data-ui="modern"] .rounded-2xl { border-radius: 10px; }
+html[data-ui="modern"] .rounded-3xl { border-radius: 12px; }
+
 html[data-ui="modern"] .font-black { font-weight: 650; }
 html[data-ui="modern"] .font-extrabold { font-weight: 600; }
 html[data-ui="modern"] :is(h1, h2, h3).font-bold { font-weight: 600; }
@@ -52,13 +61,13 @@ html[data-ui="modern"] .tracking-widest { letter-spacing: 0.08em; }
 html[data-ui="modern"] h1 .underline.decoration-accent\/40 { text-decoration: none; }
 
 html[data-ui="modern"] :is(.border, .border-2):not([class*="rounded"]) {
-  border-radius: 10px;
+  border-radius: 6px;
 }
 html[data-ui="modern"] :is(.border, .border-2):is([class~="p-5"], [class~="p-6"], [class~="p-8"], [class~="md:p-6"], [class~="md:p-8"]):not([class*="rounded"]) {
-  border-radius: 16px;
+  border-radius: 10px;
 }
 html[data-ui="modern"] :is(button, select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])):not([class*="rounded"]) {
-  border-radius: 10px;
+  border-radius: 6px;
 }
 html[data-ui="modern"] :is(.border, .border-2):is([class*="bg-white"], [class*="bg-zinc-950"], [class*="bg-zinc-900"]):is([class~="p-4"], [class~="p-5"], [class~="p-6"], [class~="p-8"]) {
   box-shadow: var(--m-shadow);
@@ -95,7 +104,7 @@ html[data-ui="modern"] .relative-tile-wrapper::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 16px;
+  border-radius: 10px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 300ms;

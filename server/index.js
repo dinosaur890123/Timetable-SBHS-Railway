@@ -2781,10 +2781,14 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
                 }).slice(0, 3).map(info => {
                     const link = Array.isArray(info.infoLinks) ? info.infoLinks[0] : null;
                     const isTripMessage = String(info.type || info.properties?.infoType || '').toLowerCase() === 'tripmessage';
+                    const title = String(info.subtitle || link?.subtitle || link?.urlText || 'Service incident').slice(0, 240);
+                    const detail = String(isTripMessage ? info.content || link?.content || info.properties?.speechText || '' : link?.content || link?.additionalContent || '')
+                        .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
                     return {
-                        title: String(info.subtitle || link?.subtitle || link?.urlText || 'Service incident').slice(0, 240),
-                        detail: String(isTripMessage ? info.content || link?.content || info.properties?.speechText || '' : link?.content || link?.additionalContent || '')
-                            .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
+                        type: isTripMessage ? 'tripMessage' : 'incident',
+                        isDelay: isTripMessage && /\b(delay(?:ed|s)?|late)\b/i.test(`${title} ${detail}`),
+                        title,
+                        detail
                     };
                 }),
                 platform: leg.origin?.properties?.platformName || leg.origin?.properties?.plannedPlatformName || null,
@@ -2792,7 +2796,10 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
                     name: leg.transportation.name,
                     disassembledName: leg.transportation.disassembledName,
                     number: leg.transportation.number,
-                    product: { name: leg.transportation.product?.name }
+                    product: {
+                        name: leg.transportation.product?.name,
+                        class: leg.transportation.product?.class
+                    }
                 } : null
             }))
         }));

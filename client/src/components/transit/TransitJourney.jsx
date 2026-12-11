@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { ModeIcon, WalkIcon } from './TransitIcons';
-import { cleanStopName, departureStatus, dottedTrackStyle, formatDuration, isWalkLeg, routeColor, statusToneClass, timeAtStop, timeUntil, totalMinutes } from './transitUtils';
+import { cleanStopName, departureStatus, dottedTrackStyle, formatDuration, isWalkLeg, routeColor, statusToneClass, timeAtStop, timeUntil, totalMinutes, transportMode } from './transitUtils';
 
 export const JourneyRow = ({ journey, onClick }) => {
     const legs = journey.legs || [];
@@ -13,6 +13,7 @@ export const JourneyRow = ({ journey, onClick }) => {
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
     const transitLegs = legs.filter(leg => !isWalkLeg(leg));
     const realtime = departureStatus(transitLegs[0] || first);
+    const hasDelayNotice = transitLegs.some(leg => (leg.incidentAlerts || []).some(alert => alert.type === 'tripMessage' && alert.isDelay));
     const countdown = departure ? timeUntil(departure) : '';
 
     return <button type="button" onClick={onClick} className="group w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
@@ -27,13 +28,16 @@ export const JourneyRow = ({ journey, onClick }) => {
                     <span className="text-[15px] font-semibold tabular-nums text-zinc-900 dark:text-white">
                         {timeAtStop(departure)} <span className="font-normal text-zinc-400">→</span> {timeAtStop(arrival)}
                     </span>
-                    <span className="text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">{formatDuration(duration)}</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">
+                        {hasDelayNotice && <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400" aria-label="A service in this trip has a delay notice" title="A service in this trip has a delay notice" />}
+                        {formatDuration(duration)}
+                    </span>
                 </div>
                 {realtime && <div className={`mt-1 text-xs font-medium ${statusToneClass(realtime.tone)}`}>{realtime.label}</div>}
                 <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
                     {legs.map((leg, legIndex) => {
                         const walk = isWalkLeg(leg);
-                        const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Walk';
+                        const mode = walk ? 'Walk' : transportMode(leg);
                         const routeShort = leg.transportation?.disassembledName || leg.transportation?.number || mode;
                         const routeFull = leg.transportation?.number || leg.transportation?.name || mode;
                         const color = routeColor(leg);
@@ -113,7 +117,7 @@ export const JourneySheet = ({ journey, onClose }) => {
                             </div>;
                         }
 
-                        const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Transit';
+                        const mode = transportMode(leg);
                         const routeShort = leg.transportation?.disassembledName || leg.transportation?.number || mode;
                         const routeFull = leg.transportation?.number || leg.transportation?.name || mode;
                         const color = routeColor(leg);

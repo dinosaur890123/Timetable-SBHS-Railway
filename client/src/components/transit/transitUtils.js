@@ -15,6 +15,12 @@ export const isWalkLeg = leg => {
     return /footpath|walk/.test(mode) && !leg.transportation.number;
 };
 
+export const transportMode = leg => {
+    const productClass = Number(leg?.transportation?.product?.class);
+    if (productClass === 11) return 'School Bus';
+    return leg?.transportation?.product?.name || leg?.transportation?.name || 'Transit';
+};
+
 export const routeColor = leg => {
     if (isWalkLeg(leg)) return '#64748B';
     const mode = `${leg.transportation?.product?.name || ''} ${leg.transportation?.name || ''}`.toLowerCase();
