@@ -1,10 +1,21 @@
 import React, { useState } from 'react';
-import { Clock, Star, X } from 'lucide-react';
+import { ArrowUpDown, ChevronLeft, ChevronRight, Star, X } from 'lucide-react';
 import { planTransitTrip } from '../services/api';
 import { StopSearch } from './transit/TransitStopSearch';
 import { JourneyRow, JourneySheet } from './transit/TransitJourney';
-import { SwapIcon } from './transit/TransitIcons';
 import { localDateTime, loadSavedTrips, persistSavedTrips } from './transit/transitUtils';
+
+const TIME_MODES = [
+    { id: 'depart', label: 'Leave at' },
+    { id: 'arrive', label: 'Arrive by' }
+];
+
+const BUTTON_QUIET = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-m-line bg-m-card px-3 text-[13px] font-medium text-zinc-600 transition-colors hover:bg-zinc-900/[0.03] hover:text-zinc-900 disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-white';
+
+const Spinner = () => (
+    <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+);
+
 const TransitView = () => {
     const [origin, setOrigin] = useState(null);
     const [destination, setDestination] = useState(null);
@@ -129,83 +140,138 @@ const TransitView = () => {
         setWhen(value); plan(value, 'previous', origin, destination, true);
     };
     const canPlan = Boolean(origin && destination);
+    const clearResults = () => { setJourneys([]); setHasSearched(false); setHasPrevious(false); setError(''); };
 
-    return <div className="mx-auto max-w-5xl space-y-5 p-4 pb-28 md:p-8">
-        <header><h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">Transit</h1><p className="mt-1 text-sm text-zinc-500">Plan a journey across NSW public transport.</p></header>
-        <section className="rounded-2xl border border-m-line bg-m-card p-4 md:p-6">
-            <div className="grid items-end gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3">
-                <StopSearch label="From" value={origin} onChange={value => { setOrigin(value); setJourneys([]); setHasSearched(false); setHasPrevious(false); }} placeholder="Search a station or stop" />
-                <div className="-my-1 flex justify-center lg:my-0 lg:pb-1">
+    return <div className="mx-auto max-w-3xl space-y-5 pb-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <header className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-zinc-900 dark:text-white">Transit</h1>
+            <p className="text-[13px] text-zinc-500 dark:text-zinc-400">Plan a journey across NSW public transport.</p>
+        </header>
+
+        <section className="rounded-2xl border border-m-line bg-m-card p-4 sm:p-5">
+            <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-end">
+                <StopSearch label="From" value={origin} onChange={value => { setOrigin(value); clearResults(); }} placeholder="Search a station or stop" />
+                <div className="-my-2 flex justify-center lg:my-0 lg:pb-0.5">
                     <button
                         type="button"
                         onClick={swapStops}
                         disabled={!origin && !destination}
                         aria-label="Swap origin and destination"
                         title="Swap origin and destination"
-                        className="grid h-9 w-9 place-items-center rounded-full border border-m-line bg-m-panel text-zinc-500 transition-colors hover:border-accent/40 hover:text-zinc-900 disabled:opacity-40 dark:hover:text-white"
+                        className="grid h-9 w-9 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-900/[0.05] hover:text-zinc-900 disabled:opacity-40 dark:hover:bg-white/[0.06] dark:hover:text-white"
                     >
-                        <SwapIcon size={15} className="rotate-90 lg:rotate-0" />
+                        <ArrowUpDown size={15} strokeWidth={1.8} className="rotate-90 lg:rotate-0" />
                     </button>
                 </div>
-                <StopSearch label="To" value={destination} onChange={value => { setDestination(value); setJourneys([]); setHasSearched(false); setHasPrevious(false); }} placeholder="Search a destination" />
+                <StopSearch label="To" value={destination} onChange={value => { setDestination(value); clearResults(); }} placeholder="Search a destination" />
             </div>
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-m-line pt-4">
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <div role="group" aria-label="Time preference" className="inline-flex rounded-xl border border-m-line bg-m-panel p-0.5">
-                        <button type="button" aria-pressed={timeMode === 'depart'} onClick={() => setTimeMode('depart')} className={`rounded-[10px] px-3 py-1.5 text-xs transition-colors ${timeMode === 'depart' ? 'bg-m-card font-medium text-zinc-900 shadow-sm dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}>Leave at</button>
-                        <button type="button" aria-pressed={timeMode === 'arrive'} onClick={() => setTimeMode('arrive')} className={`rounded-[10px] px-3 py-1.5 text-xs transition-colors ${timeMode === 'arrive' ? 'bg-m-card font-medium text-zinc-900 shadow-sm dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}>Arrive by</button>
+
+            <div className="mt-4 flex flex-col gap-3 border-t border-m-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                    <div role="group" aria-label="Time preference" className="paper-toggle-track inline-flex p-0.5 rounded-lg bg-zinc-900/[0.05] dark:bg-white/[0.06]">
+                        {TIME_MODES.map(mode => {
+                            const active = timeMode === mode.id;
+                            return <button
+                                key={mode.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setTimeMode(mode.id)}
+                                className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${active ? 'bg-white text-zinc-900 shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:bg-white/[0.12] dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
+                            >
+                                {mode.label}
+                            </button>;
+                        })}
                     </div>
-                    <label className="flex h-9 items-center gap-2 rounded-xl border border-m-line bg-m-panel px-3 text-xs text-zinc-600 focus-within:border-accent/60 dark:text-zinc-300">
-                        <Clock size={13} className="shrink-0 text-zinc-400" />
-                        <input data-bare aria-label={timeMode === 'arrive' ? 'Trip arrival time' : 'Trip departure time'} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" />
+                    <label className="flex h-9 items-center rounded-lg border border-m-line bg-m-panel pl-2.5 pr-1.5 text-[13px] transition-colors focus-within:border-accent/60">
+                        <input
+                            data-bare
+                            aria-label={timeMode === 'arrive' ? 'Trip arrival time' : 'Trip departure time'}
+                            type="datetime-local"
+                            value={when}
+                            onChange={event => setWhen(event.target.value)}
+                            className="bg-transparent font-mono text-[12px] tabular-nums text-zinc-700 outline-none dark:text-zinc-200"
+                        />
                     </label>
                 </div>
-                <button type="button" onClick={() => plan()} disabled={!canPlan || loading} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40 sm:w-auto">{loading && !journeys.length && <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-current/30 border-t-current animate-spin" />}{loading && !journeys.length ? 'Finding trips…' : 'Find trips'}</button>
+                <button
+                    type="button"
+                    onClick={() => plan()}
+                    disabled={!canPlan || loading}
+                    className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-40 sm:w-auto"
+                >
+                    {loading && !journeys.length ? <><Spinner /> Finding trips</> : 'Find trips'}
+                </button>
             </div>
         </section>
 
-        {savedTrips.length > 0 && <div className="flex flex-wrap items-center gap-2" aria-label="Saved and recent journeys">
-            {savedTrips.map(trip => <div key={trip.id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-m-line bg-m-card py-1 pl-2.5 pr-1.5 text-xs text-zinc-700 dark:text-zinc-200">
-                <button
-                    type="button"
-                    onClick={() => togglePinTrip(trip.id)}
-                    aria-label={trip.pinned ? 'Unpin journey' : 'Pin journey'}
-                    title={trip.pinned ? 'Unpin' : 'Pin'}
-                    className={`shrink-0 transition-colors ${trip.pinned ? 'text-amber-500' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'}`}
-                >
-                    <Star size={12} fill={trip.pinned ? 'currentColor' : 'none'} />
+        {savedTrips.length > 0 && <section className="space-y-2" aria-label="Saved journeys">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">Saved trips</h2>
+            <div className="flex flex-wrap gap-1.5">
+                {savedTrips.map(trip => <div key={trip.id} className="inline-flex h-8 max-w-full items-center rounded-lg border border-m-line bg-m-card pl-1 pr-1">
+                    <button
+                        type="button"
+                        onClick={() => togglePinTrip(trip.id)}
+                        aria-label={trip.pinned ? `Unpin ${trip.origin.name} to ${trip.destination.name}` : `Pin ${trip.origin.name} to ${trip.destination.name}`}
+                        title={trip.pinned ? 'Unpin trip' : 'Pin trip'}
+                        className={`grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors ${trip.pinned ? 'text-accent' : 'text-zinc-300 hover:text-zinc-500 dark:text-zinc-600 dark:hover:text-zinc-400'}`}
+                    >
+                        <Star size={12} strokeWidth={1.8} fill={trip.pinned ? 'currentColor' : 'none'} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => { setOrigin(trip.origin); setDestination(trip.destination); plan(when, 'next', trip.origin, trip.destination); }}
+                        className="min-w-0 truncate px-1.5 text-[13px] text-zinc-700 transition-colors hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white"
+                    >
+                        {trip.origin.name} <span className="text-zinc-400">→</span> {trip.destination.name}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => removeSavedTrip(trip.id)}
+                        aria-label={`Remove ${trip.origin.name} to ${trip.destination.name}`}
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-900/[0.05] hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+                    >
+                        <X size={12} />
+                    </button>
+                </div>)}
+            </div>
+        </section>}
+
+        {error && <p role="alert" className="flex items-start gap-2.5 rounded-xl border border-m-line bg-m-card px-4 py-3 text-[13px] text-zinc-600 dark:text-zinc-300">
+            <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+            {error}
+        </p>}
+
+        {journeys.length > 0 && <section aria-label="Trip results" className="space-y-2.5">
+            <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-[15px] font-medium text-zinc-900 dark:text-white">
+                    {timeMode === 'arrive' ? 'Arriving by' : 'Next departures'}
+                    <span className="ml-2 text-[13px] font-normal tabular-nums text-zinc-400">{journeys.length}</span>
+                </h2>
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">Sydney time</span>
+            </div>
+            <div className="space-y-2">
+                {journeys.map((journey, index) => <JourneyRow key={`${index}-${journey.legs?.[0]?.origin?.departureTimePlanned}`} journey={journey} onClick={() => setSelectedJourney(journey)} />)}
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1">
+                <button type="button" onClick={pageEarlier} disabled={!hasPrevious || loading} className={BUTTON_QUIET}>
+                    {loadingDirection === 'previous' ? <Spinner /> : <ChevronLeft size={14} strokeWidth={1.8} />}
+                    Earlier
                 </button>
-                <button
-                    type="button"
-                    onClick={() => { setOrigin(trip.origin); setDestination(trip.destination); plan(when, 'next', trip.origin, trip.destination); }}
-                    className="truncate font-medium hover:text-accent"
-                >
-                    {trip.origin.name} → {trip.destination.name}
+                <button type="button" onClick={pageLater} disabled={loading || journeys.length < 1} className={BUTTON_QUIET}>
+                    Later
+                    {loadingDirection === 'next' ? <Spinner /> : <ChevronRight size={14} strokeWidth={1.8} />}
                 </button>
-                <button
-                    type="button"
-                    onClick={() => removeSavedTrip(trip.id)}
-                    aria-label="Remove saved journey"
-                    className="grid h-4 w-4 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-900/[0.06] hover:text-zinc-700 dark:hover:bg-white/[0.08] dark:hover:text-zinc-200"
-                >
-                    <X size={11} />
-                </button>
-            </div>)}
+            </div>
+        </section>}
+
+        {loading && journeys.length === 0 && <div className="space-y-2" role="status" aria-label="Finding trips">
+            {[0, 1, 2].map(index => <div key={index} className="h-[78px] rounded-xl bg-zinc-900/[0.05] animate-pulse-subtle dark:bg-white/[0.06]" />)}
         </div>}
 
-        {error && <p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
-        {journeys.length > 0 && <section aria-label="Trip results" className="space-y-3">
-            <div className="flex items-center justify-between gap-3 px-1">
-                <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-                    {timeMode === 'arrive' ? 'Recommended arrivals' : 'Next departures'} <span className="ml-1 font-normal text-zinc-400">({journeys.length})</span>
-                </h2>
-                <button type="button" onClick={pageEarlier} disabled={!hasPrevious || loading} className="inline-flex items-center gap-2 rounded-full border border-m-line px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">{loadingDirection === 'previous' && <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border-2 border-current/30 border-t-current animate-spin" />}← Earlier</button>
-            </div>
-            <div className="space-y-2">{journeys.map((journey, index) => <JourneyRow key={`${index}-${journey.legs?.[0]?.origin?.departureTimePlanned}`} journey={journey} onClick={() => setSelectedJourney(journey)} />)}</div>
-            <div className="flex justify-center pt-1"><button type="button" onClick={pageLater} disabled={loading || journeys.length < 1} className="inline-flex items-center gap-2 rounded-full border border-m-line px-5 py-2 text-xs font-medium text-zinc-600 hover:bg-m-panel disabled:opacity-40 dark:text-zinc-300">{loadingDirection === 'next' && journeys.length > 0 && <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border-2 border-current/30 border-t-current animate-spin" />}{loading && loadingDirection === 'next' ? 'Loading…' : 'Later →'}</button></div>
-        </section>}
-        {loading && journeys.length === 0 && <div className="flex min-h-32 items-center justify-center" role="status" aria-label="Finding trips"><span className="h-7 w-7 rounded-full border-[3px] border-accent/25 border-t-accent animate-spin" /></div>}
-        {!loading && !error && hasSearched && journeys.length === 0 && canPlan && <p className="text-sm text-zinc-500">No journey options found. Try different stops or departure time.</p>}
+        {!loading && !error && hasSearched && journeys.length === 0 && canPlan && <p className="py-10 text-center text-sm text-zinc-400">
+            No trips found. Try another stop or time.
+        </p>}
+
         <JourneySheet journey={selectedJourney} onClose={() => setSelectedJourney(null)} />
     </div>;
 };

@@ -49,22 +49,42 @@ export const routeColor = leg => {
     return '#64748B';
 };
 
+export const minutesUntil = value => value ? Math.round((new Date(value).getTime() - Date.now()) / 60000) : null;
+
 export const timeUntil = value => {
-    if (!value) return '';
-    const n = Math.round((new Date(value).getTime() - Date.now()) / 60000);
+    const n = minutesUntil(value);
+    if (n === null) return '';
     if (n === 0) return 'Now';
     return n > 0 ? `in ${n} min` : `${Math.abs(n)} min ago`;
 };
 
-export const departureStatus = leg => {
+export const departureStatus = (leg, withStation = true) => {
     const planned = leg?.origin?.departureTimePlanned;
     const estimated = leg?.origin?.departureTimeEstimated;
     if (!planned || !estimated) return null;
     const diffMin = Math.round((new Date(estimated).getTime() - new Date(planned).getTime()) / 60000);
     const status = diffMin >= 1 ? `${diffMin} min late` : diffMin <= -1 ? 'Early' : 'On time';
-    const station = cleanStopName(leg.origin?.disassembledName || leg.origin?.name);
+    const station = withStation ? cleanStopName(leg.origin?.disassembledName || leg.origin?.name) : '';
     const tone = diffMin >= 1 ? 'late' : diffMin <= -1 ? 'early' : 'ontime';
     return { label: station ? `${status} at ${station}` : status, tone };
+};
+
+export const statusDotClass = tone => (
+    tone === 'late'
+        ? 'bg-amber-500'
+        : tone === 'early'
+            ? 'bg-sky-500'
+            : 'bg-emerald-500'
+);
+
+// Pick black or white text for a TfNSW route colour, so pale lines stay readable.
+export const readableOn = hex => {
+    const value = String(hex || '').replace('#', '');
+    if (value.length !== 6) return '#ffffff';
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111113' : '#ffffff';
 };
 
 export const statusToneClass = tone => (
