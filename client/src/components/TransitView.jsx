@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bus, ChevronDown, ChevronRight, Clock, MapPin, Star, Train, X } from 'lucide-react';
+import { AlertTriangle, Bus, ChevronDown, ChevronRight, Clock, MapPin, Star, Train, X } from 'lucide-react';
 import { planTransitTrip, fetchTransitStops } from '../services/api';
 
 const localDateTime = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -182,7 +182,7 @@ const departureStatus = leg => {
     const estimated = leg?.origin?.departureTimeEstimated;
     if (!planned || !estimated) return null;
     const diffMin = Math.round((new Date(estimated).getTime() - new Date(planned).getTime()) / 60000);
-    const status = diffMin >= 1 ? `+${diffMin} min late` : diffMin <= -1 ? 'Early' : 'On time';
+    const status = diffMin >= 1 ? `${diffMin} min late` : diffMin <= -1 ? 'Early' : 'On time';
     const station = cleanStopName(leg.origin?.disassembledName || leg.origin?.name);
     const tone = diffMin >= 1 ? 'late' : diffMin <= -1 ? 'early' : 'ontime';
     return { label: station ? `${status} at ${station}` : status, tone };
@@ -312,6 +312,8 @@ const JourneySheet = ({ journey, onClose }) => {
                         const walk = isWalkLeg(leg);
                         const originName = cleanStopName(leg.origin?.disassembledName || leg.origin?.name) || 'Origin';
                         const destName = cleanStopName(leg.destination?.disassembledName || leg.destination?.name) || 'Destination';
+                        const originFullName = cleanStopName(leg.origin?.name || leg.origin?.disassembledName) || originName;
+                        const destFullName = cleanStopName(leg.destination?.name || leg.destination?.disassembledName) || destName;
                         const depTime = timeAtStop(leg.origin?.departureTimeEstimated || leg.origin?.departureTimePlanned);
                         const arrTime = timeAtStop(leg.destination?.arrivalTimeEstimated || leg.destination?.arrivalTimePlanned);
                         const legStatus = departureStatus(leg);
@@ -337,6 +339,7 @@ const JourneySheet = ({ journey, onClose }) => {
                         const route = leg.transportation?.number || leg.transportation?.disassembledName || mode;
                         const color = routeColor(leg);
                         const stops = (leg.stopSequence || []).filter(stop => stop.arrivalTimePlanned || stop.departureTimePlanned);
+                        const incidentAlerts = leg.incidentAlerts || [];
 
                         return <article key={`${legIndex}-${leg.origin?.id}`} className="overflow-hidden rounded-2xl border border-m-line bg-m-panel">
                             <div className="flex items-start gap-3 px-4 py-3.5">
@@ -349,7 +352,8 @@ const JourneySheet = ({ journey, onClose }) => {
                                         {leg.platform && <span className="rounded-md border border-m-line bg-m-card px-1.5 py-0.5 text-[11px] font-medium text-accent">{leg.platform}</span>}
                                     </div>
                                     <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                                        {originName} <span className="text-zinc-400">→</span> {destName}
+                                        <span className="sm:hidden">{originName} <span className="text-zinc-400">→</span> {destName}</span>
+                                        <span className="hidden sm:inline">{originFullName} <span className="text-zinc-400">→</span> {destFullName}</span>
                                     </div>
                                     {legStatus && <div className={`mt-1 text-xs font-medium ${statusToneClass(legStatus.tone)}`}>{legStatus.label}</div>}
                                 </div>
@@ -358,6 +362,12 @@ const JourneySheet = ({ journey, onClose }) => {
                                     <div className="mt-0.5 text-zinc-400">{formatDuration(leg.duration)}</div>
                                 </div>
                             </div>
+                            {incidentAlerts.length > 0 && <div className="space-y-2 border-t border-amber-500/20 bg-amber-500/[0.045] px-4 py-3">
+                                {incidentAlerts.map((alert, alertIndex) => <div key={`${alert.title}-${alertIndex}`} className="flex items-start gap-2.5 text-xs">
+                                    <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                    <div className="min-w-0"><div className="font-medium text-amber-900 dark:text-amber-200">{alert.title}</div>{alert.detail && <p className="mt-1 whitespace-pre-line text-amber-800/90 dark:text-amber-200/80">{alert.detail}</p>}</div>
+                                </div>)}
+                            </div>}
                             {stops.length > 0 && <details className="group/stops border-t border-m-line">
                                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-xs font-medium text-zinc-600 marker:hidden hover:bg-zinc-900/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.02]">
                                     <span>Stopping at <span className="ml-1 font-normal text-zinc-400">{stops.length} {stops.length === 1 ? 'stop' : 'stops'}</span></span>
@@ -461,6 +471,14 @@ const TransitView = () => {
         try {
             const result = await planTransitTrip(nextOrigin.id, nextDestination.id, new Date(time).toISOString(), timeMode === 'arrive');
             const nextJourneys = Array.isArray(result.journeys) ? result.journeys.slice(0, 6) : [];
+            const timeOf = journey => {
+                const legs = journey.legs || [];
+                const timestamp = timeMode === 'arrive'
+                    ? legs[legs.length - 1]?.destination?.arrivalTimePlanned
+                    : legs[0]?.origin?.departureTimePlanned;
+                return timestamp ? new Date(timestamp).getTime() : 0;
+            };
+            nextJourneys.sort((a, b) => timeOf(a) - timeOf(b));
             setJourneys(current => {
                 if (!append) return nextJourneys;
                 const combined = direction === 'previous' ? [...nextJourneys, ...current] : [...current, ...nextJourneys];

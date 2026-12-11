@@ -144,9 +144,15 @@ const FeedbackView = ({ onBack }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmedDetails = details.trim();
+    const validAttachments = attachments.filter((file) => file instanceof File);
 
     if (trimmedDetails.length < 20) {
       setDetailsError('Please describe the issue in more detail – include what happened, what you expected, and steps to reproduce.');
+      return;
+    }
+
+    if (category === 'error' && validAttachments.length === 0
+      && !window.confirm('You haven’t attached a screenshot or video. Submit this error report without a file?')) {
       return;
     }
 
@@ -160,7 +166,7 @@ const FeedbackView = ({ onBack }) => {
         category,
         severity,
         details: trimmedDetails,
-        attachments: attachments.filter((file) => file instanceof File)
+        attachments: validAttachments
       });
 
       setSubmittedTicket(response.ticket || response.feedback?.ticketNumber || null);

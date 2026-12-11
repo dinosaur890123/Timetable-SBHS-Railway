@@ -2770,6 +2770,19 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
                     departureTimePlanned: stop.departureTimePlanned,
                     platform: stop.properties?.platformName || stop.properties?.plannedPlatformName || stop.properties?.platform || null
                 })),
+                incidentAlerts: (leg.infos || []).filter(info => {
+                    const links = Array.isArray(info.infoLinks) ? info.infoLinks : [];
+                    const incidentMarked = String(info.type || '').toLowerCase().includes('incident')
+                        || Boolean(info.properties?.incidentDateTime)
+                        || links.some(link => String(link.properties?.infoType || '').toLowerCase().includes('incident') || Boolean(link.properties?.incidentDateTime));
+                    return incidentMarked;
+                }).slice(0, 3).map(info => {
+                    const link = Array.isArray(info.infoLinks) ? info.infoLinks[0] : null;
+                    return {
+                        title: String(info.subtitle || link?.subtitle || link?.urlText || 'Service incident').slice(0, 240),
+                        detail: String(link?.content || link?.additionalContent || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
+                    };
+                }),
                 platform: leg.origin?.properties?.platformName || leg.origin?.properties?.plannedPlatformName || null,
                 transportation: leg.transportation ? {
                     name: leg.transportation.name,
