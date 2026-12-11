@@ -48,7 +48,16 @@ const StopSearch = ({ label, value, onChange, placeholder }) => {
     const [error, setError] = useState(false);
     const [searchedQuery, setSearchedQuery] = useState('');
     const [open, setOpen] = useState(false);
+    const [useShortName, setUseShortName] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
     const rootRef = useRef(null);
+
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 1023px)');
+        const update = () => setUseShortName(media.matches);
+        update();
+        media.addEventListener('change', update);
+        return () => media.removeEventListener('change', update);
+    }, []);
 
     useEffect(() => {
         const handleOutsideClick = event => {
@@ -99,7 +108,7 @@ const StopSearch = ({ label, value, onChange, placeholder }) => {
             <StopTypeIcon type={value?.type} />
             <input
                 data-bare
-                value={value?.name || query}
+                value={value ? (useShortName ? value.disassembledName || value.name : value.name) : query}
                 onFocus={() => setOpen(true)}
                 onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }}
                 onChange={event => { onChange(null); setQuery(event.target.value); setOpen(true); }}

@@ -2707,7 +2707,7 @@ registerRoutePair('/transit/stops', requireStudentAuth, async (req, res) => {
         const priority = { station: 0, stop: 1, platform: 1.5, poi: 2, point: 2 };
         return res.json(locations.filter(location => location.id && location.name)
             .sort((a, b) => (priority[a.type] ?? 3) - (priority[b.type] ?? 3))
-            .slice(0, 8).map(({ id, name, type }) => ({ id, name, type })));
+            .slice(0, 8).map(({ id, name, disassembledName, type }) => ({ id, name, disassembledName, type })));
     } catch (error) {
         console.error('Transit stop search failed:', error);
         return res.status(502).json({ error: 'stop_search_failed' });
@@ -2772,15 +2772,19 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
                 })),
                 incidentAlerts: (leg.infos || []).filter(info => {
                     const links = Array.isArray(info.infoLinks) ? info.infoLinks : [];
-                    const incidentMarked = String(info.type || '').toLowerCase().includes('incident')
+                    const infoType = String(info.type || info.properties?.infoType || '').toLowerCase();
+                    const incidentMarked = infoType === 'tripmessage'
+                        || infoType.includes('incident')
                         || Boolean(info.properties?.incidentDateTime)
                         || links.some(link => String(link.properties?.infoType || '').toLowerCase().includes('incident') || Boolean(link.properties?.incidentDateTime));
                     return incidentMarked;
                 }).slice(0, 3).map(info => {
                     const link = Array.isArray(info.infoLinks) ? info.infoLinks[0] : null;
+                    const isTripMessage = String(info.type || info.properties?.infoType || '').toLowerCase() === 'tripmessage';
                     return {
                         title: String(info.subtitle || link?.subtitle || link?.urlText || 'Service incident').slice(0, 240),
-                        detail: String(link?.content || link?.additionalContent || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
+                        detail: String(isTripMessage ? info.content || link?.content || info.properties?.speechText || '' : link?.content || link?.additionalContent || '')
+                            .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
                     };
                 }),
                 platform: leg.origin?.properties?.platformName || leg.origin?.properties?.plannedPlatformName || null,
