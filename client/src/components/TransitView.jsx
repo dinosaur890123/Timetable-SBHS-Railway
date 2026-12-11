@@ -133,9 +133,9 @@ const TransitView = () => {
     return <div className="mx-auto max-w-5xl space-y-5 p-4 pb-28 md:p-8">
         <header><h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">Transit</h1><p className="mt-1 text-sm text-zinc-500">Plan a journey across NSW public transport.</p></header>
         <section className="rounded-2xl border border-m-line bg-m-card p-4 md:p-6">
-            <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+            <div className="grid items-end gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3">
                 <StopSearch label="From" value={origin} onChange={value => { setOrigin(value); setJourneys([]); setHasSearched(false); setHasPrevious(false); }} placeholder="Search a station or stop" />
-                <div className="flex justify-center lg:pb-1">
+                <div className="-my-1 flex justify-center lg:my-0 lg:pb-1">
                     <button
                         type="button"
                         onClick={swapStops}
@@ -160,7 +160,7 @@ const TransitView = () => {
                         <input data-bare aria-label={timeMode === 'arrive' ? 'Trip arrival time' : 'Trip departure time'} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} className="bg-transparent text-zinc-800 outline-none dark:text-zinc-200" />
                     </label>
                 </div>
-                <button type="button" onClick={() => plan()} disabled={!canPlan || loading} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40">{loading && !journeys.length && <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-current/30 border-t-current animate-spin" />}{loading && !journeys.length ? 'Finding trips…' : 'Find trips'}</button>
+                <button type="button" onClick={() => plan()} disabled={!canPlan || loading} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast disabled:opacity-40 sm:w-auto">{loading && !journeys.length && <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-current/30 border-t-current animate-spin" />}{loading && !journeys.length ? 'Finding trips…' : 'Find trips'}</button>
             </div>
         </section>
 
