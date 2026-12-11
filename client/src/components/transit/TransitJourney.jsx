@@ -13,10 +13,11 @@ export const JourneyRow = ({ journey, onClick }) => {
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
     const transitLegs = legs.filter(leg => !isWalkLeg(leg));
     const realtime = departureStatus(transitLegs[0] || first);
-    const hasDelayNotice = transitLegs.some(leg => (leg.incidentAlerts || []).some(alert => alert.type === 'tripMessage' && alert.isDelay));
+    const hasDelayNotice = transitLegs.some(leg => (leg.incidentAlerts || []).some(alert => alert.type === 'tripMessage'));
     const countdown = departure ? timeUntil(departure) : '';
 
-    return <button type="button" onClick={onClick} className="group w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
+    return <button type="button" onClick={onClick} className="group relative w-full rounded-2xl border border-m-line bg-m-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:px-5">
+        {hasDelayNotice && <AlertTriangle size={18} className="absolute right-3 top-3 text-amber-600 dark:text-amber-400" aria-label="Service notice in this trip" title="Service notice in this trip" />}
         <div className="flex items-center gap-3 md:gap-4">
             {countdown && (
                 <div className="flex h-12 min-w-12 max-w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-m-line bg-m-panel px-1.5 text-center">
@@ -29,7 +30,6 @@ export const JourneyRow = ({ journey, onClick }) => {
                         {timeAtStop(departure)} <span className="font-normal text-zinc-400">→</span> {timeAtStop(arrival)}
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">
-                        {hasDelayNotice && <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400" aria-label="A service in this trip has a delay notice" title="A service in this trip has a delay notice" />}
                         {formatDuration(duration)}
                     </span>
                 </div>

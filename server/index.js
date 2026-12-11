@@ -2772,21 +2772,29 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
                 })),
                 incidentAlerts: (leg.infos || []).filter(info => {
                     const links = Array.isArray(info.infoLinks) ? info.infoLinks : [];
-                    const infoType = String(info.type || info.properties?.infoType || '').toLowerCase();
-                    const incidentMarked = infoType === 'tripmessage'
-                        || infoType.includes('incident')
+                    const infoTypes = [info.type, info.properties?.infoType, ...links.map(link => link.properties?.infoType)]
+                        .map(type => String(type || '').toLowerCase());
+                    const incidentMarked = infoTypes.some(type => type === 'tripmessage' || type.includes('incident'))
                         || Boolean(info.properties?.incidentDateTime)
-                        || links.some(link => String(link.properties?.infoType || '').toLowerCase().includes('incident') || Boolean(link.properties?.incidentDateTime));
+                        || links.some(link => Boolean(link.properties?.incidentDateTime));
                     return incidentMarked;
+                }).sort((a, b) => {
+                    const isTripMessage = info => {
+                        const links = Array.isArray(info.infoLinks) ? info.infoLinks : [];
+                        return [info.type, info.properties?.infoType, ...links.map(link => link.properties?.infoType)]
+                            .some(type => String(type || '').toLowerCase() === 'tripmessage');
+                    };
+                    return Number(isTripMessage(b)) - Number(isTripMessage(a));
                 }).slice(0, 3).map(info => {
                     const link = Array.isArray(info.infoLinks) ? info.infoLinks[0] : null;
-                    const isTripMessage = String(info.type || info.properties?.infoType || '').toLowerCase() === 'tripmessage';
+                    const infoTypes = [info.type, info.properties?.infoType, ...(Array.isArray(info.infoLinks) ? info.infoLinks.map(item => item.properties?.infoType) : [])]
+                        .map(type => String(type || '').toLowerCase());
+                    const isTripMessage = infoTypes.some(type => type === 'tripmessage');
                     const title = String(info.subtitle || link?.subtitle || link?.urlText || 'Service incident').slice(0, 240);
                     const detail = String(isTripMessage ? info.content || link?.content || info.properties?.speechText || '' : link?.content || link?.additionalContent || '')
                         .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
                     return {
                         type: isTripMessage ? 'tripMessage' : 'incident',
-                        isDelay: isTripMessage && /\b(delay(?:ed|s)?|late)\b/i.test(`${title} ${detail}`),
                         title,
                         detail
                     };
