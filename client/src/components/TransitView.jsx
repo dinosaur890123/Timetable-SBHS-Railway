@@ -352,8 +352,8 @@ const JourneySheet = ({ journey, onClose }) => {
                                         {leg.platform && <span className="rounded-md border border-m-line bg-m-card px-1.5 py-0.5 text-[11px] font-medium text-accent">{leg.platform}</span>}
                                     </div>
                                     <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                                        <span className="sm:hidden">{originName} <span className="text-zinc-400">→</span> {destName}</span>
-                                        <span className="hidden sm:inline">{originFullName} <span className="text-zinc-400">→</span> {destFullName}</span>
+                                        <span className="lg:hidden">{originName} <span className="text-zinc-400">→</span> {destName}</span>
+                                        <span className="hidden lg:inline">{originFullName} <span className="text-zinc-400">→</span> {destFullName}</span>
                                     </div>
                                     {legStatus && <div className={`mt-1 text-xs font-medium ${statusToneClass(legStatus.tone)}`}>{legStatus.label}</div>}
                                 </div>
