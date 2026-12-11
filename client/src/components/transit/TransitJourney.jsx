@@ -16,67 +16,56 @@ export const JourneyRow = ({ journey, onClick }) => {
     const hasDelayNotice = transitLegs.some(leg => (leg.incidentAlerts || []).some(alert => alert.type === 'tripMessage'));
     const countdown = departure ? timeUntil(departure) : '';
 
+    const displayLegs = transitLegs.length > 0 ? transitLegs : legs;
+
     return <button type="button" onClick={onClick} className="group relative w-full rounded-2xl border border-m-line bg-m-card px-3.5 py-3 text-left transition-colors hover:border-accent/40 hover:bg-m-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:px-5 sm:py-3.5">
-        {hasDelayNotice && <AlertTriangle size={16} className="absolute bottom-3 right-3 text-amber-600 dark:text-amber-400 sm:h-[18px] sm:w-[18px]" aria-label="Service notice in this trip" title="Service notice in this trip" />}
-        <div className="flex items-center gap-3 md:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
             {countdown && (
-                <div className="hidden h-12 min-w-12 max-w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-m-line bg-m-panel px-1.5 text-center sm:flex">
-                    <span className="text-[11px] font-semibold leading-tight text-accent">{countdown}</span>
+                <div className="flex w-14 shrink-0 flex-col items-start justify-center border-r border-m-line pr-2.5 sm:w-16 sm:pr-3">
+                    <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">Departs</span>
+                    <span className="text-sm font-bold leading-tight tabular-nums text-accent sm:text-[15px]">{countdown}</span>
                 </div>
             )}
             <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-[15px] font-semibold tabular-nums text-zinc-900 dark:text-white">
-                        {timeAtStop(departure)} <span className="font-normal text-zinc-400">→</span> {timeAtStop(arrival)}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-2">
-                        {countdown && (
-                            <span className="rounded-lg border border-m-line bg-m-panel px-2 py-0.5 text-[11px] font-semibold tabular-nums text-accent sm:hidden">
-                                {countdown}
-                            </span>
-                        )}
-                        <span className="hidden text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300 sm:inline">
-                            {formatDuration(duration)}
-                        </span>
-                    </div>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                    {realtime ? (
-                        <span className={`min-w-0 truncate font-medium ${statusToneClass(realtime.tone)}`}>{realtime.label}</span>
-                    ) : <span />}
-                    <span className="shrink-0 font-medium tabular-nums text-zinc-500 dark:text-zinc-400 sm:hidden">
-                        {formatDuration(duration)}
-                    </span>
-                </div>
-                <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {legs.map((leg, legIndex) => {
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
+                    {displayLegs.map((leg, legIndex) => {
                         const walk = isWalkLeg(leg);
                         const mode = walk ? 'Walk' : transportMode(leg);
                         const routeShort = leg.transportation?.disassembledName || leg.transportation?.number || mode;
                         const routeFull = leg.transportation?.number || leg.transportation?.name || mode;
                         const color = routeColor(leg);
-                        return <React.Fragment key={`${legIndex}-${leg.origin?.id}`}>
-                            {legIndex > 0 && <ChevronRight size={12} className="shrink-0 text-zinc-300 dark:text-zinc-600" aria-hidden="true" />}
-                            {walk ? (
-                                <span className="inline-flex items-center gap-1 rounded-lg border border-m-line bg-m-panel px-2 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                    <WalkIcon size={12} className="shrink-0" />
-                                    <span>{totalMinutes(leg.duration)}m</span>
-                                </span>
-                            ) : (
-                                <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-white" style={{ backgroundColor: color }}>
-                                    <ModeIcon mode={mode} size={17} className="shrink-0" />
-                                    <span className="truncate font-semibold lg:hidden">{routeShort}</span>
-                                    <span className="hidden truncate font-semibold lg:inline">{routeFull}</span>
-                                </span>
-                            )}
-                        </React.Fragment>;
+                        return walk ? (
+                            <span key={`${legIndex}-${leg.origin?.id}`} className="inline-flex items-center gap-1 rounded-md border border-m-line bg-m-panel px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                <WalkIcon size={11} className="shrink-0" />
+                                <span>{totalMinutes(leg.duration)}m</span>
+                            </span>
+                        ) : (
+                            <span key={`${legIndex}-${leg.origin?.id}`} className="inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs text-white" style={{ backgroundColor: color }}>
+                                <ModeIcon mode={mode} size={15} className="shrink-0" />
+                                <span className="truncate font-semibold lg:hidden">{routeShort}</span>
+                                <span className="hidden truncate font-semibold lg:inline">{routeFull}</span>
+                            </span>
+                        );
                     })}
-                    </div>
-                    <ChevronRight size={15} className="shrink-0 text-zinc-400 sm:hidden" aria-hidden="true" />
                 </div>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                    <span className="text-[15px] font-semibold tabular-nums text-zinc-900 dark:text-white">
+                        {timeAtStop(departure)} <span className="font-normal text-zinc-400">–</span> {timeAtStop(arrival)}
+                    </span>
+                    <span className="text-xs font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
+                        {formatDuration(duration)}
+                    </span>
+                </div>
+                {(realtime || hasDelayNotice) && (
+                    <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+                        {realtime ? (
+                            <span className={`min-w-0 truncate font-medium ${statusToneClass(realtime.tone)}`}>{realtime.label}</span>
+                        ) : <span />}
+                        {hasDelayNotice && <AlertTriangle size={14} className="shrink-0 text-amber-600 dark:text-amber-400" aria-label="Service notice in this trip" title="Service notice in this trip" />}
+                    </div>
+                )}
             </div>
-            <ChevronRight size={16} className="hidden shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
+            <ChevronRight size={16} className="shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </div>
     </button>;
 };
