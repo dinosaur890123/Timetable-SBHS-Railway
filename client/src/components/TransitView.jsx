@@ -239,6 +239,10 @@ const JourneyRow = ({ journey, onClick }) => {
     const last = legs[legs.length - 1];
     const departure = first?.origin?.departureTimeEstimated || first?.origin?.departureTimePlanned;
     const arrival = last?.destination?.arrivalTimeEstimated || last?.destination?.arrivalTimePlanned;
+    const originShort = cleanStopName(first?.origin?.disassembledName || first?.origin?.name);
+    const destinationShort = cleanStopName(last?.destination?.disassembledName || last?.destination?.name);
+    const originFull = cleanStopName(first?.origin?.name || first?.origin?.disassembledName);
+    const destinationFull = cleanStopName(last?.destination?.name || last?.destination?.disassembledName);
     const duration = legs.reduce((total, leg) => total + (Number(leg.duration) || 0), 0);
     const transitLegs = legs.filter(leg => !isWalkLeg(leg));
     const realtime = departureStatus(transitLegs[0] || first);
@@ -258,12 +262,17 @@ const JourneyRow = ({ journey, onClick }) => {
                     </span>
                     <span className="text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">{formatDuration(duration)}</span>
                 </div>
+                {(originShort || destinationShort) && <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                    <span className="lg:hidden">{originShort} <span className="text-zinc-400">→</span> {destinationShort}</span>
+                    <span className="hidden lg:inline">{originFull} <span className="text-zinc-400">→</span> {destinationFull}</span>
+                </div>}
                 {realtime && <div className={`mt-1 text-xs font-medium ${statusToneClass(realtime.tone)}`}>{realtime.label}</div>}
                 <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
                     {legs.map((leg, legIndex) => {
                         const walk = isWalkLeg(leg);
                         const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Walk';
-                        const route = leg.transportation?.number || leg.transportation?.disassembledName || mode;
+                        const routeShort = leg.transportation?.disassembledName || leg.transportation?.number || mode;
+                        const routeFull = leg.transportation?.number || leg.transportation?.name || mode;
                         const color = routeColor(leg);
                         return <React.Fragment key={`${legIndex}-${leg.origin?.id}`}>
                             {legIndex > 0 && <ChevronRight size={12} className="shrink-0 text-zinc-300 dark:text-zinc-600" aria-hidden="true" />}
@@ -275,7 +284,8 @@ const JourneyRow = ({ journey, onClick }) => {
                             ) : (
                                 <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-white" style={{ backgroundColor: color }}>
                                     <ModeIcon mode={mode} size={17} className="shrink-0" />
-                                    <span className="truncate font-semibold">{route}</span>
+                                    <span className="truncate font-semibold lg:hidden">{routeShort}</span>
+                                    <span className="hidden truncate font-semibold lg:inline">{routeFull}</span>
                                 </span>
                             )}
                         </React.Fragment>;
@@ -345,7 +355,8 @@ const JourneySheet = ({ journey, onClose }) => {
                         }
 
                         const mode = leg.transportation?.product?.name || leg.transportation?.name || 'Transit';
-                        const route = leg.transportation?.number || leg.transportation?.disassembledName || mode;
+                        const routeShort = leg.transportation?.disassembledName || leg.transportation?.number || mode;
+                        const routeFull = leg.transportation?.number || leg.transportation?.name || mode;
                         const color = routeColor(leg);
                         const stops = (leg.stopSequence || []).filter(stop => stop.arrivalTimePlanned || stop.departureTimePlanned);
                         const incidentAlerts = leg.incidentAlerts || [];
@@ -357,7 +368,8 @@ const JourneySheet = ({ journey, onClose }) => {
                                 </span>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <span className="font-semibold text-zinc-900 dark:text-white">{route}</span>
+                                        <span className="font-semibold text-zinc-900 dark:text-white lg:hidden">{routeShort}</span>
+                                        <span className="hidden font-semibold text-zinc-900 dark:text-white lg:inline">{routeFull}</span>
                                         {leg.platform && <span className="rounded-md border border-m-line bg-m-card px-1.5 py-0.5 text-[11px] font-medium text-accent">{leg.platform}</span>}
                                     </div>
                                     <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
