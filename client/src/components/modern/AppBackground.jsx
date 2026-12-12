@@ -40,12 +40,10 @@ export const saveBackground = ({ image, dim }) => {
 };
 
 const AppBackground = ({ image, dim = true }) => {
-    const [failed, setFailed] = useState(false);
-    const active = Boolean(image) && !failed;
+    const [failedImage, setFailedImage] = useState(null);
+    const active = Boolean(image) && failedImage !== image;
 
-    useEffect(() => setFailed(false), [image]);
-
-    // Read by modern.css: the panel turns translucent and the photo gets its veil.
+    // Read by modern.css: switches between blurred/dimmed and clearer photo treatment.
     useEffect(() => {
         const root = document.documentElement;
         if (active) {
@@ -66,7 +64,7 @@ const AppBackground = ({ image, dim = true }) => {
                 alt=""
                 referrerPolicy="no-referrer"
                 decoding="async"
-                onError={() => setFailed(true)}
+                onError={() => setFailedImage(image)}
                 className="app-bg__image"
             />
         </div>

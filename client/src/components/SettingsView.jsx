@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronRight, LogOut, Sun, Moon, BookOpen, MessageSquare, FileCode, Share2, PlusCircle, Shield, Download, Palette } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
@@ -116,6 +116,11 @@ const SettingsView = ({
     const [backgroundError, setBackgroundError] = useState(false);
     const backgroundDim = background?.dim !== false;
 
+    useEffect(() => {
+        setBackgroundDraft(background?.image || '');
+        setBackgroundError(false);
+    }, [background?.image]);
+
     const commitBackground = () => {
         const value = backgroundDraft.trim();
         if (!value) {
@@ -128,7 +133,9 @@ const SettingsView = ({
             return;
         }
         setBackgroundError(false);
-        setBackground({ image: value, dim: backgroundDim });
+        if (value !== (background?.image || '')) {
+            setBackground({ image: value, dim: backgroundDim });
+        }
     };
 
     const clearBackground = () => {

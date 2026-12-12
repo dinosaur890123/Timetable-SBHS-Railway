@@ -237,7 +237,7 @@ html[data-ui="modern"] .min-h-screen { min-height: calc(100vh / var(--ui-scale))
    frosted sheet, so the picture reads as mood while text keeps its contrast. Set by AppBackground.jsx. */
 .app-bg {
   position: absolute;
-  inset: 0;
+  inset: 3.5rem 0 0 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
@@ -253,30 +253,23 @@ html[data-ui="modern"] .min-h-screen { min-height: calc(100vh / var(--ui-scale))
 }
 html[data-app-bg="dim"] .app-bg__image { filter: blur(10px) brightness(.82); }
 html.dark[data-app-bg="dim"] .app-bg__image { filter: blur(10px) brightness(.55); }
-html[data-app-bg="plain"] .app-bg__image { filter: brightness(.95); }
-html.dark[data-app-bg="plain"] .app-bg__image { filter: brightness(.7); }
+html[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightness(.95); }
+html.dark[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightness(.7); }
 
-/* Stronger at the top, where the nav and the page title sit, and lighter further down where the photo can show. */
+/* Stronger at the top, where the page title sits, and lighter further down where the photo can show. */
 .app-bg::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgb(var(--m-page) / var(--app-bg-top, .62)) 0,
-    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 60%,
-    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 100%
+    rgb(var(--m-panel) / var(--app-bg-top, .86)) 0,
+    rgb(var(--m-panel) / var(--app-bg-bottom, .72)) 60%,
+    rgb(var(--m-panel) / var(--app-bg-bottom, .72)) 100%
   );
 }
-html[data-app-bg="dim"] { --app-bg-top: .62; --app-bg-bottom: .3; }
-html.dark[data-app-bg="dim"] { --app-bg-top: .66; --app-bg-bottom: .48; }
-html[data-app-bg="plain"] { --app-bg-top: .45; --app-bg-bottom: .16; }
-html.dark[data-app-bg="plain"] { --app-bg-top: .5; --app-bg-bottom: .28; }
-
-html[data-app-bg] .app-shell-main { background-color: rgb(var(--m-panel) / .62); }
-html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / .78); }
-
-/* The sidebar keeps its own sheet on top of the photo, so nav labels never sit straight on the picture. */
-html[data-app-bg] .app-shell-sidebar { background-color: rgb(var(--m-page) / .8); }
-html[data-app-bg="plain"] .app-shell-sidebar { background-color: rgb(var(--m-page) / .9); }
+html[data-app-bg="dim"] { --app-bg-top: .86; --app-bg-bottom: .72; }
+html.dark[data-app-bg="dim"] { --app-bg-top: .86; --app-bg-bottom: .76; }
+html[data-app-bg="plain"] { --app-bg-top: .78; --app-bg-bottom: .62; }
+html.dark[data-app-bg="plain"] { --app-bg-top: .78; --app-bg-bottom: .66; }
 
