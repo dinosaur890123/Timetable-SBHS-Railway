@@ -21,6 +21,78 @@ export const transportMode = leg => {
     return leg?.transportation?.product?.name || leg?.transportation?.name || 'Transit';
 };
 
+// TfNSW mode of transport (MOT) numbers, used by the trip planner filter.
+export const serviceMot = leg => {
+    const label = `${leg?.transportation?.product?.name || ''} ${leg?.transportation?.name || ''}`.toLowerCase();
+    const productClass = Number(leg?.transportation?.product?.class);
+    if (productClass === 11) return 11;
+    if (productClass === 2) return 2;
+    if (productClass === 4) return 4;
+    if (productClass === 5) return 5;
+    if (productClass === 7) return 7;
+    if (productClass === 9) return 9;
+    if (productClass === 1) return /metro|subway/.test(label) ? 2 : 1;
+    if (/metro|subway/.test(label)) return 2;
+    if (/light.?rail|tram/.test(label)) return 4;
+    if (/ferry/.test(label)) return 9;
+    if (/coach/.test(label)) return 7;
+    if (/bus/.test(label)) return 5;
+    if (/train|rail/.test(label)) return 1;
+    return 0;
+};
+
+// Ordered the way TfNSW lists modes: rail modes first, then bus, then ferry.
+export const SERVICE_TYPES = [
+    { id: 'all', label: 'Any', mots: [] },
+    { id: 'train', label: 'Train', mots: [1] },
+    { id: 'metro', label: 'Metro', mots: [2] },
+    { id: 'lightrail', label: 'Light rail', mots: [4] },
+    { id: 'bus', label: 'Bus', mots: [5, 7, 11] },
+    { id: 'ferry', label: 'Ferry', mots: [9] }
+];
+
+export const serviceMots = serviceId => (SERVICE_TYPES.find(type => type.id === serviceId)?.mots || []);
+
+// A journey matches a service filter when every transit leg uses that service.
+export const journeyMatchesService = (journey, serviceId) => {
+    const mots = serviceMots(serviceId);
+    if (!mots.length) return true;
+    const transitLegs = (journey?.legs || []).filter(leg => !isWalkLeg(leg));
+    if (!transitLegs.length) return true;
+    return transitLegs.every(leg => mots.includes(serviceMot(leg)));
+};
+
+export const journeyTime = (journey, timeMode) => {
+    const legs = journey?.legs || [];
+    if (!legs.length) return null;
+    return timeMode === 'arrive'
+        ? legs[legs.length - 1]?.destination?.arrivalTimePlanned || null
+        : legs[0]?.origin?.departureTimePlanned || null;
+};
+
+export const sortJourneys = (journeys, timeMode) => [...journeys].sort((a, b) => {
+    const aTime = journeyTime(a, timeMode);
+    const bTime = journeyTime(b, timeMode);
+    return (aTime ? new Date(aTime).getTime() : 0) - (bTime ? new Date(bTime).getTime() : 0);
+});
+
+const journeyKey = journey => {
+    const legs = journey?.legs || [];
+    return `${legs[0]?.origin?.departureTimePlanned || ''}-${legs[legs.length - 1]?.destination?.arrivalTimePlanned || ''}`;
+};
+
+// Add a new page of journeys above or below the current list, without repeats.
+export const mergeJourneys = (current, incoming, direction) => {
+    const combined = direction === 'previous' ? [...incoming, ...current] : [...current, ...incoming];
+    const seen = new Set();
+    return combined.filter(journey => {
+        const key = journeyKey(journey);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+};
+
 export const routeColor = leg => {
     if (isWalkLeg(leg)) return '#64748B';
     const mode = `${leg.transportation?.product?.name || ''} ${leg.transportation?.name || ''}`.toLowerCase();

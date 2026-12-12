@@ -2740,6 +2740,15 @@ registerRoutePair('/transit/plan', requireStudentAuth, async (req, res) => {
         url.searchParams.set('type_destination', 'any');
         url.searchParams.set('name_destination', destination);
         url.searchParams.set('TfNSWTR', 'true');
+        const requestedModes = String(req.query.modes || '')
+            .split(',')
+            .map(value => Number(value.trim()))
+            .filter(value => [1, 2, 4, 5, 7, 9, 11].includes(value))
+            .slice(0, 7);
+        if (requestedModes.length) {
+            url.searchParams.set('includedMeans', 'checkbox');
+            requestedModes.forEach(mot => url.searchParams.set(`inclMOT_${mot}`, '1'));
+        }
         const response = await fetch(url, { headers: { Authorization: `Apikey ${apiKey}` } });
         if (!response.ok) throw new Error(`Trip Planner failed (${response.status})`);
         const data = await response.json();
