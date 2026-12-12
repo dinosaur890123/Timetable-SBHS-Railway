@@ -275,9 +275,12 @@ html.dark[data-app-bg="plain"] { --app-bg-top: .5; --app-bg-bottom: .28; }
 
 html[data-app-bg] .app-shell-main {
   background-color: rgb(var(--m-panel) / .62);
-  outline: 100vmax solid rgb(var(--m-page) / .45);
+  outline: 100vmax solid rgb(var(--m-page) / .88);
 }
-html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / .78); }
+html[data-app-bg="plain"] .app-shell-main {
+  background-color: rgb(var(--m-panel) / .78);
+  outline-color: rgb(var(--m-page) / .92);
+}
 
 /* The sidebar and outer frame stay extra dimmed and blurred so nav labels stay crisp and the main window stands out. */
 html[data-app-bg] .app-shell-sidebar {
