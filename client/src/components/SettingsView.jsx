@@ -272,9 +272,7 @@ const SettingsView = ({
                 </Row>
                 <Row
                     title="Background"
-                    description={background?.image
-                        ? 'A photo behind the timetable, softened so text stays readable.'
-                        : 'Paste a direct link to an image you host online.'}
+                    description={background?.image ? undefined : 'Paste a direct link to an image you host online.'}
                     stack
                 >
                     <div className="flex items-center gap-2">
@@ -312,7 +310,7 @@ const SettingsView = ({
                             That is not a valid image link. Use an address that starts with https://
                         </p>
                     )}
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="mt-3 pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-4">
                         <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Dim and blur for readability</span>
                         <Switch
                             checked={backgroundDim}

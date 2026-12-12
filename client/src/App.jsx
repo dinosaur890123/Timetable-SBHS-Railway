@@ -1375,6 +1375,7 @@ function App() {
         <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
             <div className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
+            <AppBackground image={background.image} dim={background.dim} />
             {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
 
@@ -1402,7 +1403,6 @@ function App() {
                         setCurrentView('admin');
                     }}
                 />
-                <AppBackground image={background.image} dim={background.dim} />
                 {ambientLight && <AmbientLight variant="panel" festive={festiveAmbient} />}
                 <div aria-hidden className="pointer-events-none absolute -z-10 inset-x-0 top-14 h-72 m-dots" />
 
