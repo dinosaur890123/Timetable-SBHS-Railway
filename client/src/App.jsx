@@ -4,6 +4,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import AmbientLight from './components/modern/AmbientLight';
+import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl } from './components/modern/AppBackground';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
 import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
@@ -208,6 +209,7 @@ function App() {
     const [colorTheme, setColorTheme] = useState(() => localStorage.getItem('color_theme') || 'navy');
     const [customAccent, setCustomAccent] = useState(() => localStorage.getItem('custom_accent_color') || '#3b82f6');
     const [ambientLight, setAmbientLight] = useState(() => localStorage.getItem('ambient_light') !== 'off');
+    const [background, setBackground] = useState(readBackground);
     const [showClipboardEvents, setShowClipboardEvents] = useState(() => localStorage.getItem('show_clipboard_events') !== 'false');
     const [canvasLinksEnabled, setCanvasLinksEnabled] = useState(() => localStorage.getItem('canvas_links_enabled') !== 'false');
     const [buildNotes, setBuildNotes] = useState(() => {
@@ -690,6 +692,8 @@ function App() {
                 showClipboardEvents,
                 canvasLinksEnabled,
                 uiLook,
+                backgroundImage: background.image,
+                backgroundDim: background.dim,
                 dashboardLayoutMobile: JSON.parse(localStorage.getItem('dashboard_layout_mobile') || 'null'),
                 dashboardLayoutDesktop: JSON.parse(localStorage.getItem('dashboard_layout_desktop') || 'null'),
                 clockWidgetFormat: localStorage.getItem('clock_widget_format') || null,
@@ -765,6 +769,11 @@ function App() {
         localStorage.setItem('ambient_light', ambientLight ? 'on' : 'off');
         savePreferences();
     }, [ambientLight]);
+
+    useEffect(() => {
+        saveBackground(background);
+        savePreferences();
+    }, [background]);
 
     useEffect(() => {
         localStorage.setItem('show_clipboard_events', showClipboardEvents ? 'true' : 'false');
@@ -960,6 +969,12 @@ function App() {
                         if (prefs.ambientLight !== undefined) {
                             setAmbientLight(prefs.ambientLight);
                             localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
+                        }
+                        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined) {
+                            const image = isValidBackgroundUrl(prefs.backgroundImage) ? prefs.backgroundImage.trim() : '';
+                            const next = { image, dim: prefs.backgroundDim !== false };
+                            setBackground(next);
+                            saveBackground(next);
                         }
                         if (prefs.showClipboardEvents !== undefined) {
                             setShowClipboardEvents(prefs.showClipboardEvents);
@@ -1358,10 +1373,11 @@ function App() {
         <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
             <div className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
+            <AppBackground image={background.image} dim={background.dim} />
             {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
 
-            <main className="relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
+            <main className="app-shell-main relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
                 <ModernTopbar
                     currentView={currentView}
                     setView={setCurrentView}
@@ -1635,6 +1651,8 @@ function App() {
                                     setCanvasLinksEnabled={setCanvasLinksEnabled}
                                     uiLook={uiLook}
                                     setUiLook={setUiLook}
+                                    background={background}
+                                    setBackground={setBackground}
                                     onSignOut={logout}
                                     setView={setCurrentView}
                                 />

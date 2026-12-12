@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronRight, LogOut, Sun, Moon, BookOpen, MessageSquare, FileCode, Share2, PlusCircle, Shield, Download, Palette } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
+import { isValidBackgroundUrl } from './modern/AppBackground';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -108,9 +109,33 @@ const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] 
 const SettingsView = ({
     user, theme, setTheme, colorTheme, setColorTheme, customAccent, setCustomAccent,
     showClipboardEvents, setShowClipboardEvents, canvasLinksEnabled, setCanvasLinksEnabled,
-    uiLook, setUiLook, onSignOut, setView
+    uiLook, setUiLook, background, setBackground, onSignOut, setView
 }) => {
     const { isInstalled, hasPrompt, isIOS, promptToInstall } = usePWAInstall();
+    const [backgroundDraft, setBackgroundDraft] = useState(background?.image || '');
+    const [backgroundError, setBackgroundError] = useState(false);
+    const backgroundDim = background?.dim !== false;
+
+    const commitBackground = () => {
+        const value = backgroundDraft.trim();
+        if (!value) {
+            setBackgroundError(false);
+            if (background?.image) setBackground({ image: '', dim: backgroundDim });
+            return;
+        }
+        if (!isValidBackgroundUrl(value)) {
+            setBackgroundError(true);
+            return;
+        }
+        setBackgroundError(false);
+        setBackground({ image: value, dim: backgroundDim });
+    };
+
+    const clearBackground = () => {
+        setBackgroundDraft('');
+        setBackgroundError(false);
+        setBackground({ image: '', dim: backgroundDim });
+    };
     const isPaperLook = uiLook === 'paper';
     const accentName = colorTheme === 'custom'
         ? 'Custom'
@@ -236,6 +261,57 @@ const SettingsView = ({
                                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                             />
                         </label>
+                    </div>
+                </Row>
+                <Row
+                    title="Background"
+                    description={background?.image
+                        ? 'A photo behind the timetable, softened so text stays readable.'
+                        : 'Paste a direct link to an image you host online.'}
+                    stack
+                >
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="url"
+                            inputMode="url"
+                            value={backgroundDraft}
+                            onChange={(e) => {
+                                setBackgroundDraft(e.target.value);
+                                if (backgroundError) setBackgroundError(false);
+                            }}
+                            onBlur={commitBackground}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    commitBackground();
+                                }
+                            }}
+                            placeholder="https://…/photo.jpg"
+                            aria-label="Background image link"
+                            aria-invalid={backgroundError || undefined}
+                            className="h-9 min-w-0 flex-1 border border-m-line bg-m-card px-2.5 text-[13px] text-zinc-900 placeholder:text-zinc-400 dark:text-white"
+                        />
+                        {background?.image && (
+                            <button
+                                onClick={clearBackground}
+                                className="h-9 shrink-0 px-3 rounded-lg border border-m-line text-[13px] font-medium text-zinc-600 transition-colors hover:bg-zinc-900/[0.04] dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                            >
+                                Clear
+                            </button>
+                        )}
+                    </div>
+                    {backgroundError && (
+                        <p className="-mt-1 text-[12px] text-rose-500 dark:text-rose-400">
+                            That is not a valid image link. Use an address that starts with https://
+                        </p>
+                    )}
+                    <div className="flex items-center justify-between gap-4">
+                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Dim and blur for readability</span>
+                        <Switch
+                            checked={backgroundDim}
+                            onChange={(dim) => setBackground({ image: background?.image || '', dim })}
+                            label="Dim and blur background"
+                        />
                     </div>
                 </Row>
                 <LinkRow

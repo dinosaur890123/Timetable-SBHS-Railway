@@ -291,6 +291,15 @@ a soft accent ring with an accent border. Add `data-bare` to opt out (e.g. the p
 to get the pointer-tracked spotlight and glowing edge on hover (`useModernShellEffects` feeds `--mx` / `--my`).
 One heading, one primary number or list, at most one action per tile.
 
+### Custom background
+
+Settings → Appearance → Background takes a direct image link (`https://…`) and remembers it in this browser and in the
+student's preferences. One fixed layer draws it behind the shell (`components/modern/AppBackground.jsx`): blurred and
+veiled with `--m-page`, while the main panel becomes `--m-panel` at 88% and cards stay fully opaque. The photo reads as
+mood, never as detail behind text. *Dim and blur for readability* is on by default; turning it off shows more of the
+photo at 95% panel opacity and is the student's choice. No new dependency, no animation, and nothing loads until a link
+is set.
+
 ### Keyboard hints
 
 `<kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">`
