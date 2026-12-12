@@ -295,9 +295,11 @@ One heading, one primary number or list, at most one action per tile.
 
 Settings → Appearance → Background takes a direct image link (`https://…`) and remembers it in this browser and in the
 student's preferences. One fixed layer draws it behind the shell (`components/modern/AppBackground.jsx`): blurred and
-veiled with `--m-page`, while the main panel becomes `--m-panel` at 88% and cards stay fully opaque. The photo reads as
-mood, never as detail behind text. *Dim and blur for readability* is on by default; turning it off shows more of the
-photo at 95% panel opacity and is the student's choice. No new dependency, no animation, and nothing loads until a link
+veiled with `--m-page` (stronger at the top, where the nav and titles sit), while the main panel becomes `--m-panel`
+at 62% and cards stay fully opaque, so the photo stays visible around the content without reaching the text on cards.
+The sidebar keeps its own page sheet (80%) so nav labels never sit straight on the picture.
+*Dim and blur for readability* is on by default; turning it off sharpens the photo and lifts the panel to 78%, and is
+the student's choice. No new dependency, no animation, and nothing loads until a link
 is set.
 
 ### Keyboard hints
