@@ -43,7 +43,6 @@ export const serviceMot = leg => {
 
 // Ordered the way TfNSW lists modes: rail modes first, then bus, then ferry.
 export const SERVICE_TYPES = [
-    { id: 'all', label: 'Any', mots: [] },
     { id: 'train', label: 'Train', mots: [1] },
     { id: 'metro', label: 'Metro', mots: [2] },
     { id: 'lightrail', label: 'Light rail', mots: [4] },
@@ -51,12 +50,18 @@ export const SERVICE_TYPES = [
     { id: 'ferry', label: 'Ferry', mots: [9] }
 ];
 
-export const serviceMots = serviceId => (SERVICE_TYPES.find(type => type.id === serviceId)?.mots || []);
+export const ALL_SERVICES = SERVICE_TYPES.map(type => type.id);
 
-// A journey matches a service filter when every transit leg uses that service.
-export const journeyMatchesService = (journey, serviceId) => {
-    const mots = serviceMots(serviceId);
-    if (!mots.length) return true;
+export const isAllServices = services => services.length === SERVICE_TYPES.length;
+
+export const serviceMots = services => [...new Set(
+    SERVICE_TYPES.filter(type => services.includes(type.id)).flatMap(type => type.mots)
+)];
+
+// A journey matches the service filter when every transit leg uses a turned-on service.
+export const journeyMatchesService = (journey, services) => {
+    if (isAllServices(services)) return true;
+    const mots = serviceMots(services);
     const transitLegs = (journey?.legs || []).filter(leg => !isWalkLeg(leg));
     if (!transitLegs.length) return true;
     return transitLegs.every(leg => mots.includes(serviceMot(leg)));

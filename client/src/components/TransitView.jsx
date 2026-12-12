@@ -4,6 +4,8 @@ import { planTransitTrip } from '../services/api';
 import { StopSearch } from './transit/TransitStopSearch';
 import { JourneyRow, JourneySheet } from './transit/TransitJourney';
 import {
+    ALL_SERVICES,
+    isAllServices,
     journeyMatchesService,
     journeyTime,
     localDateTime,
@@ -28,7 +30,7 @@ const Spinner = () => (
     <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current/30 border-t-current" />
 );
 
-const Segmented = ({ label, options, value, onChange, compact = false }) => (
+const Segmented = ({ label, options, value, onChange }) => (
     <div role="group" aria-label={label} className="paper-toggle-track inline-flex flex-wrap gap-0.5 rounded-lg bg-zinc-900/[0.05] p-0.5 dark:bg-white/[0.06]">
         {options.map(option => {
             const active = value === option.id;
@@ -37,9 +39,27 @@ const Segmented = ({ label, options, value, onChange, compact = false }) => (
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange(option.id)}
-                className={`rounded-md font-medium transition-colors ${compact ? 'h-7 px-2.5 text-[12px]' : 'h-8 px-3 text-[13px]'} ${active ? 'bg-white text-zinc-900 shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:bg-white/[0.12] dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
+                className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${active ? 'bg-white text-zinc-900 shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:bg-white/[0.12] dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
             >
                 {option.label}
+            </button>;
+        })}
+    </div>
+);
+
+// Each service is its own on/off toggle. All are on until the user turns one off.
+const ServiceToggles = ({ services, onToggle }) => (
+    <div role="group" aria-label="Service types" className="paper-toggle-track inline-flex flex-wrap gap-0.5 rounded-lg bg-zinc-900/[0.05] p-0.5 dark:bg-white/[0.06]">
+        {SERVICE_TYPES.map(type => {
+            const active = services.includes(type.id);
+            return <button
+                key={type.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onToggle(type.id)}
+                className={`h-7 rounded-md px-2.5 text-[12px] font-medium transition-colors ${active ? 'bg-white text-zinc-900 shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:bg-white/[0.12] dark:text-white' : 'text-zinc-400 line-through hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300'}`}
+            >
+                {type.label}
             </button>;
         })}
     </div>
@@ -57,7 +77,7 @@ const TransitView = () => {
     const [hasPrevious, setHasPrevious] = useState(false);
     const [when, setWhen] = useState(() => localDateTime(new Date()));
     const [timeMode, setTimeMode] = useState('depart');
-    const [service, setService] = useState('all');
+    const [services, setServices] = useState(ALL_SERVICES);
     const [savedTrips, setSavedTrips] = useState(loadSavedTrips);
 
     const canPlan = Boolean(origin && destination);
@@ -99,7 +119,7 @@ const TransitView = () => {
         });
     };
 
-    const plan = async ({ time = when, direction = 'next', from = origin, to = destination, append = false, serviceType = service } = {}) => {
+    const plan = async ({ time = when, direction = 'next', from = origin, to = destination, append = false, serviceTypes = services } = {}) => {
         if (!from || !to) return;
         if (!append) recordTrip(from, to);
         setLoading(true);
@@ -109,9 +129,10 @@ const TransitView = () => {
         setHasSearched(true);
         if (!append) setJourneys([]);
         try {
-            const result = await planTransitTrip(from.id, to.id, new Date(time).toISOString(), timeMode === 'arrive', serviceMots(serviceType));
+            const modes = isAllServices(serviceTypes) ? [] : serviceMots(serviceTypes);
+            const result = await planTransitTrip(from.id, to.id, new Date(time).toISOString(), timeMode === 'arrive', modes);
             const found = Array.isArray(result.journeys) ? result.journeys : [];
-            const matching = sortJourneys(found.filter(journey => journeyMatchesService(journey, serviceType)), timeMode).slice(0, 6);
+            const matching = sortJourneys(found.filter(journey => journeyMatchesService(journey, serviceTypes)), timeMode).slice(0, 6);
             setJourneys(current => (append ? mergeJourneys(current, matching, direction) : matching));
             if (matching.length) setHasPrevious(true);
         } catch {
@@ -163,10 +184,11 @@ const TransitView = () => {
         setError('');
     };
 
-    const changeService = nextService => {
-        if (nextService === service) return;
-        setService(nextService);
-        if (hasSearched && canPlan) plan({ serviceType: nextService });
+    const toggleService = id => {
+        const next = services.includes(id) ? services.filter(service => service !== id) : [...services, id];
+        if (!next.length) return;
+        setServices(next);
+        if (hasSearched && canPlan) plan({ serviceTypes: next });
     };
 
     return <div className="mx-auto max-w-3xl space-y-5 pb-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -264,7 +286,7 @@ const TransitView = () => {
                     {timeMode === 'arrive' ? 'Arriving by' : 'Next departures'}
                     {journeys.length > 0 && <span className="ml-2 text-[13px] font-normal tabular-nums text-zinc-400">{journeys.length}</span>}
                 </h2>
-                <Segmented label="Service type" options={SERVICE_TYPES} value={service} onChange={changeService} compact />
+                <ServiceToggles services={services} onToggle={toggleService} />
             </div>
 
             {journeys.length > 0 && <div className="space-y-2">
@@ -276,7 +298,7 @@ const TransitView = () => {
             </div>}
 
             {!loading && journeys.length === 0 && <p className="py-10 text-center text-sm text-zinc-400">
-                {service === 'all' ? 'No trips found. Try another stop or time.' : 'No trips found for this service. Try any service or another time.'}
+                {isAllServices(services) ? 'No trips found. Try another stop or time.' : 'No trips found for these services. Try more services or another time.'}
             </p>}
 
             {journeys.length > 0 && <div className="flex items-center justify-between gap-2 pt-1">
