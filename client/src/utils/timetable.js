@@ -348,7 +348,8 @@ export const normalizeV2Day = (raw) => {
                 fullTeacher = 'No teacher';
                 isSubstituted = true;
             } else if (teacherVar === 'CANCELLED' || teacherVar === 'NOCLASS' || teacherVar === 'CANCEL') {
-                fullTeacher = 'Class cancelled';
+                fullTeacher = 'No teacher';
+                isSubstituted = true;
                 isCancelled = true;
             }
 

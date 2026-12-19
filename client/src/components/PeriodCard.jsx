@@ -11,7 +11,7 @@ const ChangeTag = ({ children, className = '' }) => (
 );
 
 const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, currentMinutes, startMinutes, endMinutes, isBreak, isRealBreak, canvasLink, linksEnabled = true }) => {
-    const { title, shortName, fullTitle, colour, room, oldRoom, fullTeacher, oldTeacher, isSubstituted, hasRoomChange } = period || {};
+    const { title, shortName, fullTitle, colour, room, oldRoom, fullTeacher, oldTeacher, isSubstituted, isCancelled, hasRoomChange } = period || {};
     const name = fullTitle || title;
     const isPast = currentMinutes !== -1 && currentMinutes >= endMinutes;
     const dim = isPast ? 'opacity-50 group-hover:opacity-100 transition-opacity duration-700' : 'transition-opacity duration-700';
@@ -91,8 +91,8 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
                             Now
                         </motion.span>
                     ) : null}
-                    {isCurrent && fullTeacher && <span aria-hidden className={`hidden text-zinc-300 dark:text-zinc-600 sm:inline ${room ? 'period-card-inline-teacher-separator' : ''}`}>·</span>}
-                    {fullTeacher && (
+                    {isCurrent && fullTeacher && !isCancelled && <span aria-hidden className={`hidden text-zinc-300 dark:text-zinc-600 sm:inline ${room ? 'period-card-inline-teacher-separator' : ''}`}>·</span>}
+                    {(fullTeacher || isCancelled) && (
                         <span className={`truncate hidden sm:inline ${room ? 'lg:hidden period-card-inline-teacher' : 'lg:inline'} lg:max-w-[15rem] ${isSubstituted ? 'px-1.5 py-0.5 rounded-md change-highlight' : ''}`}>
                             {fullTeacher === 'No teacher' ? null : fullTeacher}
                         </span>
@@ -110,7 +110,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
             {room && (
                 <div className="shrink-0 text-right leading-tight">
                     <div className="flex items-center gap-[10px] justify-end sm:gap-3">
-                        {fullTeacher && (
+                        {(fullTeacher || isCancelled) && (
                             <span className={`period-card-room-teacher text-[12px] text-zinc-500 dark:text-zinc-400 sm:hidden lg:inline ${isSubstituted ? 'px-1 py-0.5 rounded-md change-highlight' : ''}`}>
                                 {fullTeacher === 'No teacher' ? null : fullTeacher}
                             </span>
