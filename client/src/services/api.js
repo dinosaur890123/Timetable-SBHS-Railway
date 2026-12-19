@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { isV2Day, normalizeV2Complete, normalizeV2Day, rememberSubjectColours } from '../utils/timetable';
+import { hasCycleClasses, isV2Day, normalizeV2Complete, normalizeV2Day, rememberSubjectColours } from '../utils/timetable';
 import { clearPageCache, setServingCachedData } from '../utils/pageCache';
 export { onCachedDataChange } from '../utils/pageCache';
 import { normaliseList, normaliseIssuedAward, normaliseIssuedPrize, normaliseRollover, normaliseAward, normaliseHouse, normaliseNomination, normalisePrize } from '../utils/awardScheme';
@@ -494,13 +494,22 @@ export const fetchCompleteTimetable = async (studentId) => {
         classes: [...(Array.isArray(raw?.classes) ? raw.classes : []), ...listItems(classesRaw)],
     };
     const normalized = normalizeV2Complete(mergedRaw);
-    if (Object.keys(normalized.days).length === 0) {
-        const byDate = await fetchDayTimetableRange(shiftDayKey(today, -14), shiftDayKey(today, 14), { studentId: id }).catch(() => new Map());
-        byDate.forEach(day => {
-            if (!day?.dayNumber || !Array.isArray(day.periods) || day.periods.length === 0) return;
-            if (!normalized.days[day.dayNumber]) normalized.days[day.dayNumber] = day;
-            Object.assign(normalized.subjects, day.subjects);
-        });
+    if (!hasCycleClasses(normalized.days)) {
+        // The full timetable came back empty or without classes: rebuild the cycle from
+        // dated days instead, looking far enough ahead to reach the next term in the holidays.
+        const templateDays = normalized.days;
+        normalized.days = {};
+        const ranges = [[-21, 21], [22, 70]];
+        for (const [from, to] of ranges) {
+            const byDate = await fetchDayTimetableRange(shiftDayKey(today, from), shiftDayKey(today, to), { studentId: id }).catch(() => new Map());
+            byDate.forEach(day => {
+                if (day?.dayNumber == null || !Array.isArray(day.periods) || day.periods.length === 0) return;
+                if (!normalized.days[day.dayNumber]) normalized.days[day.dayNumber] = day;
+                Object.assign(normalized.subjects, day.subjects);
+            });
+            if (hasCycleClasses(normalized.days)) break;
+        }
+        if (!hasCycleClasses(normalized.days)) normalized.days = templateDays;
     }
     if (!raw && Object.keys(normalized.days).length === 0 && Object.keys(normalized.subjects).length === 0) {
         throw new Error('Complete timetable unavailable');

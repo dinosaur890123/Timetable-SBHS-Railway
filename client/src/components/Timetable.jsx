@@ -3,12 +3,12 @@ import { CalendarDays, AlertCircle, Coffee, Umbrella, Calendar } from 'lucide-re
 import PeriodCard from './PeriodCard';
 import { MotionConfig, motion } from 'framer-motion';
 import { format, getDay } from 'date-fns';
-import { buildDaySlots, describeClass, indexSubjects, isV2Complete, subjectInk, formatTime12Hour, weekLetter } from '../utils/timetable';
+import { buildCycleWeeks, buildDaySlots, describeClass, getMinutes, indexSubjects, isV2Complete, subjectInk, formatTime12Hour } from '../utils/timetable';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { useNoteFlowFonts } from './study/noteflow';
 import { SessionLine, SessionSheet, dayKeyOf, endOf, startOf } from './clipboard/sessions';
 import { termsPage, closureLabel } from '../services/pageData';
-import { fetchDateInfo } from '../services/api';
+import { fetchDayTimetable, peekDayTimetable } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
 
 const SessionRow = ({ session, isPast, onOpen }) => {
@@ -78,8 +78,10 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     const viewedDate = date || new Date(`${viewedKey}T00:00`);
     const termsInfo = termsPage(viewedDate.getFullYear());
     const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
-    const todayDateInfoKey = viewMode === 'cycle' ? `school-day:${todayKey}` : null;
-    const { data: todayDateInfo } = useCachedLoad(todayDateInfoKey, () => fetchDateInfo(currentTime));
+    const knownToday = timetableData?.date === todayKey ? timetableData : peekDayTimetable(todayKey);
+    const todayCycleKey = viewMode === 'cycle' && !knownToday ? `cycle-today:${todayKey}` : null;
+    const { data: loadedToday } = useCachedLoad(todayCycleKey, () => fetchDayTimetable(todayKey).catch(() => null));
+    const todayV2 = knownToday || loadedToday || null;
 
     const resolvedCompleteTimetable = completeTimetable || (() => {
         try {
@@ -236,22 +238,20 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
         const cycleDays = fullData.days || {};
 
-        const dayNumbers = Object.keys(cycleDays).map(Number).filter(n => Number.isInteger(n) && n > 0);
-        const weekCount = Math.max(1, Math.ceil(Math.max(0, ...dayNumbers) / days.length));
-        const weeks = Array.from({ length: weekCount }, (_, w) => {
-            const dayNums = days.map((_, d) => w * days.length + d + 1);
-            const label = dayNums.map(n => weekLetter(cycleDays[n]?.dayName)).find(Boolean) || String.fromCharCode(65 + w);
-            return { label, dayNums };
-        });
+        const weeks = buildCycleWeeks(cycleDays).map(week => ({ label: week.label, dayNums: week.cells }));
 
-        const cycleDayNumber = Number(todayDateInfo?.[todayKey]?.dayNumber);
-        const currentCycleDayNumber = Number.isInteger(cycleDayNumber) && cycleDayNumber > 0
-            ? cycleDayNumber
-            : null;
+        const hasTodayPeriods = Array.isArray(todayV2?.periods) && todayV2.periods.length > 0;
+        const currentCycleDayNumber = !hasTodayPeriods ? null : (() => {
+            const byNumber = todayV2.dayNumber != null && cycleDays[todayV2.dayNumber] ? String(todayV2.dayNumber) : null;
+            if (byNumber) return byNumber;
+            const name = String(todayV2.dayName || '').trim().toLowerCase();
+            return name ? Object.keys(cycleDays).find(k => String(cycleDays[k]?.dayName || '').trim().toLowerCase() === name) ?? null : null;
+        })();
 
-        const allDayNums = weeks.flatMap(w => w.dayNums);
+        const allDayNums = weeks.flatMap(w => w.dayNums).filter(k => k != null);
 
         const classPeriod = (dayNum, bellId) => {
+            if (dayNum == null) return null;
             const periods = cycleDays[dayNum]?.periods;
             if (!Array.isArray(periods)) return null;
             const periodInfo = periods.find(p => String(p.bell) === String(bellId));
@@ -266,7 +266,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             if (!Array.isArray(periods)) return;
             periods.forEach(p => {
                 if (p.isRollCall || p.isBreak) return;
-                if (!slotTime.has(p.bell) && p.time) slotTime.set(p.bell, p.time);
+                if (!slotTime.get(p.bell)) slotTime.set(p.bell, p.time || '');
             });
         });
 
@@ -274,7 +274,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             .sort((a, b) => {
                 const ta = slotTime.get(a);
                 const tb = slotTime.get(b);
-                if (ta && tb) return ta.localeCompare(tb);
+                if (ta && tb && ta !== tb) return getMinutes(ta) - getMinutes(tb);
                 return String(a).localeCompare(String(b), undefined, { numeric: true });
             })
             .filter(bellId => allDayNums.some(dayNum => classPeriod(dayNum, bellId)));
@@ -327,7 +327,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                                             <tr className="bg-m-panel border-b border-m-line">
                                                 {days.map((day, dayIndex) => (
                                                     <th key={day} className="px-0.5 py-2 sm:px-4 sm:py-3 text-center sm:text-left text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                                        {currentCycleDayNumber === week.dayNums[dayIndex]
+                                                        {currentCycleDayNumber != null && currentCycleDayNumber === week.dayNums[dayIndex]
                                                             ? <span className="text-accent rounded px-1">{day.slice(0, 3)}</span>
                                                             : day.slice(0, 3)}
                                                     </th>
@@ -337,19 +337,19 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                                         <tbody>
                                             {periodSlots.map(bellId => (
                                                 <tr key={bellId} className="border-b border-zinc-900/[0.05] dark:border-white/[0.05] last:border-0">
-                                                    {week.dayNums.map(dayNum => {
+                                                    {week.dayNums.map((dayNum, dayIndex) => {
                                                         const classInfo = getClassInfo(dayNum, bellId);
 
                                                         if (!classInfo) {
                                                             return (
-                                                                <td key={dayNum} className="px-0.5 py-1 sm:px-2 sm:py-2">
+                                                                <td key={dayIndex} className="px-0.5 py-1 sm:px-2 sm:py-2">
                                                                     <div className={`min-h-[3rem] h-full rounded-xl border border-dashed border-zinc-900/[0.05] dark:border-white/[0.05] bg-zinc-900/[0.012] dark:bg-white/[0.012] transition-all duration-200 ${selectedClass ? 'opacity-40' : ''}`}></div>
                                                                 </td>
                                                             );
                                                         }
 
                                                         return (
-                                                            <td key={dayNum} className="px-0.5 py-1 sm:px-2 sm:py-2">
+                                                            <td key={dayIndex} className="px-0.5 py-1 sm:px-2 sm:py-2">
                                                                 <CycleCell classInfo={classInfo} onSelect={() => setSelectedClass(prev => prev === classInfo.title ? null : classInfo.title)} />
                                                             </td>
                                                         );

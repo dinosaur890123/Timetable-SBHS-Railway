@@ -14,7 +14,19 @@ export const getMinutes = (timeStr) => {
     return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : 0;
 };
 
-export const weekLetter = (dayName) => (String(dayName || '').trim().match(/([A-Z])$/)?.[1] || null);
+export const weekLetter = (dayName) => {
+    const name = String(dayName || '').trim();
+    return name.match(/week\s*([A-Z])\b/i)?.[1]?.toUpperCase()
+        || name.match(/([A-Z])$/)?.[1]
+        || null;
+};
+
+const WEEKDAY_PREFIXES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+export const weekdayIndex = (dayName) => {
+    const prefix = String(dayName || '').trim().slice(0, 3).toLowerCase();
+    const index = WEEKDAY_PREFIXES.indexOf(prefix);
+    return index === -1 ? null : index;
+};
 
 const COLOUR_STORE = 'subject_colours:v2';
 const CUSTOM_COLOUR_STORE = 'custom_subject_colours';
@@ -247,8 +259,50 @@ const formatTeacherName = (teacher) => {
     return last || first || teacher.teacherCode || '';
 };
 
-const pickBestClass = (classes) => {
-    if (!Array.isArray(classes) || classes.length === 0) return null;
+const lastIriSegment = (value) => {
+    const tail = String(value || '').split('?')[0].replace(/\/+$/, '').split('/').pop() || '';
+    try {
+        return decodeURIComponent(tail);
+    } catch {
+        return tail;
+    }
+};
+
+const buildClassIndex = (classes) => {
+    const index = new Map();
+    (Array.isArray(classes) ? classes : []).forEach(cls => {
+        if (!cls || typeof cls !== 'object') return;
+        const code = String(cls.classCode || '').trim();
+        if (code) index.set(code, cls);
+        const iri = cls['@id'] || cls._links?.self?.href;
+        if (iri) {
+            index.set(String(iri), cls);
+            index.set(lastIriSegment(iri), cls);
+        }
+    });
+    return index;
+};
+
+// The V2 API may embed the class object, link it by IRI, or only give its code.
+const resolveEntry = (entry, classIndex) => {
+    if (!entry || typeof entry !== 'object') return null;
+    let cls = entry.class;
+    if (typeof cls === 'string') {
+        cls = classIndex?.get(cls) || classIndex?.get(lastIriSegment(cls)) || { classCode: lastIriSegment(cls) };
+    } else if (!cls && entry.classCode) {
+        cls = classIndex?.get(String(entry.classCode).trim()) || { classCode: String(entry.classCode).trim() };
+    }
+    const teacher = entry.teacher && typeof entry.teacher === 'object'
+        ? entry.teacher
+        : (cls?.defaultTeacher && typeof cls.defaultTeacher === 'object' ? cls.defaultTeacher : null);
+    return { ...entry, class: cls || null, teacher };
+};
+
+const pickBestClass = (rawClasses, classIndex) => {
+    const classes = (Array.isArray(rawClasses) ? rawClasses : [])
+        .map(entry => resolveEntry(entry, classIndex))
+        .filter(entry => entry?.class);
+    if (classes.length === 0) return null;
     if (classes.length === 1) return classes[0];
     return [...classes].sort((a, b) => {
         const pa = Number(a?.class?.priority ?? 0);
@@ -300,6 +354,12 @@ export const isBreakStylePeriod = (bellId, periodInfo = null) => {
     return isSportOrScripturePeriod(periodInfo);
 };
 
+// Accepts "09:00", "09:00:00" or an ISO date-time and returns "HH:MM".
+const clockTime = (value) => {
+    const match = String(value || '').match(/(?:T|^)(\d{1,2}):(\d{2})/);
+    return match ? `${match[1].padStart(2, '0')}:${match[2]}` : '';
+};
+
 const addSubject = (subjects, cls) => {
     const code = String(cls?.classCode || '').trim();
     if (!code || String(cls?.type || '').toLowerCase() === 'rollclass') return;
@@ -312,14 +372,14 @@ const addSubject = (subjects, cls) => {
     };
 };
 
-export const normalizeV2Day = (raw) => {
+export const normalizeV2Day = (raw, classIndex = null) => {
     if (!raw || typeof raw !== 'object') return null;
     const subjects = {};
     const rawPeriods = Array.isArray(raw.periods) ? raw.periods : [];
     const periods = rawPeriods
         .map((slot) => {
             const bellId = String(slot?.period ?? '').trim();
-            const entry = pickBestClass(slot?.classes);
+            const entry = pickBestClass(slot?.classes, classIndex);
             const cls = entry?.class || null;
             const meta = classifyBell(bellId, Boolean(cls), cls);
 
@@ -359,8 +419,8 @@ export const normalizeV2Day = (raw) => {
 
             return {
                 bell: bellId,
-                time: slot?.startTime || '',
-                endTime: slot?.endTime || '',
+                time: clockTime(slot?.startTime),
+                endTime: clockTime(slot?.endTime),
                 type: slot?.type || '',
                 status: slot?.status || '',
                 bellDisplay: meta.bellDisplay,
@@ -394,15 +454,24 @@ export const normalizeV2Day = (raw) => {
     };
 };
 
+const classPeriodCount = (day) => (day?.periods || [])
+    .filter(p => !p.isBreak && !p.isRollCall && p.title && p.title !== 'Free Period').length;
+
+export const hasCycleClasses = (days) => Object.values(days || {}).some(day => classPeriodCount(day) > 0);
+
 export const normalizeV2Complete = (raw) => {
     if (!raw || typeof raw !== 'object') return null;
     const subjects = {};
-    (Array.isArray(raw.classes) ? raw.classes : []).forEach(cls => addSubject(subjects, cls));
+    const rawClasses = Array.isArray(raw.classes) ? raw.classes : [];
+    rawClasses.forEach(cls => addSubject(subjects, cls));
+    const classIndex = buildClassIndex(rawClasses);
     const days = {};
     (Array.isArray(raw.timetable) ? raw.timetable : []).forEach((day, index) => {
-        const normalized = normalizeV2Day(day);
+        const normalized = normalizeV2Day(day, classIndex);
         if (!normalized) return;
         const key = normalized.dayNumber ?? index + 1;
+        // Several timetable structures can share a day number: keep the one with the most classes.
+        if (days[key] && classPeriodCount(days[key]) >= classPeriodCount(normalized)) return;
         days[key] = normalized;
         Object.assign(subjects, normalized.subjects);
     });
@@ -414,6 +483,43 @@ export const normalizeV2Complete = (raw) => {
         days,
         subjects,
     };
+};
+
+// Lays the cycle days out as Monday-to-Friday weeks. Uses the weekday and week letter
+// in each day's name when every day has them, so the grid does not depend on how the
+// API numbers the days (0- or 1-based, with or without weekends).
+export const buildCycleWeeks = (days) => {
+    const entries = Object.entries(days || {})
+        .map(([key, day]) => ({ key, day, num: Number(day?.dayNumber ?? key) }))
+        .filter(({ day }) => Array.isArray(day?.periods))
+        .sort((a, b) => (Number.isFinite(a.num) && Number.isFinite(b.num) ? a.num - b.num : a.key.localeCompare(b.key, undefined, { numeric: true })));
+    if (entries.length === 0) return [];
+
+    const parsed = entries.map(e => ({ ...e, weekday: weekdayIndex(e.day.dayName), week: weekLetter(e.day.dayName) }));
+    const schoolDays = parsed.filter(e => e.weekday == null || e.weekday < 5);
+    const byName = schoolDays.length > 0 && schoolDays.every(e => e.weekday != null && e.week);
+
+    if (byName) {
+        const weeks = [];
+        schoolDays.forEach(e => {
+            let week = weeks.find(w => w.label === e.week);
+            if (!week) {
+                week = { label: e.week, cells: Array(5).fill(null) };
+                weeks.push(week);
+            }
+            if (week.cells[e.weekday] == null) week.cells[e.weekday] = e.key;
+        });
+        return weeks;
+    }
+
+    const weeks = [];
+    for (let i = 0; i < schoolDays.length; i += 5) {
+        const chunk = schoolDays.slice(i, i + 5);
+        const cells = Array.from({ length: 5 }, (_, d) => chunk[d]?.key ?? null);
+        const label = chunk.map(e => e.week).find(Boolean) || String.fromCharCode(65 + weeks.length);
+        weeks.push({ label, cells });
+    }
+    return weeks;
 };
 
 export const isV2Day = (data) => Boolean(data && Array.isArray(data.periods));
