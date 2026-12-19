@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { rememberSubjectColours } from '../utils/timetable';
+import { isV2Day, normalizeV2Complete, normalizeV2Day, rememberSubjectColours } from '../utils/timetable';
 import { clearPageCache, setServingCachedData } from '../utils/pageCache';
 export { onCachedDataChange } from '../utils/pageCache';
 import { normaliseList, normaliseIssuedAward, normaliseIssuedPrize, normaliseRollover, normaliseAward, normaliseHouse, normaliseNomination, normalisePrize } from '../utils/awardScheme';
@@ -272,7 +272,7 @@ async function fetchWithAuth(endpoint) {
 const DAY_TTL = 5 * 60 * 1000;
 const DAY_CACHE_LIMIT = 120;
 const dayCache = new Map();
-const dayInFlight = new Map();
+const rangeInFlight = new Map();
 const sydneyDateKey = (date) => {
     const parts = new Intl.DateTimeFormat('en-AU', {
         timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -283,6 +283,21 @@ const sydneyDateKey = (date) => {
 const dayKey = (date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
     ? date
     : sydneyDateKey(date || new Date());
+const shiftDayKey = (key, offsetDays) => {
+    const d = new Date(`${key}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + offsetDays);
+    return d.toISOString().slice(0, 10);
+};
+const enumerateDayKeys = (fromKey, toKey) => {
+    const keys = [];
+    const cur = new Date(`${fromKey}T00:00:00Z`);
+    const end = new Date(`${toKey}T00:00:00Z`);
+    for (let i = 0; cur <= end && i < 62; i++) {
+        keys.push(cur.toISOString().slice(0, 10));
+        cur.setUTCDate(cur.getUTCDate() + 1);
+    }
+    return keys;
+};
 const sydneyMinutesOfDay = (date) => {
     const parts = new Intl.DateTimeFormat('en-AU', {
         timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -290,20 +305,69 @@ const sydneyMinutesOfDay = (date) => {
     const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
     return Number(values.hour) * 60 + Number(values.minute);
 };
+const resolveStudentId = (studentId) => {
+    if (studentId) return String(studentId);
+    try {
+        const cached = JSON.parse(localStorage.getItem('cached_user') || 'null');
+        return cached?.studentId ? String(cached.studentId) : null;
+    } catch {
+        return null;
+    }
+};
+const emptyDay = (date) => ({
+    date,
+    dayNumber: null,
+    dayName: '',
+    bellPlanName: '',
+    periods: [],
+    subjects: {},
+});
 
 export const peekDayTimetable = (date) => dayCache.get(dayKey(date))?.data ?? null;
 
-export const fetchDayTimetable = (date, { fresh = false } = {}) => {
+export const fetchDayTimetableRange = (from, to, { studentId } = {}) => {
+    const id = resolveStudentId(studentId);
+    if (!id) return Promise.reject(new Error('No student ID available'));
+    const fromKey = dayKey(from);
+    const toKey = dayKey(to);
+    const rangeKey = `${id}:${fromKey}:${toKey}`;
+    if (rangeInFlight.has(rangeKey)) return rangeInFlight.get(rangeKey);
+
+    const query = new URLSearchParams({
+        'date[after]': fromKey,
+        'date[before]': toKey,
+        _itemsPerPage: '60',
+    });
+    const request = fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable/dates?${query.toString()}`)
+        .then(data => {
+            const byDate = new Map();
+            listItems(data).forEach(item => {
+                const normalized = normalizeV2Day(item);
+                if (normalized?.date) {
+                    byDate.set(normalized.date, rememberDay(normalized.date, normalized));
+                }
+            });
+            enumerateDayKeys(fromKey, toKey).forEach(k => {
+                if (!byDate.has(k)) {
+                    byDate.set(k, rememberDay(k, emptyDay(k)));
+                }
+            });
+            return byDate;
+        })
+        .finally(() => rangeInFlight.delete(rangeKey));
+    rangeInFlight.set(rangeKey, request);
+    return request;
+};
+
+export const fetchDayTimetable = (date, { fresh = false, studentId } = {}) => {
     const key = dayKey(date);
     const hit = dayCache.get(key);
     if (!fresh && hit && Date.now() - hit.at < DAY_TTL) return Promise.resolve(hit.data);
-    if (dayInFlight.has(key)) return dayInFlight.get(key);
 
-    const request = fetchWithAuth(`/timetable/daytimetable.json?date=${key}`)
-        .then(data => rememberDay(key, data))
-        .finally(() => dayInFlight.delete(key));
-    dayInFlight.set(key, request);
-    return request;
+    const fromKey = fresh ? key : shiftDayKey(key, -3);
+    const toKey = fresh ? key : shiftDayKey(key, 7);
+    return fetchDayTimetableRange(fromKey, toKey, { studentId })
+        .then(byDate => byDate.get(key) || emptyDay(key));
 };
 
 const rememberDay = (key, data) => {
@@ -315,7 +379,7 @@ const rememberDay = (key, data) => {
     return data;
 };
 
-const SAVED_DAYS_KEY = 'day_cache:v1';
+const SAVED_DAYS_KEY = 'day_cache:v2';
 const savedDayWindow = () => [dayKey(new Date(Date.now() - 7 * 864e5)), dayKey(new Date(Date.now() + 28 * 864e5))];
 let saveDaysTimer = null;
 const saveDaysSoon = () => {
@@ -335,7 +399,9 @@ const loadSavedDays = () => {
         const saved = JSON.parse(localStorage.getItem(SAVED_DAYS_KEY) || '{}');
         const [from, to] = savedDayWindow();
         Object.entries(saved).forEach(([k, entry]) => {
-            if (k >= from && k <= to && entry?.data && !dayCache.has(k)) dayCache.set(k, { data: entry.data, at: Number(entry.at) || 0 });
+            if (k >= from && k <= to && isV2Day(entry?.data) && !dayCache.has(k)) {
+                dayCache.set(k, { data: entry.data, at: Number(entry.at) || 0 });
+            }
         });
     } catch {
     }
@@ -347,40 +413,59 @@ const minutesOf = (time) => {
     return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
 };
 
+const isUpcomingSchoolDay = (key, data, today, nowMinutes) => {
+    if (!data || !Array.isArray(data.periods) || data.periods.length === 0) return false;
+    if (key === today) {
+        const lastBell = Math.max(...data.periods.map(p => minutesOf(p.endTime) ?? minutesOf(p.time) ?? -1));
+        if (nowMinutes >= lastBell) return false;
+    }
+    return true;
+};
+
 export const peekNextSchoolDay = () => {
     const now = new Date();
     const today = dayKey(now);
     const nowMinutes = sydneyMinutesOfDay(now);
     for (const key of [...dayCache.keys()].filter(k => k >= today).sort()) {
         const data = dayCache.get(key)?.data;
-        if (!data || (data.date && data.date !== key)) continue;
-        const inner = data.timetable?.timetable || data.timetable;
-        if (!inner?.periods || Object.keys(inner.periods).length === 0 || !Array.isArray(data.bells) || data.bells.length === 0) continue;
-        if (key === today) {
-            const lastBell = Math.max(...data.bells.map(b => minutesOf(b.endTime) ?? minutesOf(b.time) ?? -1));
-            if (nowMinutes >= lastBell) continue;
+        if (isUpcomingSchoolDay(key, data, today, nowMinutes)) {
+            return new Date(`${key}T00:00`);
         }
-        return new Date(`${key}T00:00`);
     }
     return null;
 };
 
 let nextSchoolDayRequest = null;
-export const fetchNextSchoolDay = () => {
+export const fetchNextSchoolDay = (studentId) => {
+    const id = resolveStudentId(studentId);
+    if (!id) return Promise.reject(new Error('No student ID available'));
     if (nextSchoolDayRequest) return nextSchoolDayRequest;
-    nextSchoolDayRequest = fetchWithAuth('/timetable/daytimetable.json')
-        .then(data => {
-            const today = dayKey(new Date());
-            const served = /^\d{4}-\d{2}-\d{2}$/.test(data?.date || '') ? data.date : today;
-            if (served < today) return { date: new Date(`${today}T00:00`), data: null };
-            return { date: new Date(`${served}T00:00`), data: rememberDay(served, data) };
-        })
+    const now = new Date();
+    const today = dayKey(now);
+    const nowMinutes = sydneyMinutesOfDay(now);
+
+    const findIn = (byDate) => {
+        const match = [...byDate.keys()]
+            .filter(k => k >= today)
+            .sort()
+            .find(k => isUpcomingSchoolDay(k, byDate.get(k), today, nowMinutes));
+        return match ? { date: new Date(`${match}T00:00`), data: byDate.get(match) } : null;
+    };
+
+    nextSchoolDayRequest = fetchDayTimetableRange(today, shiftDayKey(today, 14), { studentId: id })
+        .then(byDate => findIn(byDate) || fetchDayTimetableRange(shiftDayKey(today, 15), shiftDayKey(today, 35), { studentId: id }).then(findIn))
+        .then(found => found || { date: new Date(`${today}T00:00`), data: null })
         .finally(() => { setTimeout(() => { nextSchoolDayRequest = null; }, 30 * 1000); });
     return nextSchoolDayRequest;
 };
 
-export const fetchCompleteTimetable = async () => {
-    return fetchWithAuth('/timetable/timetable.json');
+export const fetchCompleteTimetable = async (studentId) => {
+    const id = resolveStudentId(studentId);
+    if (!id) throw new Error('No student ID available');
+    const raw = await fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable`);
+    const normalized = normalizeV2Complete(raw);
+    rememberSubjectColours(normalized);
+    return normalized;
 };
 
 export const fetchDailyNews = async (date) => {

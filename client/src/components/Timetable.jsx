@@ -3,7 +3,7 @@ import { CalendarDays, AlertCircle, Coffee, Umbrella, Calendar } from 'lucide-re
 import PeriodCard from './PeriodCard';
 import { MotionConfig, motion } from 'framer-motion';
 import { format, getDay } from 'date-fns';
-import { applyPeriodVariations, describeClass, indexSubjects, isBreakBell, isBreakStylePeriod, isSportOrScripturePeriod, resolveRoutineBells, subjectInk, formatTime12Hour } from '../utils/timetable';
+import { buildDaySlots, describeClass, indexSubjects, isV2Complete, subjectInk, formatTime12Hour, weekLetter } from '../utils/timetable';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { useNoteFlowFonts } from './study/noteflow';
 import { SessionLine, SessionSheet, dayKeyOf, endOf, startOf } from './clipboard/sessions';
@@ -83,7 +83,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
 
     const resolvedCompleteTimetable = completeTimetable || (() => {
         try {
-            return JSON.parse(localStorage.getItem('cached_complete_timetable') || 'null');
+            const parsed = JSON.parse(localStorage.getItem('cached_complete_timetable') || 'null');
+            return isV2Complete(parsed) ? parsed : null;
         } catch {
             return null;
         }
@@ -107,11 +108,10 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     const isSchoolHoliday = closure === 'School holidays';
     const minutesOf = (d) => d.getHours() * 60 + d.getMinutes();
 
-    const { bells, timetable } = timetableData || {};
-    const innerTimetable = timetable?.timetable || timetable;
+    const hasPeriods = Array.isArray(timetableData?.periods) && timetableData.periods.length > 0;
     const servedKey = /^\d{4}-\d{2}-\d{2}$/.test(timetableData?.date || '') ? timetableData.date : viewedKey;
 
-    if (viewMode === 'daily' && (!bells || !innerTimetable?.periods || servedKey !== viewedKey)) {
+    if (viewMode === 'daily' && (!hasPeriods || servedKey !== viewedKey)) {
         const nowKeyed = viewedKey < todayKey ? Infinity : viewedKey > todayKey ? -1 : minutesOf(currentTime);
         const daySessions = clipboardSessions
             .filter(s => dayKeyOf(s) === viewedKey)
@@ -185,18 +185,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         );
     }
 
-    const { periods } = innerTimetable || {};
-    const routine = innerTimetable?.routine ? innerTimetable.routine.split(',') : [];
-    const routineBells = resolveRoutineBells(routine, bells);
-    const classVariations = timetableData?.classVariations || {};
-    const roomVariations = timetableData?.roomVariations || {};
-    const daySubjects = timetable?.subjects;
     const subjectIndex = indexSubjects(resolvedCompleteTimetable);
-
-    const getMinutes = (timeStr) => {
-        const [h, m] = timeStr.split(':').map(Number);
-        return h * 60 + m;
-    };
 
     const currentMinutes = !showNow || viewedKey > todayKey
         ? -1
@@ -207,77 +196,18 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     let firstMin = 24 * 60;
     let lastMin = 0;
     let routineData = [];
-    let timelineProgressPos = 0;
     let startedBell = null;
 
     if (viewMode === 'daily') {
-        routineData = routine.map((bellId, index) => {
-            const bell = routineBells[index];
-            if (!bell) return null;
+        const baseSlots = buildDaySlots(timetableData);
+        routineData = baseSlots.map((slot, index) => {
+            if (slot.startMin < firstMin) firstMin = slot.startMin;
+            if (slot.endMin > lastMin) lastMin = slot.endMin;
 
-            let periodInfo = periods?.[bellId] || { title: bell.bellDisplay };
-            const originalTitle = periodInfo.title;
-            const breakInfo = { ...periodInfo, bellDisplay: bell.bellDisplay };
-            const isRealBreak = isBreakBell(bellId, breakInfo);
-
-            if (isRealBreak) {
-                periodInfo = { ...periodInfo, title: periodInfo.title || bell.bellDisplay };
-            } else {
-                periodInfo = applyPeriodVariations(periodInfo, bellId, classVariations, roomVariations);
-                const { name, shortName, colour } = describeClass(periodInfo, daySubjects, subjectIndex);
-                periodInfo = { ...periodInfo, fullTitle: name, shortName, colour };
-            }
-
-            if (bellId === "RC" || (originalTitle && String(originalTitle).toLowerCase().includes("roll call"))) {
-                return null;
-            }
-
-            const startMin = getMinutes(bell.time);
-            const endMin = bell.endTime ? getMinutes(bell.endTime) : startMin + 60;
-
-            if (startMin < firstMin) firstMin = startMin;
-            if (endMin > lastMin) lastMin = endMin;
-
-            const isCurrent = currentMinutes >= startMin && currentMinutes < endMin;
-            const isNext = !isCurrent && currentMinutes !== -1 && currentMinutes < startMin && (index === 0 || currentMinutes >= getMinutes(routineBells[index - 1]?.time || "00:00"));
-
-            const isBreak = isBreakStylePeriod(bellId, breakInfo);
-            if (isRealBreak && String(bellId) === '0') return null;
-
-            const isSportOrScripture = !isRealBreak && isBreak;
-            let label = null;
-            if (isBreak) {
-                if (isRealBreak) {
-                    label = (periodInfo.title || bell.bellDisplay || '').replace(/\s*\d+$/, '');
-                } else {
-                    const rawLabel = periodInfo.fullTitle || periodInfo.title || '';
-                    label = /^sp[\s-]?\d*$/i.test(rawLabel.trim()) ? 'Sport' : rawLabel;
-                }
-            }
-
-            return {
-                bellId, index, bell, periodInfo, startMin, endMin, isCurrent, isNext, isBreak, isRealBreak, isSportOrScripture,
-                label
-            };
-        }).filter(Boolean).reduce((rows, row) => {
-            const prev = rows[rows.length - 1];
-            if (prev?.isRealBreak && row.isRealBreak && prev.label === row.label) {
-                prev.endMin = row.endMin;
-                prev.isCurrent = currentMinutes >= prev.startMin && currentMinutes < prev.endMin;
-                return rows;
-            }
-            rows.push({ ...row });
-            return rows;
-        }, []).map((row, index, rows) => {
-            const lunchRows = rows
-                .map((candidate, rowIndex) => ({ candidate, rowIndex }))
-                .filter(({ candidate }) => candidate.isRealBreak && /lunch/i.test(candidate.periodInfo.title || candidate.bell.bellDisplay || ''));
-            const splitByClass = lunchRows.length > 1 && rows
-                .slice(lunchRows[0].rowIndex + 1, lunchRows[lunchRows.length - 1].rowIndex)
-                .some(middle => !middle.isBreak && middle.periodInfo.title && middle.periodInfo.title !== 'Free Period');
-            if (!splitByClass || !row.isRealBreak || !/lunch/i.test(row.periodInfo.title || row.bell.bellDisplay || '')) return row;
-            const lunchNumber = lunchRows.findIndex(({ rowIndex }) => rowIndex === index) + 1;
-            return { ...row, label: `Lunch ${lunchNumber}` };
+            const isCurrent = currentMinutes >= slot.startMin && currentMinutes < slot.endMin;
+            const prevEnd = index === 0 ? 0 : baseSlots[index - 1].startMin;
+            const isNext = !isCurrent && currentMinutes !== -1 && currentMinutes < slot.startMin && (index === 0 || currentMinutes >= prevEnd);
+            return { ...slot, isCurrent, isNext };
         });
 
         const live = routineData.find(r => r.isCurrent);
@@ -287,14 +217,6 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             bellWatch.current = { key: liveKey, at: sameDay ? Date.now() : 0 };
         }
         startedBell = live && Date.now() - bellWatch.current.at < 2600 ? live.bellId : null;
-
-        if (currentMinutes >= firstMin && currentMinutes <= lastMin) {
-            timelineProgressPos = ((currentMinutes - firstMin) / (lastMin - firstMin)) * 100;
-        } else if (currentMinutes > lastMin) {
-            timelineProgressPos = 100;
-        } else {
-            timelineProgressPos = 0;
-        }
     }
 
     const renderCycleView = () => {
@@ -312,28 +234,13 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         }
 
         const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-        const timetableStructure = fullData.timetable || fullData;
-        const cycleDays = timetableStructure?.days || {};
-
-        const bells = fullData.bells
-            || timetableData?.bells
-            || railTimetable?.bells
-            || (() => {
-                try {
-                    const cached = JSON.parse(localStorage.getItem('cached_timetable') || '{}');
-                    return cached?.bells || [];
-                } catch {
-                    return [];
-                }
-            })();
+        const cycleDays = fullData.days || {};
 
         const dayNumbers = Object.keys(cycleDays).map(Number).filter(n => Number.isInteger(n) && n > 0);
         const weekCount = Math.max(1, Math.ceil(Math.max(0, ...dayNumbers) / days.length));
-        const weekLetter = (name) => (name || '').trim().match(/([A-Z])$/)?.[1] || null;
         const weeks = Array.from({ length: weekCount }, (_, w) => {
             const dayNums = days.map((_, d) => w * days.length + d + 1);
-            const label = dayNums.map(n => weekLetter(cycleDays[n]?.dayname)).find(Boolean) || String.fromCharCode(65 + w);
+            const label = dayNums.map(n => weekLetter(cycleDays[n]?.dayName)).find(Boolean) || String.fromCharCode(65 + w);
             return { label, dayNums };
         });
 
@@ -345,52 +252,37 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         const allDayNums = weeks.flatMap(w => w.dayNums);
 
         const classPeriod = (dayNum, bellId) => {
-            const periodInfo = cycleDays[dayNum]?.periods?.[bellId];
-            if (!periodInfo) return null;
-            const bellDisplay = bells.find(bell => bell.bell === bellId)?.bellDisplay;
-            if (isBreakBell(bellId, { ...periodInfo, bellDisplay })) return null;
-            if (bellId === "RC" || (periodInfo.title && String(periodInfo.title).toLowerCase().includes("roll call"))) return null;
-            if (!periodInfo.title || periodInfo.title === 'Free Period' || periodInfo.title === '') return null;
+            const periods = cycleDays[dayNum]?.periods;
+            if (!Array.isArray(periods)) return null;
+            const periodInfo = periods.find(p => String(p.bell) === String(bellId));
+            if (!periodInfo || periodInfo.isBreak || periodInfo.isRollCall) return null;
+            if (!periodInfo.title || periodInfo.title === 'Free Period') return null;
             return periodInfo;
         };
 
-        const allPeriodSlots = new Set();
+        const slotTime = new Map();
         allDayNums.forEach(dayNum => {
-            const dayData = cycleDays[dayNum];
-            if (dayData?.routine) {
-                dayData.routine.split(',').forEach(bellId => {
-                    const cleanId = String(bellId).trim();
-                    if (cleanId && cleanId !== 'RC') {
-                        allPeriodSlots.add(cleanId);
-                    }
-                });
-            }
-            if (dayData?.periods) {
-                Object.keys(dayData.periods).forEach(bellId => {
-                    const cleanId = String(bellId).trim();
-                    if (cleanId && cleanId !== 'RC') {
-                        allPeriodSlots.add(cleanId);
-                    }
-                });
-            }
+            const periods = cycleDays[dayNum]?.periods;
+            if (!Array.isArray(periods)) return;
+            periods.forEach(p => {
+                if (p.isRollCall || p.isBreak) return;
+                if (!slotTime.has(p.bell) && p.time) slotTime.set(p.bell, p.time);
+            });
         });
 
-        const periodSlots = Array.from(allPeriodSlots).sort((a, b) => {
-            const bellA = bells.find(bell => bell.bell === a);
-            const bellB = bells.find(bell => bell.bell === b);
-            if (bellA?.time && bellB?.time) {
-                return bellA.time.localeCompare(bellB.time);
-            }
-            return String(a).localeCompare(String(b), undefined, { numeric: true });
-        }).filter(bellId => {
-            return allDayNums.some(dayNum => classPeriod(dayNum, bellId));
-        });
+        const periodSlots = Array.from(slotTime.keys())
+            .sort((a, b) => {
+                const ta = slotTime.get(a);
+                const tb = slotTime.get(b);
+                if (ta && tb) return ta.localeCompare(tb);
+                return String(a).localeCompare(String(b), undefined, { numeric: true });
+            })
+            .filter(bellId => allDayNums.some(dayNum => classPeriod(dayNum, bellId)));
 
         const getClassInfo = (dayNum, bellId) => {
             const periodInfo = classPeriod(dayNum, bellId);
             if (!periodInfo) return null;
 
-            const bell = bells.find(b => b.bell === bellId);
             const isSelected = !!selectedClass && periodInfo.title === selectedClass;
             const isDimmed = !!selectedClass && !isSelected;
 
@@ -399,8 +291,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                 title: periodInfo.title,
                 year: periodInfo.year,
                 room: periodInfo.room,
-                teacher: periodInfo.fullTeacher || periodInfo.teacher,
-                bell: bell?.bellDisplay || `Period ${bellId}`,
+                teacher: periodInfo.fullTeacher || periodInfo.teacherCode,
+                bell: periodInfo.bellDisplay || `Period ${bellId}`,
                 isSelected,
                 isDimmed
             };

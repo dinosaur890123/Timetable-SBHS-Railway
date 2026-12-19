@@ -157,6 +157,7 @@ import { format, addDays, isSameDay } from 'date-fns';
 import { ChevronLeft, ChevronRight, Info, AlertTriangle, XCircle, AlertOctagon, AlertCircle } from 'lucide-react';
 import { CanvasLinksProvider } from './context/CanvasLinksContext';
 import { NotificationsContext } from './context/NotificationsContext';
+import { isV2Complete, isV2Day, weekLetter } from './utils/timetable';
 import { fetchFeedbackStatusNotifications } from './services/feedbackApi';
 
 function App() {
@@ -193,7 +194,8 @@ function App() {
     const [timetable, setTimetable] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_timetable');
-            return cached ? JSON.parse(cached) : null;
+            const parsed = cached ? JSON.parse(cached) : null;
+            return isV2Day(parsed) ? parsed : null;
         } catch {
             return null;
         }
@@ -207,7 +209,8 @@ function App() {
     const [completeTimetable, setCompleteTimetable] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_complete_timetable');
-            return cached ? JSON.parse(cached) : null;
+            const parsed = cached ? JSON.parse(cached) : null;
+            return isV2Complete(parsed) ? parsed : null;
         } catch {
             return null;
         }
@@ -353,15 +356,11 @@ function App() {
     }, [calMonth, viewDate]);
 
     const currentWeekLetter = useMemo(() => {
-        const weekLetter = (name) => (name || '').trim().match(/([A-Z])$/)?.[1] || null;
-
-        const railName = railTimetable?.timetable?.timetable?.dayname || railTimetable?.timetable?.dayname;
-        const railLetter = weekLetter(railName);
+        const railLetter = weekLetter(railTimetable?.dayName);
         if (railLetter) return railLetter;
 
         const todayData = peekDayTimetable(new Date());
-        const todayName = todayData?.timetable?.timetable?.dayname || todayData?.timetable?.dayname;
-        const todayLetter = weekLetter(todayName);
+        const todayLetter = weekLetter(todayData?.dayName);
         if (todayLetter) return todayLetter;
 
         if (calMonth) {
@@ -379,8 +378,7 @@ function App() {
 
         try {
             const cached = JSON.parse(localStorage.getItem('cached_timetable') || '{}');
-            const cachedName = cached?.timetable?.timetable?.dayname || cached?.timetable?.dayname;
-            const cachedLetter = weekLetter(cachedName);
+            const cachedLetter = weekLetter(cached?.dayName);
             if (cachedLetter) return cachedLetter;
         } catch {}
 
@@ -1056,7 +1054,7 @@ function App() {
 
         const loadCompleteTimetable = async () => {
             try {
-                const completeTimetableData = await fetchCompleteTimetable();
+                const completeTimetableData = await fetchCompleteTimetable(user.studentId);
                 setCompleteTimetable(completeTimetableData);
                 localStorage.setItem('cached_complete_timetable', JSON.stringify(completeTimetableData));
             } catch (err) {
@@ -1148,18 +1146,8 @@ function App() {
 
     useEffect(() => {
         if (!isAuthenticated()) return;
-        const timer = setTimeout(() => {
-            [1, -1, 2, -2, 3].forEach(offset => {
-                fetchDayTimetable(addDays(viewDate, offset)).catch(() => {});
-            });
-        }, 200);
-        return () => clearTimeout(timer);
-    }, [viewDate, user]);
 
-    useEffect(() => {
-        if (!isAuthenticated()) return;
-
-        fetchNextSchoolDay()
+        fetchNextSchoolDay(user?.studentId)
             .then(({ date, data }) => data || fetchDayTimetable(date))
             .then(setRailTimetable)
             .catch(err => console.error("Failed to fetch rail timetable", err));

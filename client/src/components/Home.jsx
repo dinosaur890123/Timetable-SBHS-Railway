@@ -3,7 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 're
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ArrowRight, PictureInPicture2 } from 'lucide-react';
 import { format, addDays, parseISO } from 'date-fns';
-import { applyPeriodVariations, describeClass, isBreakBell, isBreakStylePeriod, resolveRoutineBells, subjectInk, formatTime12Hour } from '../utils/timetable';
+import { buildDaySlots, subjectInk, formatTime12Hour, weekLetter } from '../utils/timetable';
 import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments, peekDayTimetable } from '../services/api';
@@ -95,52 +95,7 @@ const formatCountdown = (mins) => {
     return hrs > 0 ? `${hrs}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
 };
 
-const buildSlots = (timetableData) => {
-    if (!timetableData?.bells) return [];
-    const inner = timetableData.timetable?.timetable || timetableData.timetable;
-    if (!inner?.periods) return [];
-
-    const routine = inner.routine ? inner.routine.split(',') : [];
-    const routineBells = resolveRoutineBells(routine, timetableData.bells);
-    const classVariations = timetableData.classVariations || {};
-    const roomVariations = timetableData.roomVariations || {};
-
-    return routine.map((bellId, index) => {
-        const bell = routineBells[index];
-        if (!bell) return null;
-
-        let period = inner.periods[bellId] || { title: bell.bellDisplay };
-        const originalTitle = period.title;
-        const breakInfo = { ...period, bellDisplay: bell.bellDisplay };
-        const isRealBreak = isBreakBell(bellId, breakInfo);
-        const isBreak = isBreakStylePeriod(bellId, breakInfo);
-
-        if (isRealBreak) {
-            period = { ...period, title: period.title || bell.bellDisplay };
-        } else {
-            period = applyPeriodVariations(period, bellId, classVariations, roomVariations);
-            const { name, colour } = describeClass(period, timetableData.timetable?.subjects);
-            period = { ...period, fullTitle: name, colour };
-        }
-
-        if (bellId === 'RC' || (originalTitle && String(originalTitle).toLowerCase().includes('roll call'))) return null;
-        if (isRealBreak && String(bellId) === '0') return null;
-
-        const isSportOrScripture = !isRealBreak && isBreak;
-        const startMin = getMinutes(bell.time);
-        const endMin = bell.endTime ? getMinutes(bell.endTime) : startMin + 60;
-        return { bellId, bell, period, isBreak, isRealBreak, isSportOrScripture, startMin, endMin };
-    }).filter(Boolean).reduce((rows, slot) => {
-        const prev = rows[rows.length - 1];
-        const label = slot.period.title?.replace(/\s*\d+$/, '');
-        if (prev?.isRealBreak && slot.isRealBreak && prev.period.title?.replace(/\s*\d+$/, '') === label) {
-            prev.endMin = slot.endMin;
-            return rows;
-        }
-        rows.push(slot);
-        return rows;
-    }, []);
-};
+const buildSlots = (timetableData) => buildDaySlots(timetableData);
 
 const isClass = (slot) => !slot.isBreak && slot.period.title && slot.period.title !== 'Free Period';
 
@@ -653,7 +608,6 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         return () => { active = false; };
     }, [user?.studentId, todayKey, afterSchool]);
 
-    const inner = day?.timetable?.timetable || day?.timetable;
     const dayKey = day?.date || (viewDate ? format(viewDate, 'yyyy-MM-dd') : todayKey);
     const isLive = dayKey === todayKey;
     const classCount = slots.filter(isClass).length;
@@ -667,14 +621,13 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const railHours = isLive && (classCount > 0 || hasExtracurriculars) && nowMin >= dayStart - 120 && nowMin < extendedDayEnd;
     const showRail = !isCycle && railHours && !isPipOpen;
 
-    const weekLetter = (name) => (name || '').trim().match(/([A-Z])$/)?.[1] || null;
     const resolvedCurrentWeek = currentWeek
-        || weekLetter(railTimetable?.timetable?.timetable?.dayname || railTimetable?.timetable?.dayname)
-        || weekLetter(inner?.dayname)
+        || weekLetter(railTimetable?.dayName)
+        || weekLetter(day?.dayName)
         || (() => {
             try {
                 const cached = JSON.parse(localStorage.getItem('cached_timetable') || '{}');
-                return weekLetter(cached?.timetable?.timetable?.dayname || cached?.timetable?.dayname);
+                return weekLetter(cached?.dayName);
             } catch {
                 return null;
             }

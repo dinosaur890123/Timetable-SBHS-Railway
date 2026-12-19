@@ -9,117 +9,17 @@ export const formatTime12Hour = (timeStr) => {
     return `${displayHours}:${String(minutes).padStart(2, '0')}\u00A0${period}`;
 };
 
-const variationMatchesPeriod = (variation, periodInfo) => {
-    if (!variation || !periodInfo) return false;
-    if (variation.title && periodInfo.title && variation.title !== periodInfo.title) {
-        return false;
-    }
-    if (variation.year != null && periodInfo.year != null && String(variation.year) !== String(periodInfo.year)) {
-        return false;
-    }
-    return true;
+export const getMinutes = (timeStr) => {
+    const [h, m] = String(timeStr || '').split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : 0;
 };
 
-export const isBreakBell = (bellId, periodInfo = null) => {
-    if (!bellId) return false;
-    const id = String(bellId).toUpperCase().trim();
-    if (['RC', 'R', 'L', 'RL'].includes(id)) return true;
-
-    const titles = [periodInfo?.title, periodInfo?.bellDisplay]
-        .filter(Boolean)
-        .map(title => String(title).toLowerCase());
-    if (titles.some(title => title.includes('lunch') || title.includes('recess') || title.includes('roll call'))) return true;
-    if (id === '0') {
-        const periodTitle = String(periodInfo?.title || '').trim().toLowerCase();
-        if (!periodTitle || periodTitle === 'period 0' || periodTitle === 'free period') return true;
-    }
-    return false;
-};
-
-// A one-day bell change can assign a new ID to a bell while the timetable
-// routine keeps its usual period IDs. Match known IDs first, then align any
-// changed bells with their position in the day's routine.
-export const resolveRoutineBells = (routine, bells = []) => {
-    if (!Array.isArray(routine) || !Array.isArray(bells)) return [];
-
-    const resolved = new Array(routine.length).fill(null);
-    const used = new Set();
-
-    routine.forEach((bellId, index) => {
-        const match = bells.findIndex((bell, bellIndex) =>
-            !used.has(bellIndex) && String(bell?.bell ?? '').trim() === String(bellId).trim()
-        );
-        if (match >= 0) {
-            resolved[index] = bells[match];
-            used.add(match);
-        }
-    });
-
-    routine.forEach((_, index) => {
-        if (resolved[index]) return;
-        const positionMatch = index < bells.length && !used.has(index)
-            ? index
-            : bells.findIndex((_, bellIndex) => !used.has(bellIndex));
-        if (positionMatch >= 0) {
-            resolved[index] = bells[positionMatch];
-            used.add(positionMatch);
-        }
-    });
-
-    return resolved;
-};
-
-export const isSportOrScripturePeriod = (periodInfo) => {
-    if (!periodInfo) return false;
-    const title = typeof periodInfo === 'string' ? periodInfo : periodInfo.title;
-    const fullTitle = typeof periodInfo === 'object' ? periodInfo.fullTitle : null;
-    return isLinklessTitle(title) || isLinklessTitle(fullTitle);
-};
-
-export const isBreakStylePeriod = (bellId, periodInfo = null) => {
-    if (isBreakBell(bellId, periodInfo)) return true;
-    return isSportOrScripturePeriod(periodInfo);
-};
-
-export const applyPeriodVariations = (periodInfo, bellId, classVariations = {}, roomVariations = {}) => {
-    if (!periodInfo) return periodInfo;
-
-    const enriched = { ...periodInfo };
-
-    const classVar = classVariations?.[bellId];
-    if (classVar && variationMatchesPeriod(classVar, periodInfo)) {
-        const type = (classVar.type || '').toLowerCase();
-        if (type === 'replacement') {
-            enriched.oldTeacher = periodInfo.fullTeacher || periodInfo.teacher || '';
-            enriched.fullTeacher = classVar.casualSurname || classVar.casual || enriched.fullTeacher;
-            enriched.isSubstituted = true;
-        } else if (type === 'nocover') {
-            enriched.oldTeacher = periodInfo.fullTeacher || periodInfo.teacher || '';
-            enriched.fullTeacher = 'No teacher';
-            enriched.isSubstituted = true;
-        } else if (type === 'noclass' || type === 'cancelled' || type === 'cancel') {
-            enriched.oldTeacher = periodInfo.fullTeacher || periodInfo.teacher || '';
-            enriched.fullTeacher = 'Class cancelled';
-            enriched.isCancelled = true;
-        }
-    }
-
-    const roomVar = roomVariations?.[bellId];
-    if (roomVar && variationMatchesPeriod(roomVar, periodInfo) && roomVar.roomTo) {
-        enriched.oldRoom = roomVar.roomFrom || periodInfo.room || '';
-        enriched.room = roomVar.roomTo;
-        enriched.hasRoomChange = true;
-    }
-
-    return enriched;
-};
+export const weekLetter = (dayName) => (String(dayName || '').trim().match(/([A-Z])$/)?.[1] || null);
 
 const COLOUR_STORE = 'subject_colours';
 const CUSTOM_COLOUR_STORE = 'custom_subject_colours';
 let colourCache = null;
 let customColourCache = null;
-
-const subjectKey = (year, shortTitle) => `${year ?? ''}${shortTitle ?? ''}`;
 
 const normaliseColour = (value) => {
     const hex = String(value ?? '').trim().replace(/^#/, '');
@@ -278,8 +178,8 @@ export const applySubjectColourPreset = (presetId, subjectKeys = []) => {
     return next;
 };
 
-export const rememberSubjectColours = (timetableData) => {
-    const subjects = timetableData?.timetable?.subjects;
+export const rememberSubjectColours = (data) => {
+    const subjects = data?.subjects;
     if (!subjects) return;
     const colours = { ...readColours() };
     let changed = false;
@@ -297,22 +197,6 @@ export const rememberSubjectColours = (timetableData) => {
     } catch {}
 };
 
-export const indexSubjects = (completeTimetable) => {
-    const subjects = (completeTimetable?.timetable || completeTimetable)?.subjects;
-    const index = {};
-    Object.values(subjects || {}).forEach(subject => {
-        if (subject?.shortTitle) index[subjectKey(subject.year, subject.shortTitle)] = subject;
-    });
-    return index;
-};
-
-const withYear = (title, year, separator) => {
-    if (!title || year == null) return title || '';
-    const yearPrefix = String(year);
-    if (new RegExp(`^${yearPrefix}(?=\\D|$)`).test(title)) return title;
-    return `${yearPrefix}${separator}${title}`;
-};
-
 const luminance = (colour) => {
     let hex = colour.slice(1);
     if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
@@ -328,18 +212,284 @@ export const subjectInk = (colour) => {
     return { style: { '--subject': colour }, 'data-tone': l > 0.65 ? 'pale' : l < 0.06 ? 'deep' : 'mid' };
 };
 
-export const describeClass = (periodInfo, daySubjects, subjectIndex) => {
-    if (!periodInfo?.title) return { name: periodInfo?.title || '', shortName: periodInfo?.title || '', colour: null };
-    const key = subjectKey(periodInfo.year, periodInfo.title);
-    const subject = daySubjects?.[key] || subjectIndex?.[key];
-    // The API's period and matching subject records carry the class year;
-    // the student's profile year is not used to label individual classes.
-    const classYear = subject?.year ?? periodInfo.year;
-    return {
-        name: subject?.title
-            ? withYear(subject.title, classYear, ' ')
-            : withYear(periodInfo.title, classYear, ''),
-        shortName: withYear(periodInfo.title, classYear, ''),
-        colour: readCustomColours()[key] || normaliseColour(daySubjects?.[key]?.colour) || readColours()[key] || null
+export const formatCourseDisplayName = (classCode, courseName, yearGroup) => {
+    const code = String(classCode || '').trim();
+    const rawCourse = String(courseName || '').trim();
+    if (!rawCourse) return code;
+
+    const base = rawCourse.replace(/\s+(?:Yr|Year)\s*\d+$/i, '').trim();
+    const year = yearGroup != null && Number(yearGroup) > 0 ? String(yearGroup) : '';
+    const parts = code ? code.split(/\s+/) : [];
+    const suffix = parts.length > 1 ? parts[parts.length - 1] : '';
+
+    let name = base;
+    if (year && !new RegExp(`^${year}(?=\\D|$)`).test(name)) {
+        name = `${year} ${name}`;
+    }
+    if (suffix && !new RegExp(`(?:^|\\s)${suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i').test(name)) {
+        name = `${name} ${suffix}`;
+    }
+    return name;
+};
+
+const formatTeacherName = (teacher) => {
+    if (!teacher) return '';
+    const full = [teacher.firstName, teacher.lastName].filter(Boolean).join(' ').trim();
+    return full || teacher.teacherCode || '';
+};
+
+const pickBestClass = (classes) => {
+    if (!Array.isArray(classes) || classes.length === 0) return null;
+    if (classes.length === 1) return classes[0];
+    return [...classes].sort((a, b) => {
+        const pa = Number(a?.class?.priority ?? 0);
+        const pb = Number(b?.class?.priority ?? 0);
+        if (pa !== pb) return pb - pa;
+        const ya = Number(a?.class?.yearGroup ?? 0);
+        const yb = Number(b?.class?.yearGroup ?? 0);
+        return yb - ya;
+    })[0];
+};
+
+const classifyBell = (periodId, hasClass, classObj) => {
+    const id = String(periodId ?? '').toUpperCase().trim();
+    if (id === 'RC' || String(classObj?.type || '').toLowerCase() === 'rollclass') {
+        return { bellDisplay: 'Roll Call', isBreak: true, isRealBreak: false, isRollCall: true };
+    }
+    if (id === 'R') {
+        return { bellDisplay: 'Recess', isBreak: true, isRealBreak: true, isRollCall: false };
+    }
+    const lunchMatch = id.match(/^(?:MTL|WFL|L)(\d*)$/);
+    if (lunchMatch) {
+        const num = lunchMatch[1];
+        return { bellDisplay: num ? `Lunch ${num}` : 'Lunch', isBreak: true, isRealBreak: true, isRollCall: false };
+    }
+    if (id === '0' && !hasClass) {
+        return { bellDisplay: 'Period 0', isBreak: true, isRealBreak: true, isRollCall: false };
+    }
+    return { bellDisplay: `Period ${periodId}`, isBreak: false, isRealBreak: false, isRollCall: false };
+};
+
+export const isBreakBell = (bellId, periodInfo = null) => {
+    if (periodInfo?.isRealBreak != null) return Boolean(periodInfo.isRealBreak);
+    return classifyBell(bellId, Boolean(periodInfo?.title && periodInfo.title !== 'Free Period'), null).isRealBreak;
+};
+
+export const isSportOrScripturePeriod = (periodInfo) => {
+    if (!periodInfo) return false;
+    if (periodInfo.isSportOrScripture != null) return Boolean(periodInfo.isSportOrScripture);
+    const title = typeof periodInfo === 'string' ? periodInfo : periodInfo.title;
+    const fullTitle = typeof periodInfo === 'object' ? periodInfo.fullTitle : null;
+    const faculty = typeof periodInfo === 'object' ? periodInfo.faculty : null;
+    return String(faculty || '').toLowerCase() === 'sport'
+        || isLinklessTitle(title)
+        || isLinklessTitle(fullTitle);
+};
+
+export const isBreakStylePeriod = (bellId, periodInfo = null) => {
+    if (isBreakBell(bellId, periodInfo)) return true;
+    return isSportOrScripturePeriod(periodInfo);
+};
+
+const addSubject = (subjects, cls) => {
+    const code = String(cls?.classCode || '').trim();
+    if (!code || String(cls?.type || '').toLowerCase() === 'rollclass') return;
+    subjects[code] = {
+        title: formatCourseDisplayName(code, cls.courseName, cls.yearGroup),
+        shortTitle: code,
+        year: cls.yearGroup ?? null,
+        colour: normaliseColour(cls.colour),
+        faculty: cls.faculty || '',
     };
+};
+
+export const normalizeV2Day = (raw) => {
+    if (!raw || typeof raw !== 'object') return null;
+    const subjects = {};
+    const rawPeriods = Array.isArray(raw.periods) ? raw.periods : [];
+    const periods = rawPeriods
+        .map((slot) => {
+            const bellId = String(slot?.period ?? '').trim();
+            const entry = pickBestClass(slot?.classes);
+            const cls = entry?.class || null;
+            const meta = classifyBell(bellId, Boolean(cls), cls);
+
+            if (cls && !meta.isRollCall) addSubject(subjects, cls);
+
+            const code = String(cls?.classCode || '').trim();
+            const fullTitle = cls
+                ? formatCourseDisplayName(code, cls.courseName, cls.yearGroup)
+                : meta.isBreak ? meta.bellDisplay : 'Free Period';
+            const title = cls ? code : (meta.isBreak ? meta.bellDisplay : 'Free Period');
+            const isSportOrScripture = !meta.isBreak && Boolean(cls) && (
+                String(cls.faculty || '').toLowerCase() === 'sport'
+                || isLinklessTitle(code)
+                || isLinklessTitle(cls.courseName)
+            );
+
+            let fullTeacher = cls ? formatTeacherName(entry?.teacher) : '';
+            let isSubstituted = false;
+            let isCancelled = false;
+            let hasRoomChange = false;
+
+            const teacherVar = String(entry?.teacherVariationType || '').toUpperCase();
+            if (teacherVar === 'SUBSTITUTE') {
+                isSubstituted = true;
+            } else if (teacherVar === 'NOCOVER' || teacherVar === 'NO_COVER') {
+                fullTeacher = 'No teacher';
+                isSubstituted = true;
+            } else if (teacherVar === 'CANCELLED' || teacherVar === 'NOCLASS' || teacherVar === 'CANCEL') {
+                fullTeacher = 'Class cancelled';
+                isCancelled = true;
+            }
+
+            if (String(entry?.roomVariationType || '').toUpperCase() === 'ROOM') {
+                hasRoomChange = true;
+            }
+
+            return {
+                bell: bellId,
+                time: slot?.startTime || '',
+                endTime: slot?.endTime || '',
+                type: slot?.type || '',
+                status: slot?.status || '',
+                bellDisplay: meta.bellDisplay,
+                isBreak: meta.isBreak,
+                isRealBreak: meta.isRealBreak,
+                isRollCall: meta.isRollCall,
+                isSportOrScripture,
+                title,
+                shortName: cls ? code : title,
+                fullTitle,
+                year: cls?.yearGroup ?? null,
+                faculty: cls?.faculty || '',
+                colour: cls ? normaliseColour(cls.colour) : null,
+                room: entry?.roomCode || '',
+                fullTeacher,
+                teacherCode: entry?.teacher?.teacherCode || '',
+                isSubstituted,
+                isCancelled,
+                hasRoomChange,
+            };
+        })
+        .sort((a, b) => getMinutes(a.time) - getMinutes(b.time));
+
+    return {
+        date: typeof raw.date === 'string' ? raw.date.slice(0, 10) : undefined,
+        dayNumber: raw.dayNumber ?? null,
+        dayName: raw.dayName || '',
+        bellPlanName: raw.bellPlanName || '',
+        periods,
+        subjects,
+    };
+};
+
+export const normalizeV2Complete = (raw) => {
+    if (!raw || typeof raw !== 'object') return null;
+    const subjects = {};
+    (Array.isArray(raw.classes) ? raw.classes : []).forEach(cls => addSubject(subjects, cls));
+    const days = {};
+    (Array.isArray(raw.timetable) ? raw.timetable : []).forEach(day => {
+        const normalized = normalizeV2Day(day);
+        if (normalized?.dayNumber != null) {
+            days[normalized.dayNumber] = normalized;
+            Object.assign(subjects, normalized.subjects);
+        }
+    });
+    return {
+        studentId: raw.studentId ?? null,
+        yearGroup: raw.yearGroup ?? null,
+        rollClass: raw.rollClass ?? null,
+        days,
+        subjects,
+    };
+};
+
+export const isV2Day = (data) => Boolean(data && Array.isArray(data.periods));
+export const isV2Complete = (data) => Boolean(data && data.days && typeof data.days === 'object');
+
+export const indexSubjects = (completeTimetable) => completeTimetable?.subjects || {};
+
+export const describeClass = (periodInfo, daySubjects, subjectIndex) => {
+    const key = periodInfo?.title || '';
+    if (!key) return { name: '', shortName: '', colour: null };
+    const subject = daySubjects?.[key] || subjectIndex?.[key];
+    return {
+        name: periodInfo.fullTitle || subject?.title || key,
+        shortName: periodInfo.shortName || subject?.shortTitle || key,
+        colour: readCustomColours()[key] || normaliseColour(periodInfo.colour) || normaliseColour(subject?.colour) || readColours()[key] || null,
+    };
+};
+
+export const buildDaySlots = (dayData) => {
+    if (!Array.isArray(dayData?.periods) || dayData.periods.length === 0) return [];
+
+    const rows = dayData.periods
+        .map((period, index) => {
+            if (period.isRollCall) return null;
+            if (period.isRealBreak && String(period.bell) === '0') return null;
+
+            const isRealBreak = Boolean(period.isRealBreak);
+            const isSportOrScripture = !isRealBreak && isSportOrScripturePeriod(period);
+            const isBreak = isRealBreak || isSportOrScripture;
+            const startMin = getMinutes(period.time);
+            const endMin = period.endTime ? getMinutes(period.endTime) : startMin + 60;
+
+            let label = null;
+            if (isBreak) {
+                if (isRealBreak) {
+                    label = (period.title || period.bellDisplay || '').replace(/\s*\d+$/, '');
+                } else {
+                    const rawLabel = period.fullTitle || period.title || '';
+                    label = /^\d*sp[\s-]?\d*$/i.test((period.title || '').trim()) ? 'Sport' : rawLabel;
+                }
+            }
+
+            const { name, shortName, colour } = isRealBreak
+                ? { name: period.title, shortName: period.title, colour: null }
+                : describeClass(period, dayData.subjects);
+
+            const enriched = isRealBreak
+                ? period
+                : { ...period, fullTitle: name, shortName, colour };
+
+            return {
+                bellId: period.bell,
+                index,
+                bell: { ...period },
+                period: enriched,
+                periodInfo: enriched,
+                startMin,
+                endMin,
+                isBreak,
+                isRealBreak,
+                isSportOrScripture,
+                label,
+            };
+        })
+        .filter(Boolean)
+        .reduce((acc, row) => {
+            const prev = acc[acc.length - 1];
+            if (prev?.isRealBreak && row.isRealBreak && prev.label === row.label) {
+                prev.endMin = row.endMin;
+                prev.bell = { ...prev.bell, endTime: row.bell.endTime };
+                return acc;
+            }
+            acc.push(row);
+            return acc;
+        }, []);
+
+    const lunchRows = rows
+        .map((candidate, rowIndex) => ({ candidate, rowIndex }))
+        .filter(({ candidate }) => candidate.isRealBreak && /lunch/i.test(candidate.period.title || candidate.bell.bellDisplay || ''));
+    const splitByClass = lunchRows.length > 1 && rows
+        .slice(lunchRows[0].rowIndex + 1, lunchRows[lunchRows.length - 1].rowIndex)
+        .some(middle => !middle.isBreak && middle.period.title && middle.period.title !== 'Free Period');
+
+    if (!splitByClass) return rows;
+    return rows.map((row, index) => {
+        if (!row.isRealBreak || !/lunch/i.test(row.period.title || row.bell.bellDisplay || '')) return row;
+        const lunchNumber = lunchRows.findIndex(({ rowIndex }) => rowIndex === index) + 1;
+        return { ...row, label: `Lunch ${lunchNumber}` };
+    });
 };

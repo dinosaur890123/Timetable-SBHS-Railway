@@ -101,7 +101,7 @@ const CanvasLinksView = ({ onBack, timetableData, completeTimetable }) => {
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const rows = useMemo(() => {
-    const daySubjects = timetableData?.timetable?.subjects;
+    const daySubjects = timetableData?.subjects;
     const subjectIndex = indexSubjects(completeTimetable);
     return Array.from(classes, ([key, period]) => ({
       key,

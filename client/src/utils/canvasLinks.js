@@ -2,7 +2,7 @@ export const DEFAULT_CANVAS_HOST = 'sydneyboyshigh.instructure.com';
 export const WELLIO_HOST = 'app.wellioeducation.com';
 const CANVAS_HOSTS = new Set([DEFAULT_CANVAS_HOST, 'canvas.sbhs.net.au']);
 
-export const classKey = (year, title) => `${year ?? ''}${title ?? ''}`;
+export const classKey = (_year, title) => String(title ?? '').trim();
 
 export const parseLinkInput = (raw, canvasHost = DEFAULT_CANVAS_HOST) => {
     let value = String(raw ?? '').trim();
@@ -46,29 +46,32 @@ export const isWellioUrl = (raw) => {
 export const isLinklessTitle = (title) => {
     if (!title) return false;
     const t = String(title).toLowerCase();
-    return t.includes('sport') || /^sp[\s-]?\d/.test(t) || t.includes('scripture');
+    return t.includes('sport') || /^(?:\d+\s*)?sp[\s-]?\d/.test(t) || t.includes('scripture');
 };
 
 const isClassPeriod = (period) => period?.title
+    && !period.isBreak
+    && !period.isRollCall
+    && !period.isSportOrScripture
     && period.title !== 'Free Period'
     && !period.title.toLowerCase().includes('roll call')
-    && !isLinklessTitle(period.title);
+    && !isLinklessTitle(period.title)
+    && !isLinklessTitle(period.fullTitle);
 
 export const collectClasses = (completeTimetable, timetableData) => {
     const classes = new Map();
     const add = (period) => {
         if (!isClassPeriod(period)) return;
         const key = classKey(period.year, period.title);
-        if (!classes.has(key)) classes.set(key, period);
+        if (key && !classes.has(key)) classes.set(key, period);
     };
 
-    const cycle = completeTimetable?.timetable || completeTimetable;
-    Object.values(cycle?.days || {}).forEach(day => Object.values(day?.periods || {}).forEach(add));
-    Object.values(cycle?.periods || {}).forEach(add);
+    Object.values(completeTimetable?.days || {}).forEach(day => {
+        (Array.isArray(day?.periods) ? day.periods : []).forEach(add);
+    });
 
     if (classes.size === 0) {
-        const day = timetableData?.timetable?.timetable || timetableData?.timetable;
-        Object.values(day?.periods || {}).forEach(add);
+        (Array.isArray(timetableData?.periods) ? timetableData.periods : []).forEach(add);
     }
     return classes;
 };
