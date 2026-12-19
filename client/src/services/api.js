@@ -288,6 +288,11 @@ const shiftDayKey = (key, offsetDays) => {
     d.setUTCDate(d.getUTCDate() + offsetDays);
     return d.toISOString().slice(0, 10);
 };
+const mondayToSundayRange = (key) => {
+    const weekday = new Date(`${key}T00:00:00Z`).getUTCDay();
+    const from = shiftDayKey(key, -((weekday + 6) % 7));
+    return [from, shiftDayKey(from, 6)];
+};
 const enumerateDayKeys = (fromKey, toKey) => {
     const keys = [];
     const cur = new Date(`${fromKey}T00:00:00Z`);
@@ -325,11 +330,19 @@ const emptyDay = (date) => ({
 
 export const peekDayTimetable = (date) => dayCache.get(dayKey(date))?.data ?? null;
 
-export const fetchDayTimetableRange = (from, to, { studentId } = {}) => {
+export const fetchDayTimetableRange = (from, to, { studentId, fresh = false } = {}) => {
     const id = resolveStudentId(studentId);
     if (!id) return Promise.reject(new Error('No student ID available'));
     const fromKey = dayKey(from);
     const toKey = dayKey(to);
+    const keys = enumerateDayKeys(fromKey, toKey);
+    const now = Date.now();
+    if (!fresh && keys.length && keys.every(key => {
+        const hit = dayCache.get(key);
+        return hit && now - hit.at < DAY_TTL;
+    })) {
+        return Promise.resolve(new Map(keys.map(key => [key, dayCache.get(key).data])));
+    }
     const rangeKey = `${id}:${fromKey}:${toKey}`;
     if (rangeInFlight.has(rangeKey)) return rangeInFlight.get(rangeKey);
 
@@ -347,7 +360,7 @@ export const fetchDayTimetableRange = (from, to, { studentId } = {}) => {
                     byDate.set(normalized.date, rememberDay(normalized.date, normalized));
                 }
             });
-            enumerateDayKeys(fromKey, toKey).forEach(k => {
+            keys.forEach(k => {
                 if (!byDate.has(k)) {
                     byDate.set(k, rememberDay(k, emptyDay(k)));
                 }
@@ -363,10 +376,8 @@ export const fetchDayTimetable = (date, { fresh = false, studentId } = {}) => {
     const key = dayKey(date);
     const hit = dayCache.get(key);
     if (!fresh && hit && Date.now() - hit.at < DAY_TTL) return Promise.resolve(hit.data);
-
-    const fromKey = fresh ? key : shiftDayKey(key, -3);
-    const toKey = fresh ? key : shiftDayKey(key, 7);
-    return fetchDayTimetableRange(fromKey, toKey, { studentId })
+    const [fromKey, toKey] = mondayToSundayRange(key);
+    return fetchDayTimetableRange(fromKey, toKey, { studentId, fresh })
         .then(byDate => byDate.get(key) || emptyDay(key));
 };
 
