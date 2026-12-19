@@ -5,6 +5,7 @@ import {
     applySubjectColourPreset,
     getCustomSubjectColours,
     getKnownSubjectColours,
+    matchesStudentYear,
     setCustomSubjectColour,
 } from '../utils/timetable';
 
@@ -137,11 +138,33 @@ const GradientWheel = ({ value, onChange }) => {
     );
 };
 
-const SubjectColoursView = ({ onBack, onColoursChange }) => {
+const SubjectColoursView = ({ onBack, onColoursChange, completeTimetable, currentYear }) => {
     const [customColours, setCustomColours] = useState(() => getCustomSubjectColours());
-    const knownColours = useMemo(() => getKnownSubjectColours(), []);
+    const knownColours = useMemo(() => {
+        const stored = getKnownSubjectColours();
+        const year = currentYear ?? completeTimetable?.yearGroup;
+        const subjects = completeTimetable?.subjects;
+        if (subjects && Object.keys(subjects).length > 0) {
+            const current = {};
+            Object.entries(subjects).forEach(([key, subject]) => {
+                if (!matchesStudentYear(key, year)) return;
+                const colour = subject?.colour || stored[key];
+                if (colour) current[key] = colour;
+            });
+            return current;
+        }
+        return Object.fromEntries(
+            Object.entries(stored).filter(([key]) => matchesStudentYear(key, year))
+        );
+    }, [completeTimetable, currentYear]);
     const subjectKeys = useMemo(() => Object.keys(knownColours).sort(), [knownColours]);
-    const [selectedKey, setSelectedKey] = useState(() => Object.keys(getKnownSubjectColours()).sort()[0] || null);
+    const [selectedKey, setSelectedKey] = useState(() => subjectKeys[0] || null);
+
+    useEffect(() => {
+        if (!selectedKey || !subjectKeys.includes(selectedKey)) {
+            setSelectedKey(subjectKeys[0] || null);
+        }
+    }, [subjectKeys, selectedKey]);
 
     const updateAndSync = (next) => {
         setCustomColours(next);

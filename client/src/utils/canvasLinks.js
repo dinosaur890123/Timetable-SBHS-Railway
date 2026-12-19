@@ -58,13 +58,27 @@ const isClassPeriod = (period) => period?.title
     && !isLinklessTitle(period.title)
     && !isLinklessTitle(period.fullTitle);
 
-export const collectClasses = (completeTimetable, timetableData) => {
+export const collectClasses = (completeTimetable, timetableData, currentYear = completeTimetable?.yearGroup) => {
     const classes = new Map();
+    const year = Number(currentYear);
+    const matchesYear = (key) => !Number.isInteger(year) || year <= 0
+        || new RegExp(`^${year}(?=\\D|$)`).test(String(key || '').trim());
+
     const add = (period) => {
         if (!isClassPeriod(period)) return;
         const key = classKey(period.year, period.title);
-        if (key && !classes.has(key)) classes.set(key, period);
+        if (key && matchesYear(key) && !classes.has(key)) classes.set(key, period);
     };
+
+    Object.entries(completeTimetable?.subjects || {}).forEach(([key, subject]) => {
+        add({
+            title: subject?.shortTitle || key,
+            fullTitle: subject?.title || key,
+            year: subject?.year ?? null,
+            faculty: subject?.faculty || '',
+            colour: subject?.colour || null,
+        });
+    });
 
     Object.values(completeTimetable?.days || {}).forEach(day => {
         (Array.isArray(day?.periods) ? day.periods : []).forEach(add);

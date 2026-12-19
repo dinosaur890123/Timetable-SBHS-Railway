@@ -1055,6 +1055,7 @@ function App() {
         const loadCompleteTimetable = async () => {
             try {
                 const completeTimetableData = await fetchCompleteTimetable(user.studentId);
+                if (!completeTimetableData) return;
                 setCompleteTimetable(completeTimetableData);
                 localStorage.setItem('cached_complete_timetable', JSON.stringify(completeTimetableData));
             } catch (err) {
@@ -1382,7 +1383,7 @@ function App() {
 
     return (
         <MotionConfig reducedMotion="user">
-        <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} linksEnabled={canvasLinksEnabled}>
+        <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} currentYear={completeTimetable?.yearGroup ?? user?.yearGroup} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
             <div className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
             <AppBackground image={background.image} dim={background.dim} />
@@ -1641,7 +1642,12 @@ function App() {
                             )}
 
                             {currentView === 'subject-colours' && (
-                                <SubjectColoursView onBack={() => setCurrentView('profile')} onColoursChange={() => savePreferences()} />
+                                <SubjectColoursView
+                                    onBack={() => setCurrentView('profile')}
+                                    onColoursChange={() => savePreferences()}
+                                    completeTimetable={completeTimetable}
+                                    currentYear={completeTimetable?.yearGroup ?? user?.yearGroup}
+                                />
                             )}
 
                             {currentView === 'build-notes' && (

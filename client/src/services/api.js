@@ -370,8 +370,18 @@ export const fetchDayTimetable = (date, { fresh = false, studentId } = {}) => {
         .then(byDate => byDate.get(key) || emptyDay(key));
 };
 
+const resolveStudentYear = () => {
+    try {
+        const cached = JSON.parse(localStorage.getItem('cached_user') || 'null');
+        const year = Number(cached?.yearGroup);
+        return Number.isInteger(year) && year > 0 ? year : null;
+    } catch {
+        return null;
+    }
+};
+
 const rememberDay = (key, data) => {
-    rememberSubjectColours(data);
+    rememberSubjectColours(data, resolveStudentYear());
     dayCache.delete(key);
     dayCache.set(key, { data, at: Date.now() });
     if (dayCache.size > DAY_CACHE_LIMIT) dayCache.delete(dayCache.keys().next().value);
@@ -379,7 +389,7 @@ const rememberDay = (key, data) => {
     return data;
 };
 
-const SAVED_DAYS_KEY = 'day_cache:v2';
+const SAVED_DAYS_KEY = 'day_cache:v3';
 const savedDayWindow = () => [dayKey(new Date(Date.now() - 7 * 864e5)), dayKey(new Date(Date.now() + 28 * 864e5))];
 let saveDaysTimer = null;
 const saveDaysSoon = () => {
@@ -462,9 +472,29 @@ export const fetchNextSchoolDay = (studentId) => {
 export const fetchCompleteTimetable = async (studentId) => {
     const id = resolveStudentId(studentId);
     if (!id) throw new Error('No student ID available');
-    const raw = await fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable`);
-    const normalized = normalizeV2Complete(raw);
-    rememberSubjectColours(normalized);
+    const today = dayKey(new Date());
+    const year = Number(today.slice(0, 4));
+    const [raw, classesRaw] = await Promise.all([
+        fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable`).catch(() => null),
+        fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable/classes?context=${year}&_itemsPerPage=100`).catch(() => null),
+    ]);
+    const mergedRaw = {
+        ...(raw && typeof raw === 'object' ? raw : {}),
+        classes: [...(Array.isArray(raw?.classes) ? raw.classes : []), ...listItems(classesRaw)],
+    };
+    const normalized = normalizeV2Complete(mergedRaw);
+    if (Object.keys(normalized.days).length === 0) {
+        const byDate = await fetchDayTimetableRange(shiftDayKey(today, -14), shiftDayKey(today, 14), { studentId: id }).catch(() => new Map());
+        byDate.forEach(day => {
+            if (!day?.dayNumber || !Array.isArray(day.periods) || day.periods.length === 0) return;
+            if (!normalized.days[day.dayNumber]) normalized.days[day.dayNumber] = day;
+            Object.assign(normalized.subjects, day.subjects);
+        });
+    }
+    if (!raw && Object.keys(normalized.days).length === 0 && Object.keys(normalized.subjects).length === 0) {
+        throw new Error('Complete timetable unavailable');
+    }
+    rememberSubjectColours(normalized, normalized.yearGroup ?? resolveStudentYear());
     return normalized;
 };
 

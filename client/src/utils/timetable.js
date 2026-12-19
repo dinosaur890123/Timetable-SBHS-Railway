@@ -16,10 +16,16 @@ export const getMinutes = (timeStr) => {
 
 export const weekLetter = (dayName) => (String(dayName || '').trim().match(/([A-Z])$/)?.[1] || null);
 
-const COLOUR_STORE = 'subject_colours';
+const COLOUR_STORE = 'subject_colours:v2';
 const CUSTOM_COLOUR_STORE = 'custom_subject_colours';
 let colourCache = null;
 let customColourCache = null;
+
+export const matchesStudentYear = (classCode, yearGroup) => {
+    const year = Number(yearGroup);
+    if (!Number.isInteger(year) || year <= 0) return true;
+    return new RegExp(`^${year}(?=\\D|$)`).test(String(classCode || '').trim());
+};
 
 const normaliseColour = (value) => {
     const hex = String(value ?? '').trim().replace(/^#/, '');
@@ -178,12 +184,13 @@ export const applySubjectColourPreset = (presetId, subjectKeys = []) => {
     return next;
 };
 
-export const rememberSubjectColours = (data) => {
+export const rememberSubjectColours = (data, currentYear = data?.yearGroup) => {
     const subjects = data?.subjects;
     if (!subjects) return;
     const colours = { ...readColours() };
     let changed = false;
     Object.entries(subjects).forEach(([key, subject]) => {
+        if (!matchesStudentYear(key, currentYear)) return;
         const colour = normaliseColour(subject?.colour);
         if (colour && colours[key] !== colour) {
             colours[key] = colour;
@@ -234,8 +241,10 @@ export const formatCourseDisplayName = (classCode, courseName, yearGroup) => {
 
 const formatTeacherName = (teacher) => {
     if (!teacher) return '';
-    const full = [teacher.firstName, teacher.lastName].filter(Boolean).join(' ').trim();
-    return full || teacher.teacherCode || '';
+    const first = String(teacher.firstName || '').trim();
+    const last = String(teacher.lastName || '').trim();
+    if (first && last) return `${first[0]} ${last}`;
+    return last || first || teacher.teacherCode || '';
 };
 
 const pickBestClass = (classes) => {
@@ -389,14 +398,15 @@ export const normalizeV2Complete = (raw) => {
     const subjects = {};
     (Array.isArray(raw.classes) ? raw.classes : []).forEach(cls => addSubject(subjects, cls));
     const days = {};
-    (Array.isArray(raw.timetable) ? raw.timetable : []).forEach(day => {
+    (Array.isArray(raw.timetable) ? raw.timetable : []).forEach((day, index) => {
         const normalized = normalizeV2Day(day);
-        if (normalized?.dayNumber != null) {
-            days[normalized.dayNumber] = normalized;
-            Object.assign(subjects, normalized.subjects);
-        }
+        if (!normalized) return;
+        const key = normalized.dayNumber ?? index + 1;
+        days[key] = normalized;
+        Object.assign(subjects, normalized.subjects);
     });
     return {
+        schemaVersion: 2,
         studentId: raw.studentId ?? null,
         yearGroup: raw.yearGroup ?? null,
         rollClass: raw.rollClass ?? null,
@@ -406,7 +416,13 @@ export const normalizeV2Complete = (raw) => {
 };
 
 export const isV2Day = (data) => Boolean(data && Array.isArray(data.periods));
-export const isV2Complete = (data) => Boolean(data && data.days && typeof data.days === 'object');
+export const isV2Complete = (data) => Boolean(
+    data
+    && data.schemaVersion === 2
+    && data.days
+    && typeof data.days === 'object'
+    && Object.values(data.days).every(isV2Day)
+);
 
 export const indexSubjects = (completeTimetable) => completeTimetable?.subjects || {};
 
