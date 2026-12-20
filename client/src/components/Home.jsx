@@ -704,6 +704,13 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                     <ViewModeToggle viewMode={viewMode} onViewModeChange={onViewModeChange} />
                 </div>
                 <section className="min-w-0">
+                    {viewMode === 'daily' && viewDate && viewDate.getFullYear() < now.getFullYear() && (
+                        <div className="mb-1 flex justify-end">
+                            <span className="rounded-full border border-zinc-900/[0.08] px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-white/[0.1] dark:text-zinc-400">
+                                {format(viewDate, 'yyyy')}
+                            </span>
+                        </div>
+                    )}
                     {dayNav}
                     {children}
                 </section>
