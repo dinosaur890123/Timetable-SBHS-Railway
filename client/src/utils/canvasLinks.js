@@ -46,7 +46,7 @@ export const isWellioUrl = (raw) => {
 export const isLinklessTitle = (title) => {
     if (!title) return false;
     const t = String(title).toLowerCase();
-    return t.includes('sport') || /^(?:\d+\s*)?sp[\s-]?\d/.test(t) || t.includes('scripture');
+    return t.includes('sport') || /^(?:\d+\s*)?sp[\s-]?\d/.test(t) || t.includes('scripture') || /^\d+ya\b/.test(t.trim());
 };
 
 const isClassPeriod = (period) => period?.title

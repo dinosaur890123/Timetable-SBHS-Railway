@@ -700,17 +700,15 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             <div className={`mx-auto ${contentWidth}`}>
             <div className={showRail ? 'grid md:gap-6 lg:gap-10 lg:grid-cols-[minmax(0,1fr)_280px]' : ''}>
                 {rail && <div className="lg:hidden">{rail}</div>}
-                <div className="mb-3 md:hidden">
+                <div className="mb-3 flex items-center justify-between md:hidden">
                     <ViewModeToggle viewMode={viewMode} onViewModeChange={onViewModeChange} />
+                    {viewMode === 'daily' && viewDate && viewDate.getFullYear() < now.getFullYear() && (
+                        <span className="rounded-full border border-zinc-900/[0.08] px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-white/[0.1] dark:text-zinc-400">
+                            {format(viewDate, 'yyyy')}
+                        </span>
+                    )}
                 </div>
                 <section className="min-w-0">
-                    {viewMode === 'daily' && viewDate && viewDate.getFullYear() < now.getFullYear() && (
-                        <div className="mb-1 flex justify-end">
-                            <span className="rounded-full border border-zinc-900/[0.08] px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-white/[0.1] dark:text-zinc-400">
-                                {format(viewDate, 'yyyy')}
-                            </span>
-                        </div>
-                    )}
                     {dayNav}
                     {children}
                 </section>

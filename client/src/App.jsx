@@ -1418,7 +1418,7 @@ function App() {
                 {ambientLight && <AmbientLight variant="panel" festive={festiveAmbient} />}
                 <div aria-hidden className="pointer-events-none absolute -z-10 inset-x-0 top-14 h-72 m-dots" />
 
-                <div className="relative flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
+                <div className="app-scroll-container relative flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
                 {maintenance && ['Admin', 'Insider'].includes(user?.role) && (
                     <div className="mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl flex items-center gap-3 text-sm font-medium bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 border">
                         <AlertTriangle size={18} className="shrink-0" />
@@ -1518,6 +1518,11 @@ function App() {
                                             </div>
 
                                             <div className="flex items-center gap-1.5 shrink-0">
+                                                {viewDate.getFullYear() < new Date().getFullYear() && (
+                                                    <span className="hidden rounded-full border border-zinc-900/[0.08] px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-white/[0.1] dark:text-zinc-400 md:inline-flex">
+                                                        {format(viewDate, 'yyyy')}
+                                                    </span>
+                                                )}
                                                 {!(defaultDate && isSameDay(viewDate, defaultDate)) && (
                                                     <button
                                                         onClick={resetToday}

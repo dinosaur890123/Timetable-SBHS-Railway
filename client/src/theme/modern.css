@@ -1,7 +1,4 @@
 html[data-ui="modern"] {
-  /* Keep the page content aligned when a view doesn't need a vertical scrollbar. */
-  scrollbar-gutter: stable;
-
   --zinc-50: 249 249 247;
   --zinc-100: 243 243 240;
   --zinc-200: 233 233 229;
@@ -44,6 +41,11 @@ html[data-ui="modern"] body {
   letter-spacing: -0.005em;
   font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
+}
+
+/* Keep content inside the app's main scrolling area aligned when it doesn't overflow. */
+html[data-ui="modern"] .app-scroll-container {
+  scrollbar-gutter: stable;
 }
 
 html[data-ui="modern"] .font-black { font-weight: 650; }
