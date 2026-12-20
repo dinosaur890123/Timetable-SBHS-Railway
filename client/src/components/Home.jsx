@@ -703,7 +703,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                 <div className="mb-3 flex items-center justify-between md:hidden">
                     <ViewModeToggle viewMode={viewMode} onViewModeChange={onViewModeChange} />
                     {viewMode === 'daily' && viewDate && viewDate.getFullYear() < now.getFullYear() && (
-                        <span className="rounded-full border border-zinc-900/[0.08] px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-white/[0.1] dark:text-zinc-400">
+                        <span className="mt-2.5 rounded-full border border-zinc-900/[0.08] px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-white/[0.1] dark:text-zinc-400">
                             {format(viewDate, 'yyyy')}
                         </span>
                     )}
