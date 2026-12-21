@@ -241,6 +241,10 @@ export const formatCourseDisplayName = (classCode, courseName, yearGroup) => {
     const parts = code ? code.split(/\s+/) : [];
     const suffix = parts.length > 1 ? parts[parts.length - 1] : '';
 
+    if (/^sport$/i.test(base) && year) {
+        return `${year} Sport ${suffix || year}`;
+    }
+
     let name = base;
     if (year && !new RegExp(`^${year}(?=\\D|$)`).test(name)) {
         name = `${year} ${name}`;
