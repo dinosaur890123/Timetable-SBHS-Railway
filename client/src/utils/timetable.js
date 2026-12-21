@@ -568,7 +568,8 @@ export const buildDaySlots = (dayData) => {
                     label = (period.title || period.bellDisplay || '').replace(/\s*\d+$/, '');
                 } else {
                     const rawLabel = period.fullTitle || period.title || '';
-                    label = /^\d*sp[\s-]?\d*$/i.test((period.title || '').trim()) ? 'Sport' : rawLabel;
+                    const isSportCode = /^\d*sp[\s-]?\d*$/i.test((period.title || '').trim());
+                    label = isSportCode && rawLabel === period.title ? 'Sport' : rawLabel;
                 }
             }
 
