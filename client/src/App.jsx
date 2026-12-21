@@ -5,7 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import AmbientLight, { festiveThemeAt } from './components/modern/AmbientLight';
-import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl } from './components/modern/AppBackground';
+import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl, normalizeBackgroundWash } from './components/modern/AppBackground';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
 import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
@@ -708,6 +708,7 @@ function App() {
                 uiLook,
                 backgroundImage: background.image,
                 backgroundDim: background.dim,
+                backgroundWash: background.wash,
                 dashboardLayoutMobile: JSON.parse(localStorage.getItem('dashboard_layout_mobile') || 'null'),
                 dashboardLayoutDesktop: JSON.parse(localStorage.getItem('dashboard_layout_desktop') || 'null'),
                 clockWidgetFormat: localStorage.getItem('clock_widget_format') || null,
@@ -989,12 +990,13 @@ function App() {
                             setAmbientLight(prefs.ambientLight);
                             localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
                         }
-                        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined) {
+                        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined || prefs.backgroundWash !== undefined) {
                             setBackground(prev => ({
                                 image: prefs.backgroundImage !== undefined
                                     ? (isValidBackgroundUrl(prefs.backgroundImage) ? prefs.backgroundImage.trim() : '')
                                     : prev.image,
-                                dim: prefs.backgroundDim !== undefined ? prefs.backgroundDim !== false : prev.dim
+                                dim: prefs.backgroundDim !== undefined ? prefs.backgroundDim !== false : prev.dim,
+                                wash: prefs.backgroundWash !== undefined ? normalizeBackgroundWash(prefs.backgroundWash) : prev.wash
                             }));
                         }
                         if (prefs.showClipboardEvents !== undefined) {
@@ -1386,7 +1388,7 @@ function App() {
         <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} currentYear={completeTimetable?.yearGroup ?? user?.yearGroup} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
             <div className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
-            <AppBackground image={background.image} dim={background.dim} />
+            <AppBackground image={background.image} dim={background.dim} wash={background.wash} />
             {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
 

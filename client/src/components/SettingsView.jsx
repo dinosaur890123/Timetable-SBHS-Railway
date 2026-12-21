@@ -5,7 +5,7 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
 import { festiveThemeAt } from './modern/AmbientLight';
-import { isValidBackgroundUrl, normalizeBackgroundUrl } from './modern/AppBackground';
+import { isValidBackgroundUrl, normalizeBackgroundUrl, normalizeBackgroundWash } from './modern/AppBackground';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -120,6 +120,7 @@ const SettingsView = ({
     const [backgroundDraft, setBackgroundDraft] = useState(background?.image || '');
     const [backgroundError, setBackgroundError] = useState(false);
     const backgroundDim = background?.dim !== false;
+    const backgroundWash = normalizeBackgroundWash(background?.wash);
     useEffect(() => {
         setBackgroundDraft(background?.image || '');
         setBackgroundError(false);
@@ -129,7 +130,7 @@ const SettingsView = ({
         const value = backgroundDraft.trim();
         if (!value) {
             setBackgroundError(false);
-            if (background?.image) setBackground({ image: '', dim: backgroundDim });
+            if (background?.image) setBackground({ image: '', dim: backgroundDim, wash: backgroundWash });
             return;
         }
         if (!isValidBackgroundUrl(value)) {
@@ -139,14 +140,14 @@ const SettingsView = ({
         const normalized = normalizeBackgroundUrl(value);
         setBackgroundError(false);
         if (normalized !== (background?.image || '')) {
-            setBackground({ image: normalized, dim: backgroundDim });
+            setBackground({ image: normalized, dim: backgroundDim, wash: backgroundWash });
         }
     };
 
     const clearBackground = () => {
         setBackgroundDraft('');
         setBackgroundError(false);
-        setBackground({ image: '', dim: backgroundDim });
+        setBackground({ image: '', dim: backgroundDim, wash: backgroundWash });
     };
     const isPaperLook = uiLook === 'paper';
     const festiveActive = Boolean(festiveThemeAt() || festiveAmbient);
@@ -327,8 +328,28 @@ const SettingsView = ({
                         <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Dim and blur for readability</span>
                         <Switch
                             checked={backgroundDim}
-                            onChange={(dim) => setBackground({ image: background?.image || '', dim })}
+                            onChange={(dim) => setBackground({ image: background?.image || '', dim, wash: backgroundWash })}
                             label="Dim and blur background"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-4 text-[13px] text-zinc-500 dark:text-zinc-400">
+                            <label htmlFor="background-wash">White overlay</label>
+                            <output htmlFor="background-wash">{backgroundWash}%</output>
+                        </div>
+                        <input
+                            id="background-wash"
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="1"
+                            value={backgroundWash}
+                            onChange={(e) => {
+                                const wash = normalizeBackgroundWash(e.target.value);
+                                setBackground(prev => ({ ...prev, wash }));
+                            }}
+                            className="w-full accent-accent cursor-pointer"
+                            aria-valuetext={`${backgroundWash}%`}
                         />
                     </div>
                 </Row>
