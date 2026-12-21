@@ -171,8 +171,8 @@ const SettingsView = ({
                     {initialsOf(user)}
                 </span>
                 <div className="min-w-0 flex-1">
-                    <div className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white truncate">{user?.givenName} {user?.surname}</div>
-                    <div className="text-[13px] text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</div>
+                    <div className="text-[clamp(0.75rem,3.5vw,1.25rem)] font-semibold leading-tight tracking-tight text-zinc-900 dark:text-white break-words">{user?.givenName} {user?.surname}</div>
+                    <div className="text-[clamp(0.625rem,2.5vw,0.8125rem)] text-zinc-500 dark:text-zinc-400 break-all">{user?.email}</div>
                 </div>
                 <button
                     onClick={onSignOut}
