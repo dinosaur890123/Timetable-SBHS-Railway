@@ -120,7 +120,7 @@ const SettingsView = ({
     const [backgroundDraft, setBackgroundDraft] = useState(background?.image || '');
     const [backgroundError, setBackgroundError] = useState(false);
     const backgroundDim = background?.dim !== false;
-    const backgroundWash = normalizeBackgroundWash(background?.wash) ?? (backgroundDim ? 62 : 78);
+    const backgroundWash = normalizeBackgroundWash(background?.wash) ?? 100;
     useEffect(() => {
         setBackgroundDraft(background?.image || '');
         setBackgroundError(false);

@@ -240,6 +240,9 @@ html[data-ui="modern"] .min-h-screen { min-height: calc(100vh / var(--ui-scale))
 
 /* Custom background: one fixed photo behind the shell. The photo is softened and veiled, and the main panel becomes a
    frosted sheet, so the picture reads as mood while text keeps its contrast. Set by AppBackground.jsx. */
+.app-bg, .app-shell-main {
+  --outside-wash-factor: calc(.85 + .15 * var(--main-container-strength, 1));
+}
 .app-bg {
   position: absolute;
   inset: 0;
@@ -269,9 +272,9 @@ html.dark[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightn
   z-index: 1;
   inset: 0;
   background: linear-gradient(to bottom,
-    rgb(var(--m-page) / var(--app-bg-top, .62)) 0,
-    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 60%,
-    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 100%);
+    rgb(var(--m-page) / calc(var(--app-bg-top, .62) * var(--outside-wash-factor))) 0,
+    rgb(var(--m-page) / calc(var(--app-bg-bottom, .3) * var(--outside-wash-factor))) 60%,
+    rgb(var(--m-page) / calc(var(--app-bg-bottom, .3) * var(--outside-wash-factor))) 100%);
 }
 html[data-app-bg="dim"] { --app-bg-top: .62; --app-bg-bottom: .3; }
 html.dark[data-app-bg="dim"] { --app-bg-top: .66; --app-bg-bottom: .48; }
@@ -279,11 +282,11 @@ html[data-app-bg="plain"] { --app-bg-top: .45; --app-bg-bottom: .16; }
 html.dark[data-app-bg="plain"] { --app-bg-top: .5; --app-bg-bottom: .28; }
 
 html[data-app-bg] .app-shell-main {
-  background-color: rgb(var(--m-panel) / var(--main-container-opacity, .62));
-  outline: 100vmax solid rgb(255 255 255 / 82%);
+  background-color: rgb(var(--m-panel) / calc(.62 * var(--main-container-strength, 1)));
+  outline: 100vmax solid rgb(255 255 255 / calc(.82 * var(--outside-wash-factor)));
 }
-html.dark[data-app-bg] .app-shell-main { outline-color: rgb(24 24 27 / 82%); }
-html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / var(--main-container-opacity, .78)); }
+html.dark[data-app-bg] .app-shell-main { outline-color: rgb(24 24 27 / calc(.82 * var(--outside-wash-factor))); }
+html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / calc(.78 * var(--main-container-strength, 1))); }
 
 /* Sidebar keeps blur(18px) without a second background so it doesn't double-stack over .app-shell-main's outline. */
 html[data-app-bg] .app-shell-sidebar {
