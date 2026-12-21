@@ -12,9 +12,9 @@ export const BACKGROUND_KEYS = {
 };
 
 export const normalizeBackgroundWash = (value) => {
-    if (value === null || value === undefined || value === '') return 50;
+    if (value === null || value === undefined || value === '') return 100;
     const number = Number(value);
-    return Number.isFinite(number) ? Math.max(0, Math.min(100, Math.round(number))) : 50;
+    return Number.isFinite(number) ? Math.max(0, Math.min(100, Math.round(number))) : 100;
 };
 
 export const isValidBackgroundUrl = (value) => {
@@ -58,7 +58,7 @@ export const readBackground = () => {
             wash: normalizeBackgroundWash(localStorage.getItem(BACKGROUND_KEYS.wash))
         };
     } catch {
-        return { image: '', dim: true, wash: 50 };
+        return { image: '', dim: true, wash: 100 };
     }
 };
 
@@ -70,7 +70,7 @@ export const saveBackground = ({ image, dim, wash }) => {
     } catch {}
 };
 
-const AppBackground = ({ image, dim = true, wash = 50 }) => {
+const AppBackground = ({ image, dim = true, wash = 100 }) => {
     const [failedImage, setFailedImage] = useState(null);
     const active = Boolean(image) && failedImage !== image;
 
@@ -88,7 +88,7 @@ const AppBackground = ({ image, dim = true, wash = 50 }) => {
     if (!active) return null;
 
     return (
-        <div aria-hidden="true" className="app-bg" style={{ '--app-bg-wash': normalizeBackgroundWash(wash) / 100 }}>
+        <div aria-hidden="true" className="app-bg" style={{ '--app-bg-wash': normalizeBackgroundWash(wash) / 200 }}>
             <img
                 key={image}
                 src={image}
