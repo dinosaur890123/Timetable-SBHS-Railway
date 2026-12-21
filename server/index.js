@@ -672,6 +672,30 @@ const getAdminIds = () => {
     return ["449130511", "449596935"];
 };
 
+// Remove last year's graduates once per server instance per Sydney calendar year.
+let graduateCleanupYear;
+let graduateCleanupPromise;
+app.use(async (req, res, next) => {
+    if (!isDbEnabled) return next();
+    const year = new Intl.DateTimeFormat('en-AU', {
+        year: 'numeric', timeZone: 'Australia/Sydney'
+    }).format(new Date());
+    if (graduateCleanupYear !== year) {
+        if (!graduateCleanupPromise) {
+            graduateCleanupPromise = db.query(
+                `DELETE FROM app_users
+                 WHERE year = '12' AND role <> 'Admin' AND NOT (id = ANY($1::text[]))
+                   AND last_seen < ($2 || '-01-01')::timestamp AT TIME ZONE 'Australia/Sydney'`,
+                [getAdminIds(), year]
+            ).then(() => { graduateCleanupYear = year; })
+                .catch(err => console.error('[graduates] Cleanup failed:', err?.message || err))
+                .finally(() => { graduateCleanupPromise = undefined; });
+        }
+        await graduateCleanupPromise;
+    }
+    next();
+});
+
 const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized staging testers.';
 const getAllowedStagingUsers = () => String(process.env.ALLOWED_STAGING_USERS || '')
     .split(',')
