@@ -120,7 +120,7 @@ const SettingsView = ({
     const [backgroundDraft, setBackgroundDraft] = useState(background?.image || '');
     const [backgroundError, setBackgroundError] = useState(false);
     const backgroundDim = background?.dim !== false;
-    const backgroundWash = normalizeBackgroundWash(background?.wash);
+    const backgroundWash = normalizeBackgroundWash(background?.wash) ?? (backgroundDim ? 62 : 78);
     useEffect(() => {
         setBackgroundDraft(background?.image || '');
         setBackgroundError(false);
@@ -130,7 +130,7 @@ const SettingsView = ({
         const value = backgroundDraft.trim();
         if (!value) {
             setBackgroundError(false);
-            if (background?.image) setBackground({ image: '', dim: backgroundDim, wash: backgroundWash });
+            if (background?.image) setBackground({ image: '', dim: backgroundDim, wash: background?.wash ?? null });
             return;
         }
         if (!isValidBackgroundUrl(value)) {
@@ -140,14 +140,14 @@ const SettingsView = ({
         const normalized = normalizeBackgroundUrl(value);
         setBackgroundError(false);
         if (normalized !== (background?.image || '')) {
-            setBackground({ image: normalized, dim: backgroundDim, wash: backgroundWash });
+            setBackground({ image: normalized, dim: backgroundDim, wash: background?.wash ?? null });
         }
     };
 
     const clearBackground = () => {
         setBackgroundDraft('');
         setBackgroundError(false);
-        setBackground({ image: '', dim: backgroundDim, wash: backgroundWash });
+        setBackground({ image: '', dim: backgroundDim, wash: background?.wash ?? null });
     };
     const isPaperLook = uiLook === 'paper';
     const festiveActive = Boolean(festiveThemeAt() || festiveAmbient);
@@ -328,13 +328,13 @@ const SettingsView = ({
                         <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Dim and blur for readability</span>
                         <Switch
                             checked={backgroundDim}
-                            onChange={(dim) => setBackground({ image: background?.image || '', dim, wash: backgroundWash })}
+                            onChange={(dim) => setBackground({ image: background?.image || '', dim, wash: background?.wash ?? null })}
                             label="Dim and blur background"
                         />
                     </div>
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-4 text-[13px] text-zinc-500 dark:text-zinc-400">
-                            <label htmlFor="background-wash">White overlay</label>
+                            <label htmlFor="background-wash">Main container opacity</label>
                             <output htmlFor="background-wash">{backgroundWash}%</output>
                         </div>
                         <input

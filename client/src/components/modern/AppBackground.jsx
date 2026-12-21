@@ -8,13 +8,13 @@ import React, { useEffect, useState } from 'react';
 export const BACKGROUND_KEYS = {
     image: 'background_image',
     dim: 'background_dim',
-    wash: 'background_wash'
+    wash: 'main_container_opacity'
 };
 
 export const normalizeBackgroundWash = (value) => {
-    if (value === null || value === undefined || value === '') return 100;
+    if (value === null || value === undefined || value === '') return null;
     const number = Number(value);
-    return Number.isFinite(number) ? Math.max(0, Math.min(100, Math.round(number))) : 100;
+    return Number.isFinite(number) ? Math.max(0, Math.min(100, Math.round(number))) : null;
 };
 
 export const isValidBackgroundUrl = (value) => {
@@ -58,7 +58,7 @@ export const readBackground = () => {
             wash: normalizeBackgroundWash(localStorage.getItem(BACKGROUND_KEYS.wash))
         };
     } catch {
-        return { image: '', dim: true, wash: 100 };
+        return { image: '', dim: true, wash: null };
     }
 };
 
@@ -66,11 +66,11 @@ export const saveBackground = ({ image, dim, wash }) => {
     try {
         localStorage.setItem(BACKGROUND_KEYS.image, image || '');
         localStorage.setItem(BACKGROUND_KEYS.dim, dim === false ? 'off' : 'on');
-        localStorage.setItem(BACKGROUND_KEYS.wash, String(normalizeBackgroundWash(wash)));
+        localStorage.setItem(BACKGROUND_KEYS.wash, String(normalizeBackgroundWash(wash) ?? ''));
     } catch {}
 };
 
-const AppBackground = ({ image, dim = true, wash = 100 }) => {
+const AppBackground = ({ image, dim = true }) => {
     const [failedImage, setFailedImage] = useState(null);
     const active = Boolean(image) && failedImage !== image;
 
@@ -88,7 +88,7 @@ const AppBackground = ({ image, dim = true, wash = 100 }) => {
     if (!active) return null;
 
     return (
-        <div aria-hidden="true" className="app-bg" style={{ '--app-bg-wash': normalizeBackgroundWash(wash) / 200 }}>
+        <div aria-hidden="true" className="app-bg">
             <img
                 key={image}
                 src={image}

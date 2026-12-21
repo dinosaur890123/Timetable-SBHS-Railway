@@ -1388,11 +1388,11 @@ function App() {
         <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} currentYear={completeTimetable?.yearGroup ?? user?.yearGroup} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
             <div className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
-            <AppBackground image={background.image} dim={background.dim} wash={background.wash} />
+            <AppBackground image={background.image} dim={background.dim} />
             {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
 
-            <main className="app-shell-main relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
+            <main style={background.wash == null ? undefined : { '--main-container-opacity': background.wash / 100 }} className="app-shell-main relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
                 <ModernTopbar
                     user={user}
                     currentView={currentView}

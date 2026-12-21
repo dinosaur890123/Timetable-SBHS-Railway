@@ -258,9 +258,8 @@ html[data-ui="modern"] .min-h-screen { min-height: calc(100vh / var(--ui-scale))
   transform: scale(1.04);
   filter: brightness(.9);
 }
-html[data-app-bg="dim"] .app-bg { inset: -12px; filter: blur(10px); }
-html[data-app-bg="dim"] .app-bg__image { filter: brightness(.82); }
-html.dark[data-app-bg="dim"] .app-bg__image { filter: brightness(.55); }
+html[data-app-bg="dim"] .app-bg__image { filter: blur(10px) brightness(.82); }
+html.dark[data-app-bg="dim"] .app-bg__image { filter: blur(10px) brightness(.55); }
 html[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightness(.95); }
 html.dark[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightness(.7); }
 
@@ -269,13 +268,22 @@ html.dark[data-app-bg="plain"] .app-bg__image { transform: none; filter: brightn
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: rgb(255 255 255 / var(--app-bg-wash, .5));
+  background: linear-gradient(to bottom,
+    rgb(var(--m-page) / var(--app-bg-top, .62)) 0,
+    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 60%,
+    rgb(var(--m-page) / var(--app-bg-bottom, .3)) 100%);
 }
+html[data-app-bg="dim"] { --app-bg-top: .62; --app-bg-bottom: .3; }
+html.dark[data-app-bg="dim"] { --app-bg-top: .66; --app-bg-bottom: .48; }
+html[data-app-bg="plain"] { --app-bg-top: .45; --app-bg-bottom: .16; }
+html.dark[data-app-bg="plain"] { --app-bg-top: .5; --app-bg-bottom: .28; }
 
 html[data-app-bg] .app-shell-main {
-  background-color: rgb(var(--m-panel) / .62);
+  background-color: rgb(var(--m-panel) / var(--main-container-opacity, .62));
+  outline: 100vmax solid rgb(255 255 255 / 82%);
 }
-html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / .78); }
+html.dark[data-app-bg] .app-shell-main { outline-color: rgb(24 24 27 / 82%); }
+html[data-app-bg="plain"] .app-shell-main { background-color: rgb(var(--m-panel) / var(--main-container-opacity, .78)); }
 
 /* Sidebar keeps blur(18px) without a second background so it doesn't double-stack over .app-shell-main's outline. */
 html[data-app-bg] .app-shell-sidebar {
