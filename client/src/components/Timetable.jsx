@@ -171,7 +171,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         return (
             <MotionConfig reducedMotion="user">
                 {viewMode === 'daily' && notice && (daySessions.length === 0 || publicHolidayEvent || devDayEvent) && (
-                    <div className="pb-10">
+                    <div className={daySessions.length > 0 && (publicHolidayEvent || devDayEvent) ? 'pb-0' : 'pb-10'}>
                         {notice}
                     </div>
                 )}
