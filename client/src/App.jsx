@@ -903,8 +903,11 @@ function App() {
             }).catch(() => {});
 
             if (!isAuthenticated()) {
-                localStorage.removeItem('cached_user');
-                setUser(null);
+                if (localStorage.getItem('cached_user')) {
+                    setReauthRequired(true);
+                } else {
+                    setUser(null);
+                }
                 setAuthInProgress(false);
                 setLoading(false);
                 return;
@@ -1051,7 +1054,7 @@ function App() {
     }, [queueFeedbackStatusNotices]);
 
     useEffect(() => {
-        if (!user) return;
+        if (!user || !isAuthenticated()) return;
 
         const loadCompleteTimetable = async () => {
             try {
@@ -1100,9 +1103,10 @@ function App() {
     }, [user]);
 
     useEffect(() => {
-        if (!user) return;
+        if (!user || reauthRequired) return;
 
         const refreshWhenNeeded = () => {
+            if (document.visibilityState === 'hidden' || !navigator.onLine || !isAuthenticated()) return;
             const expiry = Number(localStorage.getItem('sbhs_token_expiry'));
             if (!Number.isFinite(expiry) || expiry <= Date.now() + 15 * 60 * 1000) {
                 refreshAccessToken({ forced: true }).catch(err => {
@@ -1112,13 +1116,13 @@ function App() {
         };
 
         refreshWhenNeeded();
-        const timer = setInterval(refreshWhenNeeded, 5 * 60 * 1000);
         document.addEventListener('visibilitychange', refreshWhenNeeded);
+        window.addEventListener('online', refreshWhenNeeded);
         return () => {
-            clearInterval(timer);
             document.removeEventListener('visibilitychange', refreshWhenNeeded);
+            window.removeEventListener('online', refreshWhenNeeded);
         };
-    }, [user]);
+    }, [user, reauthRequired]);
 
     useEffect(() => {
         if (!isAuthenticated()) return;
@@ -1448,7 +1452,7 @@ function App() {
                     </div>
                 )}
 
-                {reauthRequired && (
+                {!isOffline && reauthRequired && (
                     <div className="mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl flex flex-wrap items-center gap-3 text-sm font-medium bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
                         <AlertCircle size={18} className="shrink-0" />
                         <span className="flex-1">Your session has expired. Log in for latest data.</span>
