@@ -345,18 +345,38 @@ the bell pulse stop entirely, and blurs are dropped. Don't bypass this with inli
 
 ## Landing page
 
-`client/src/components/LandingPage.jsx` is what signed-out visitors see. It is always dark and, unlike the app,
-scrolls as an ordinary document (no inset panel, no inner scroll area).
+`client/src/components/LandingPage.jsx` is what signed-out visitors see. It's its own small world: it scrolls as an
+ordinary document, ignores the visitor's theme, and uses three colours, all from the logo: cream `#F4EBDA`, ink
+`#0A0A0C` / `#18181B` and the one blue arc `#1E8FE1`. Don't add a fourth.
 
-- **Hero:** the headline, one primary "Sign in with SBHS" button, and a miniature of the real home page. The miniature
-  eases back slightly as you scroll away.
-- **The day:** a Tuesday told as five chapters (before school, a substitute and room change, the countdown, Clipboard at
-  lunch, tomorrow saved offline). A sticky clock rolls from 8:00 to 15:20 as you scroll, the day's rail beside it dims
-  what's past and marks what's on like the timetable does, and the ambient light follows that clock instead of the real
-  one. Each chapter's time is reached when its middle crosses a reading line at 60% of the viewport. This is measured
-  with `getBoundingClientRect`, not framer's `useScroll({ target })`, because `offsetTop` ignores the `--ui-scale` zoom.
-- **What's inside:** the rest of the sidebar as a numbered index, not a grid of icon cards.
-- Every UI fragment is drawn with the same classes as the real component it mirrors. Only show features the app has.
+**The idea.** The logo is five arcs with one lit, and a school day is five periods with one live. So the page is one
+set of particles in five groups that keep changing job as you scroll:
+
+| Scene | The five arcs become | What you can do |
+| --- | --- | --- |
+| `ring` | The day as a dial, with the live period lit up to now | Drag it (or use the arrow, Page and Home/End keys) to move through the day. Each bell sends out a ripple |
+| `rows` | The timetable, unrolled | Point at a row to light it |
+| `beads` | Five periods by the fifteen days of the cycle | Pick a class to light every time it comes up |
+| `strings` | The rules between five features | Run the pointer across them and they pluck |
+| `signal` | A Wi-Fi symbol | Switch it off. The arcs go, the saved dot stays |
+| `mark` | The logo, cream and ink swapped | Sign in |
+
+Pointing at a sign-in button lights the whole ring.
+
+**How it works** (`client/src/components/landing/`):
+
+- `shaders.js`: WebGL2, no library. Every group is a *capsule*: centre, length, thickness, rotation and curvature, plus
+  how far it has split into beads. Morphing only blends those numbers, which is why the ring really unrolls.
+- `ringField.js`: the engine. A section says which shape it wants with `data-scene`, and its `data-slot` elements say
+  where that shape goes. Slots are measured with `getBoundingClientRect` every frame, so layout stays in the markup and
+  survives the `--ui-scale` zoom. To move or resize a shape, change its slot's CSS.
+- `sampleDay.js`: the made-up day and cycle. The page labels it as a sample; never pass it off as live.
+- Per-frame values are written through refs, not React state.
+
+**Keep:** text is plain HTML that's readable before anything loads. Devices that can't keep up draw fewer particles.
+Without WebGL2 the shapes are drawn flat. With `prefers-reduced-motion` nothing drifts, morphs or ripples, and shapes
+switch in one step. The first screen is repeated in `index.html` (`#seo-shell`) so there's no jump when the app boots, so
+change both together. Only show features the app has.
 
 ## Voice
 

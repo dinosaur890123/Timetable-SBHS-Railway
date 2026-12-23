@@ -1,14 +1,21 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
-import { BrandMark, StagingBadge } from './modern/ModernShell';
+import { StagingBadge } from './modern/ModernShell';
+import { createRingField } from './landing/ringField';
+import {
+  angleToTime, clampTime, countSubject, CYCLE, DAY_END, DAY_START, describeTime, formatClock, formatCountdown,
+  OPENING_TIME, periodFill, PERIODS, SUBJECTS, subjectAt, timeToAngle, WEEKDAYS, WEEKS
+} from './landing/sampleDay';
+import './landing/landing.css';
 
-const FEATURES = [
-  { title: 'Timetable', description: 'Daily periods, bell countdown, room moves, and substitute teachers.' },
-  { title: 'Notices & Calendar', description: 'Daily notices filtered by year group, term dates, and cycle weeks.' },
-  { title: 'Clipboard & Awards', description: 'Sport sessions, venues, and award scheme progress.' },
-  { title: 'Offline support', description: 'Caches your schedule on this device and installs as an app.' }
+const AROUND_SCHOOL = [
+  { name: 'Notices', detail: 'The daily notices, filtered to your year group.' },
+  { name: 'Calendar', detail: 'Term dates, events and which cycle week it is.' },
+  { name: 'Clipboard', detail: 'Your sport sessions, with their times and venues.' },
+  { name: 'Awards', detail: 'How far along the award scheme you are.' },
+  { name: 'Canvas links', detail: 'The Canvas page for each of your classes.' }
 ];
 
 const AuthErrorDialog = ({ authError, onDismiss }) => {
@@ -119,9 +126,29 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
   );
 };
 
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
+  const [passed, setPassed] = useState(1);
+  const [hasDragged, setHasDragged] = useState(false);
+  const [subject, setSubject] = useState('P');
+  const [online, setOnline] = useState(true);
+
+  const rootRef = useRef(null);
+  const hostRef = useRef(null);
+  const fieldRef = useRef(null);
+  const dialRef = useRef(null);
+  const sliderRef = useRef(null);
+  const knobRef = useRef(null);
+  const clockRef = useRef(null);
+  const countRef = useRef(null);
+  const labelRef = useRef(null);
+  const detailRef = useRef(null);
+  const signalRef = useRef(null);
+  // What the particles read every frame. Kept out of React state so a frame never costs a render.
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, moved: false, row: -1, string: -1, online: true, switched: false });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -133,84 +160,355 @@ const LandingPage = ({ authError, clearAuthError }) => {
     });
   };
 
+  const showTime = useCallback(() => {
+    const { minutes } = day.current;
+    const { label, detail, left } = describeTime(minutes);
+    const write = (ref, text) => { if (ref.current && ref.current.textContent !== text) ref.current.textContent = text; };
+    const clock = formatClock(minutes);
+    write(clockRef, clock);
+    write(countRef, formatCountdown(left));
+    write(labelRef, label);
+    write(detailRef, detail);
+    const done = PERIODS.filter(p => minutes >= p.end).length;
+    if (day.current.done !== done) {
+      day.current.done = done;
+      setPassed(done);
+    }
+
+    const slider = sliderRef.current;
+    if (slider && slider.dataset.clock !== clock) {
+      slider.dataset.clock = clock;
+      slider.setAttribute('aria-valuenow', String(Math.floor(minutes)));
+      slider.setAttribute('aria-valuetext', `${clock}, ${label}. ${detail}.${left > 0 ? ` ${Math.ceil(left)} minutes to the bell.` : ''}`);
+    }
+    const point = fieldRef.current?.ringPoint(timeToAngle(minutes));
+    if (point && knobRef.current) {
+      knobRef.current.style.left = `${point.localX / point.width * 100}%`;
+      knobRef.current.style.top = `${point.localY / point.width * 100}%`;
+    }
+  }, []);
+
+  /** Move the sample day. Passing the start or end of a period rings the bell. */
+  const moveTo = useCallback((minutes) => {
+    const before = describeTime(day.current.minutes).live;
+    day.current.minutes = clampTime(minutes);
+    if (describeTime(day.current.minutes).live !== before) fieldRef.current?.ring(timeToAngle(day.current.minutes));
+    fieldRef.current?.refresh();
+    showTime();
+  }, [showTime]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const reducedMotion = prefersReducedMotion();
+    const state = day.current;
+
+    const looks = {
+      ring: (i) => {
+        const fill = periodFill(state.minutes)[i];
+        const live = fill > 0 && fill < 1;
+        return { lit: live ? 1 : 0, elapsed: fill, level: live ? 1 : fill >= 1 ? 0.34 : 0.85, gone: PERIODS[i].free ? 0.24 : 0 };
+      },
+      rows: (i) => (state.row === i ? { ...looks.ring(i), lit: 1, elapsed: 1.02 } : looks.ring(i)),
+      beads: () => ({ level: 0.62 }),
+      strings: (i) => ({ lit: state.string === i ? 1 : 0, level: 0.8 }),
+      signal: (i) => ({ lit: i === 0 ? 1 : 0, elapsed: 1.02, level: 0.95, gone: i > 0 && !state.online ? 1 : 0 }),
+      mark: (i) => ({ lit: i === 0 ? 1 : 0, elapsed: 1.02 })
+    };
+    const scenes = [...root.querySelectorAll('[data-scene]')].map(el => ({
+      el,
+      shape: el.dataset.scene,
+      slots: [...el.querySelectorAll('[data-slot]')],
+      look: looks[el.dataset.scene]
+    }));
+
+    let arrived = reducedMotion;
+    const field = createRingField({
+      host: hostRef.current,
+      scenes,
+      reducedMotion,
+      onFrame: ({ dt, intro, position }) => {
+        root.toggleAttribute('data-deep', position > 0.35 && position < scenes.length - 1.4);
+        root.toggleAttribute('data-paper', position > scenes.length - 1.42);
+        if (reducedMotion) return showTime();
+        if (!arrived && !state.moved) {
+          // The morning winds forward while the ring comes together, and the bell goes when it's done.
+          state.minutes = DAY_START + (OPENING_TIME - DAY_START) * (1 - (1 - intro) ** 3);
+          if (intro === 1) {
+            arrived = true;
+            fieldRef.current?.ring(timeToAngle(state.minutes));
+          }
+          return showTime();
+        }
+        if (state.dragging) return showTime();
+        return moveTo(state.minutes + dt / 60);
+      }
+    });
+    fieldRef.current = field;
+    showTime();
+
+    const ticking = reducedMotion ? setInterval(() => { if (!state.dragging) moveTo(state.minutes + 1 / 60); }, 1000) : 0;
+    return () => {
+      clearInterval(ticking);
+      field.destroy();
+      fieldRef.current = null;
+    };
+  }, [moveTo, showTime]);
+
+  useEffect(() => {
+    fieldRef.current?.setBeads((dayIndex, period) => subjectAt(dayIndex, period) === subject);
+  }, [subject]);
+
+  useEffect(() => {
+    day.current.online = online;
+    fieldRef.current?.refresh();
+  }, [online]);
+
+  // The first time the Wi-Fi scene is on screen it drops out by itself. After that it's the visitor's switch.
+  useEffect(() => {
+    let timer;
+    const observer = new IntersectionObserver(([entry]) => {
+      clearTimeout(timer);
+      if (!entry.isIntersecting || day.current.switched) return;
+      timer = setTimeout(() => {
+        if (day.current.switched) return;
+        day.current.switched = true;
+        setOnline(false);
+      }, 1500);
+    }, { threshold: 0.8 });
+    observer.observe(signalRef.current);
+    return () => { clearTimeout(timer); observer.disconnect(); };
+  }, []);
+
+  const pointerAngle = (event) => {
+    const box = dialRef.current.getBoundingClientRect();
+    const degrees = Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY) * 180 / Math.PI;
+    return (degrees + 360) % 360;
+  };
+  const startDrag = (event) => {
+    if (event.button) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    Object.assign(day.current, { dragging: true, moved: true, angle: pointerAngle(event) });
+    setHasDragged(true);
+    moveTo(angleToTime(day.current.angle));
+  };
+  const drag = (event) => {
+    if (!day.current.dragging) return;
+    // Follow the turn rather than the angle, so going past midnight stops at the end of the day instead of jumping.
+    const turn = (pointerAngle(event) - day.current.angle + 540) % 360 - 180;
+    day.current.angle += turn;
+    moveTo(angleToTime(day.current.angle));
+  };
+  const endDrag = () => { day.current.dragging = false; };
+  const nudge = (event) => {
+    const { minutes } = day.current;
+    const bells = PERIODS.flatMap(p => [p.start, p.end]);
+    const next = {
+      ArrowRight: minutes + 5, ArrowUp: minutes + 5, ArrowLeft: minutes - 5, ArrowDown: minutes - 5,
+      PageUp: bells.find(b => b > minutes + 0.01) ?? DAY_END,
+      PageDown: bells.findLast(b => b < minutes - 0.5) ?? DAY_START,
+      Home: DAY_START, End: DAY_END
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    day.current.moved = true;
+    setHasDragged(true);
+    moveTo(next);
+  };
+
+  const pickFromGrid = (event) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const dayIndex = Math.floor((event.clientX - box.left) / box.width * CYCLE.length);
+    const period = Math.floor((event.clientY - box.top) / box.height * 5);
+    const found = subjectAt(dayIndex, period);
+    if (found) setSubject(found);
+  };
+
+  const hoverRow = (key, i) => ({
+    onPointerEnter: () => { day.current[key] = i; fieldRef.current?.strum(i, key === 'string' ? 12 : 4); fieldRef.current?.refresh(); },
+    onPointerLeave: () => { day.current[key] = -1; fieldRef.current?.refresh(); }
+  });
+  const chargeProps = {
+    onPointerEnter: () => fieldRef.current?.setCharge(true),
+    onPointerLeave: () => fieldRef.current?.setCharge(false),
+    onFocus: () => fieldRef.current?.setCharge(true),
+    onBlur: () => fieldRef.current?.setCharge(false)
+  };
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-m-page md:p-2 text-zinc-100">
-        <div className="relative isolate flex min-h-[100dvh] md:min-h-[calc(100dvh-1rem)] flex-col overflow-hidden bg-m-panel md:rounded-2xl md:border border-m-line">
-          <AnimatePresence>
-            {authError && <AuthErrorDialog authError={authError} onDismiss={clearAuthError} />}
-          </AnimatePresence>
+      <div ref={rootRef} className="lp">
+        <div ref={hostRef} className="lp-field" aria-hidden="true" />
 
-          <header className="relative z-30 border-b border-m-line bg-m-panel/75 backdrop-blur-xl">
-            <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-5 sm:px-8">
-              <button onClick={handleLogoClick} className="flex min-w-0 items-center gap-2.5" aria-label="Synchron">
-                {useOriginalMark ? (
-                  <span className="grid shrink-0 grid-cols-2 gap-0.5 p-1.5 rounded-lg bg-white">
-                    {[0, 1, 2, 3].map(i => <span key={i} className="w-1.5 h-1.5 rounded-[2px] bg-zinc-900" />)}
-                  </span>
-                ) : (
-                  <BrandMark />
-                )}
-                <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight text-white">Synchron</span>
-                <StagingBadge />
-              </button>
-              <a
-                href="/privacy"
-                className="text-[13px] font-medium text-zinc-400 hover:text-white transition-colors"
-              >
-                Privacy
-              </a>
-            </div>
-          </header>
+        <AnimatePresence>
+          {authError && <AuthErrorDialog authError={authError} onDismiss={clearAuthError} />}
+        </AnimatePresence>
 
-          <main className="flex-1 flex items-center">
-            <div className="mx-auto w-full max-w-xl px-5 py-12 sm:px-8">
-              <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                Sydney Boys High School
-              </div>
-              <h1 className="mt-3 text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-white">
-                Synchron
-              </h1>
-              <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-zinc-400">
-                Your timetable, daily notices, calendar, Clipboard sessions, awards, and Canvas links in one place.
+        <header className="lp-header">
+          <div className="lp-wrap flex h-16 items-center justify-between gap-4">
+            <button onClick={handleLogoClick} className="flex min-h-[44px] min-w-0 items-center gap-2.5" aria-label="Synchron">
+              {useOriginalMark ? (
+                <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-lg bg-white p-1.5">
+                  {[0, 1, 2, 3].map(i => <span key={i} className="h-1.5 w-1.5 rounded-[2px] bg-zinc-900" />)}
+                </span>
+              ) : (
+                <img src="/synchron-ring-warm-vector.svg" alt="" className="h-7 w-7 shrink-0 rounded-lg" />
+              )}
+              <span className="whitespace-nowrap text-[17px] font-semibold tracking-tight">Synchron</span>
+              <StagingBadge />
+            </button>
+            <button onClick={performLogin} className="lp-header__signin min-h-[44px] text-[15px] font-medium">Sign in</button>
+          </div>
+        </header>
+
+        <main>
+          <section data-scene="ring" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-7 pb-8 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-16">
+            <div className="order-2 lg:order-1">
+              <h1 className="lp-h1">Your school day, in sync.</h1>
+              <p className="lp-lead mt-5 lg:mt-7">
+                Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High.
               </p>
+              <button onClick={performLogin} className="lp-button rounded-full mt-7 lg:mt-9" {...chargeProps}>
+                Sign in with SBHS
+                <ArrowRight size={18} />
+              </button>
+              <p className="lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
+                If your browser asks for local network access, allow it so Synchron can sync.
+              </p>
+            </div>
 
-              <div className="mt-7 flex flex-wrap items-center gap-4">
-                <button
-                  onClick={performLogin}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-medium text-zinc-950 hover:bg-zinc-200 transition-colors"
-                >
+            <div ref={dialRef} data-slot className="lp-dial order-1 justify-self-center lg:order-2 lg:justify-self-end">
+              <svg className="lp-dial__track" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="43.7" onPointerDown={startDrag} onPointerMove={drag} onPointerUp={endDrag} onPointerCancel={endDrag} />
+              </svg>
+              <div
+                ref={sliderRef}
+                role="slider"
+                tabIndex={0}
+                aria-label="Time of the sample school day"
+                aria-valuemin={DAY_START}
+                aria-valuemax={DAY_END}
+                aria-valuenow={Math.floor(OPENING_TIME)}
+                onKeyDown={nudge}
+                className="lp-dial__slider"
+              />
+              <span ref={knobRef} className="lp-dial__knob" />
+              <div className="lp-dial__face" aria-hidden="true">
+                <div className="text-[15px] font-medium lg:text-[17px]">
+                  <span ref={labelRef}>Period 2</span>
+                  <span className="lp-soft tabular-nums"> at <span ref={clockRef}>10:41</span></span>
+                </div>
+                <div ref={countRef} className="lp-dial__count my-2 lg:my-3">23:48</div>
+                <div ref={detailRef} className="text-[15px] lg:text-[17px]">Physics, room 501</div>
+                <div className="lp-dial__hint lp-soft mt-2 text-[13px] lg:mt-3">{hasDragged ? 'Sample day' : 'Sample day. Drag the ring.'}</div>
+              </div>
+            </div>
+          </section>
+
+          <section data-scene="rows" className="lp-wrap flex min-h-[100dvh] flex-col justify-center gap-10 pb-12 pt-24 lg:gap-14">
+            <div className="grid items-end gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <h2 className="lp-h2">Unroll it and you’ve got your timetable.</h2>
+              <p className="lp-lead">
+                Every period with its time, room and teacher. Room changes and substitutes are marked, and the class you’re in counts down to the bell.
+              </p>
+            </div>
+            <ol className="grid gap-7 lg:gap-8">
+              {PERIODS.map((period, i) => (
+                <li key={period.start} className="lp-row" data-past={i < passed ? '' : undefined} {...hoverRow('row', i)}>
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[15px] lg:text-[17px]">
+                    <span className="lp-soft w-[3.2rem] tabular-nums">{formatClock(period.start)}</span>
+                    <h3 className="text-xl font-medium lg:text-2xl">{period.name}</h3>
+                    {!period.free && (
+                      <span className="lp-soft ml-auto text-right">
+                        {period.note && <span className="lp-blue mr-3">{period.note}</span>}
+                        Room {period.room}<span className="hidden sm:inline">, {period.teacher}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div data-slot className="lp-row__bar" />
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section data-scene="beads" className="lp-wrap flex min-h-[100dvh] flex-col justify-center gap-8 pb-12 pt-24 lg:gap-10">
+            <div className="grid items-end gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <h2 className="lp-h2">Zoom out for the whole cycle.</h2>
+              <p className="lp-lead">All fifteen days across weeks A, B and C. Pick a class and every time it comes up lights up.</p>
+            </div>
+            <div className="lp-cycle">
+              <div className="lp-soft lp-cycle__periods text-[13px] tabular-nums" aria-hidden="true">
+                {PERIODS.map((_, i) => <span key={i}>{i + 1}</span>)}
+              </div>
+              <div data-slot className="lp-cycle__grid" aria-hidden="true" onPointerMove={pickFromGrid} onPointerDown={pickFromGrid} />
+              <div className="lp-soft lp-cycle__days text-[13px]" aria-hidden="true">
+                {WEEKS.map(week => WEEKDAYS.map(weekday => (
+                  <span key={week + weekday}>
+                    <span className="hidden md:inline">{weekday} {week}</span>
+                    <span className="md:hidden">{weekday[0]}</span>
+                  </span>
+                )))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-0 lg:gap-x-8" role="group" aria-label="Classes in the sample cycle">
+              {SUBJECTS.map(({ id, name }) => (
+                <button key={id} className="lp-subject" aria-pressed={subject === id} onClick={() => setSubject(id)}>{name}</button>
+              ))}
+              <p className="lp-soft ml-auto text-[15px] tabular-nums lg:text-[17px]" aria-live="polite">{countSubject(subject)} periods a cycle</p>
+            </div>
+          </section>
+
+          <section data-scene="strings" className="lp-wrap flex min-h-[100dvh] flex-col justify-center gap-6 pb-12 pt-24 lg:gap-8">
+            <h2 className="lp-h2 max-w-[14ch]">And everything around it.</h2>
+            <ul>
+              {AROUND_SCHOOL.map((item, i) => (
+                <li key={item.name} className="lp-string" {...hoverRow('string', i)}>
+                  <h3>{item.name}</h3>
+                  <p className="lp-lead">{item.detail}</p>
+                  <span data-slot className="lp-string__slot" />
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section ref={signalRef} data-scene="signal" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-12 py-24 lg:grid-cols-2">
+            <div className="order-2 lg:order-1">
+              <h2 className="lp-h2">Still here when the Wi‑Fi isn’t.</h2>
+              <p className="lp-lead mt-5 lg:mt-7">
+                Your timetable is saved on your device whenever it syncs, so it opens without a signal. Install Synchron and it sits with your other apps.
+              </p>
+              <button
+                role="switch"
+                aria-checked={online}
+                onClick={() => { day.current.switched = true; setOnline(value => !value); }}
+                className="lp-switch mt-7 lg:mt-9"
+              >
+                <span className="lp-switch__track" />
+                <span>Wi‑Fi<span className="lp-soft font-normal">{online ? ' is on. Synced.' : ' is off. Showing your saved timetable.'}</span></span>
+              </button>
+            </div>
+            <div data-slot className="lp-signal order-1 justify-self-center lg:order-2 lg:justify-self-end" />
+          </section>
+
+          <section data-scene="mark" className="grid min-h-[100dvh] place-items-center px-5 pb-6 pt-20">
+            <div data-slot className="lp-mark">
+              <div className="lp-mark__face">
+                <h2>Ready before the bell.</h2>
+                <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
                   Sign in with SBHS
-                  <ArrowRight size={15} />
                 </button>
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-                If your browser prompts for local network access on sign-in, allow it so Synchron can sync.
-              </p>
-
-              <ul className="mt-10 grid gap-x-8 gap-y-5 border-t border-m-line pt-7 sm:grid-cols-2">
-                {FEATURES.map(item => (
-                  <li key={item.title}>
-                    <div className="text-[13px] font-medium text-zinc-200">{item.title}</div>
-                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">{item.description}</p>
-                  </li>
-                ))}
-              </ul>
             </div>
-          </main>
+          </section>
+        </main>
 
-          <footer className="border-t border-m-line">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500">
-                © Synchron {new Date().getFullYear()}
-              </span>
-              <nav className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500" aria-label="Footer">
-                <a href="/privacy" className="hover:text-white transition-colors">Privacy</a>
-                <a href="https://student.sbhs.net.au" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">SBHS portal</a>
-              </nav>
-            </div>
-          </footer>
-        </div>
+        <footer className="lp-wrap lp-soft flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-5 text-[14px]">
+          <span>© Synchron {new Date().getFullYear()}</span>
+          <nav className="flex items-center gap-6" aria-label="Footer">
+            <a href="/privacy" className="inline-flex min-h-[44px] items-center">Privacy</a>
+            <a href="https://student.sbhs.net.au" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center">SBHS portal</a>
+          </nav>
+        </footer>
       </div>
     </MotionConfig>
   );
