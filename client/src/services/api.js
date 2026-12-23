@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { rememberSubjectColours } from '../utils/timetable';
+import { hasCycleClasses, isV2Day, normalizeV2Complete, normalizeV2Day, rememberSubjectColours } from '../utils/timetable';
 import { clearPageCache, setServingCachedData } from '../utils/pageCache';
 export { onCachedDataChange } from '../utils/pageCache';
 import { normaliseList, normaliseIssuedAward, normaliseIssuedPrize, normaliseRollover, normaliseAward, normaliseHouse, normaliseNomination, normalisePrize } from '../utils/awardScheme';
@@ -272,7 +272,7 @@ async function fetchWithAuth(endpoint) {
 const DAY_TTL = 5 * 60 * 1000;
 const DAY_CACHE_LIMIT = 120;
 const dayCache = new Map();
-const dayInFlight = new Map();
+const rangeInFlight = new Map();
 const sydneyDateKey = (date) => {
     const parts = new Intl.DateTimeFormat('en-AU', {
         timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -283,6 +283,26 @@ const sydneyDateKey = (date) => {
 const dayKey = (date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
     ? date
     : sydneyDateKey(date || new Date());
+const shiftDayKey = (key, offsetDays) => {
+    const d = new Date(`${key}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + offsetDays);
+    return d.toISOString().slice(0, 10);
+};
+const mondayToSundayRange = (key) => {
+    const weekday = new Date(`${key}T00:00:00Z`).getUTCDay();
+    const from = shiftDayKey(key, -((weekday + 6) % 7));
+    return [from, shiftDayKey(from, 6)];
+};
+const enumerateDayKeys = (fromKey, toKey) => {
+    const keys = [];
+    const cur = new Date(`${fromKey}T00:00:00Z`);
+    const end = new Date(`${toKey}T00:00:00Z`);
+    for (let i = 0; cur <= end && i < 62; i++) {
+        keys.push(cur.toISOString().slice(0, 10));
+        cur.setUTCDate(cur.getUTCDate() + 1);
+    }
+    return keys;
+};
 const sydneyMinutesOfDay = (date) => {
     const parts = new Intl.DateTimeFormat('en-AU', {
         timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -290,24 +310,89 @@ const sydneyMinutesOfDay = (date) => {
     const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
     return Number(values.hour) * 60 + Number(values.minute);
 };
+const resolveStudentId = (studentId) => {
+    if (studentId) return String(studentId);
+    try {
+        const cached = JSON.parse(localStorage.getItem('cached_user') || 'null');
+        return cached?.studentId ? String(cached.studentId) : null;
+    } catch {
+        return null;
+    }
+};
+const emptyDay = (date) => ({
+    date,
+    dayNumber: null,
+    dayName: '',
+    bellPlanName: '',
+    periods: [],
+    subjects: {},
+});
 
 export const peekDayTimetable = (date) => dayCache.get(dayKey(date))?.data ?? null;
 
-export const fetchDayTimetable = (date, { fresh = false } = {}) => {
-    const key = dayKey(date);
-    const hit = dayCache.get(key);
-    if (!fresh && hit && Date.now() - hit.at < DAY_TTL) return Promise.resolve(hit.data);
-    if (dayInFlight.has(key)) return dayInFlight.get(key);
+export const fetchDayTimetableRange = (from, to, { studentId, fresh = false } = {}) => {
+    const id = resolveStudentId(studentId);
+    if (!id) return Promise.reject(new Error('No student ID available'));
+    const fromKey = dayKey(from);
+    const toKey = dayKey(to);
+    const keys = enumerateDayKeys(fromKey, toKey);
+    const now = Date.now();
+    if (!fresh && keys.length && keys.every(key => {
+        const hit = dayCache.get(key);
+        return hit && now - hit.at < DAY_TTL;
+    })) {
+        return Promise.resolve(new Map(keys.map(key => [key, dayCache.get(key).data])));
+    }
+    const rangeKey = `${id}:${fromKey}:${toKey}`;
+    if (rangeInFlight.has(rangeKey)) return rangeInFlight.get(rangeKey);
 
-    const request = fetchWithAuth(`/timetable/daytimetable.json?date=${key}`)
-        .then(data => rememberDay(key, data))
-        .finally(() => dayInFlight.delete(key));
-    dayInFlight.set(key, request);
+    const query = new URLSearchParams({
+        'date[after]': fromKey,
+        'date[before]': toKey,
+        _itemsPerPage: '60',
+    });
+    const request = fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable/dates?${query.toString()}`)
+        .then(data => {
+            const byDate = new Map();
+            listItems(data).forEach(item => {
+                const normalized = normalizeV2Day(item);
+                if (normalized?.date) {
+                    byDate.set(normalized.date, rememberDay(normalized.date, normalized));
+                }
+            });
+            keys.forEach(k => {
+                if (!byDate.has(k)) {
+                    byDate.set(k, rememberDay(k, emptyDay(k)));
+                }
+            });
+            return byDate;
+        })
+        .finally(() => rangeInFlight.delete(rangeKey));
+    rangeInFlight.set(rangeKey, request);
     return request;
 };
 
+export const fetchDayTimetable = (date, { fresh = false, studentId } = {}) => {
+    const key = dayKey(date);
+    const hit = dayCache.get(key);
+    if (!fresh && hit && Date.now() - hit.at < DAY_TTL) return Promise.resolve(hit.data);
+    const [fromKey, toKey] = mondayToSundayRange(key);
+    return fetchDayTimetableRange(fromKey, toKey, { studentId, fresh })
+        .then(byDate => byDate.get(key) || emptyDay(key));
+};
+
+const resolveStudentYear = () => {
+    try {
+        const cached = JSON.parse(localStorage.getItem('cached_user') || 'null');
+        const year = Number(cached?.yearGroup);
+        return Number.isInteger(year) && year > 0 ? year : null;
+    } catch {
+        return null;
+    }
+};
+
 const rememberDay = (key, data) => {
-    rememberSubjectColours(data);
+    rememberSubjectColours(data, resolveStudentYear());
     dayCache.delete(key);
     dayCache.set(key, { data, at: Date.now() });
     if (dayCache.size > DAY_CACHE_LIMIT) dayCache.delete(dayCache.keys().next().value);
@@ -315,7 +400,7 @@ const rememberDay = (key, data) => {
     return data;
 };
 
-const SAVED_DAYS_KEY = 'day_cache:v1';
+const SAVED_DAYS_KEY = 'day_cache:v3';
 const savedDayWindow = () => [dayKey(new Date(Date.now() - 7 * 864e5)), dayKey(new Date(Date.now() + 28 * 864e5))];
 let saveDaysTimer = null;
 const saveDaysSoon = () => {
@@ -335,7 +420,9 @@ const loadSavedDays = () => {
         const saved = JSON.parse(localStorage.getItem(SAVED_DAYS_KEY) || '{}');
         const [from, to] = savedDayWindow();
         Object.entries(saved).forEach(([k, entry]) => {
-            if (k >= from && k <= to && entry?.data && !dayCache.has(k)) dayCache.set(k, { data: entry.data, at: Number(entry.at) || 0 });
+            if (k >= from && k <= to && isV2Day(entry?.data) && !dayCache.has(k)) {
+                dayCache.set(k, { data: entry.data, at: Number(entry.at) || 0 });
+            }
         });
     } catch {
     }
@@ -347,40 +434,88 @@ const minutesOf = (time) => {
     return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
 };
 
+const isUpcomingSchoolDay = (key, data, today, nowMinutes) => {
+    if (!data || !Array.isArray(data.periods) || data.periods.length === 0) return false;
+    if (key === today) {
+        const lastBell = Math.max(...data.periods.map(p => minutesOf(p.endTime) ?? minutesOf(p.time) ?? -1));
+        if (nowMinutes >= lastBell) return false;
+    }
+    return true;
+};
+
 export const peekNextSchoolDay = () => {
     const now = new Date();
     const today = dayKey(now);
     const nowMinutes = sydneyMinutesOfDay(now);
     for (const key of [...dayCache.keys()].filter(k => k >= today).sort()) {
         const data = dayCache.get(key)?.data;
-        if (!data || (data.date && data.date !== key)) continue;
-        const inner = data.timetable?.timetable || data.timetable;
-        if (!inner?.periods || Object.keys(inner.periods).length === 0 || !Array.isArray(data.bells) || data.bells.length === 0) continue;
-        if (key === today) {
-            const lastBell = Math.max(...data.bells.map(b => minutesOf(b.endTime) ?? minutesOf(b.time) ?? -1));
-            if (nowMinutes >= lastBell) continue;
+        if (isUpcomingSchoolDay(key, data, today, nowMinutes)) {
+            return new Date(`${key}T00:00`);
         }
-        return new Date(`${key}T00:00`);
     }
     return null;
 };
 
 let nextSchoolDayRequest = null;
-export const fetchNextSchoolDay = () => {
+export const fetchNextSchoolDay = (studentId) => {
+    const id = resolveStudentId(studentId);
+    if (!id) return Promise.reject(new Error('No student ID available'));
     if (nextSchoolDayRequest) return nextSchoolDayRequest;
-    nextSchoolDayRequest = fetchWithAuth('/timetable/daytimetable.json')
-        .then(data => {
-            const today = dayKey(new Date());
-            const served = /^\d{4}-\d{2}-\d{2}$/.test(data?.date || '') ? data.date : today;
-            if (served < today) return { date: new Date(`${today}T00:00`), data: null };
-            return { date: new Date(`${served}T00:00`), data: rememberDay(served, data) };
-        })
+    const now = new Date();
+    const today = dayKey(now);
+    const nowMinutes = sydneyMinutesOfDay(now);
+
+    const findIn = (byDate) => {
+        const match = [...byDate.keys()]
+            .filter(k => k >= today)
+            .sort()
+            .find(k => isUpcomingSchoolDay(k, byDate.get(k), today, nowMinutes));
+        return match ? { date: new Date(`${match}T00:00`), data: byDate.get(match) } : null;
+    };
+
+    nextSchoolDayRequest = fetchDayTimetableRange(today, shiftDayKey(today, 14), { studentId: id })
+        .then(byDate => findIn(byDate) || fetchDayTimetableRange(shiftDayKey(today, 15), shiftDayKey(today, 35), { studentId: id }).then(findIn))
+        .then(found => found || { date: new Date(`${today}T00:00`), data: null })
         .finally(() => { setTimeout(() => { nextSchoolDayRequest = null; }, 30 * 1000); });
     return nextSchoolDayRequest;
 };
 
-export const fetchCompleteTimetable = async () => {
-    return fetchWithAuth('/timetable/timetable.json');
+export const fetchCompleteTimetable = async (studentId) => {
+    const id = resolveStudentId(studentId);
+    if (!id) throw new Error('No student ID available');
+    const today = dayKey(new Date());
+    const year = Number(today.slice(0, 4));
+    const [raw, classesRaw] = await Promise.all([
+        fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable`).catch(() => null),
+        fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable/classes?context=${year}&_itemsPerPage=100`).catch(() => null),
+    ]);
+    const mergedRaw = {
+        ...(raw && typeof raw === 'object' ? raw : {}),
+        classes: [...(Array.isArray(raw?.classes) ? raw.classes : []), ...listItems(classesRaw)],
+    };
+    const normalized = normalizeV2Complete(mergedRaw);
+    if (!hasCycleClasses(normalized.days)) {
+        // The full timetable came back empty or without classes: rebuild the cycle from
+        // dated days instead, looking far enough ahead to reach the next term in the holidays.
+        const templateDays = normalized.days;
+        normalized.days = {};
+        const ranges = [[-21, 21], [22, 70]];
+        for (const [from, to] of ranges) {
+            const byDate = await fetchDayTimetableRange(shiftDayKey(today, from), shiftDayKey(today, to), { studentId: id }).catch(() => new Map());
+            byDate.forEach(day => {
+                if (day?.dayNumber == null || !Array.isArray(day.periods) || day.periods.length === 0) return;
+                if (!normalized.days[day.dayNumber]) normalized.days[day.dayNumber] = day;
+                Object.assign(normalized.subjects, day.subjects);
+            });
+            if (hasCycleClasses(normalized.days)) break;
+        }
+        if (!hasCycleClasses(normalized.days)) normalized.days = templateDays;
+    }
+    if (!raw && Object.keys(normalized.days).length === 0 && Object.keys(normalized.subjects).length === 0) {
+        throw new Error('Complete timetable unavailable');
+    }
+    rememberSubjectColours(normalized, normalized.yearGroup ?? resolveStudentYear());
+    return normalized;
 };
 
 export const fetchDailyNews = async (date) => {

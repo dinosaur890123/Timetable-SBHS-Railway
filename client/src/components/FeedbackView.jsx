@@ -26,7 +26,7 @@ const severityLabels = {
 };
 
 const Section = ({ icon: Icon, title, children }) => (
-    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] overflow-hidden">
+    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
             <Icon size={15} strokeWidth={1.8} className="shrink-0 text-accent" />
             <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-white">{title}</h2>
@@ -38,7 +38,7 @@ const Section = ({ icon: Icon, title, children }) => (
 );
 
 const FieldLabel = ({ children }) => (
-    <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-400 dark:text-zinc-500 mb-1.5">
+    <div className="text-[13px] font-medium normal-case tracking-normal text-zinc-500 dark:text-zinc-400 mb-1.5">
         {children}
     </div>
 );
@@ -367,7 +367,7 @@ const FeedbackView = ({ onBack }) => {
 
         <Section icon={Paperclip} title="Attachments (optional)">
             <div className="space-y-3">
-                <FieldLabel>Screenshots only (JPEG, PNG, or WebP) – max 2 MB each, 4 MB total</FieldLabel>
+                <FieldLabel>Screenshots only (JPEG, PNG, or WebP) - max 2 MB each, 4 MB total</FieldLabel>
                 {attachments.length > 0 && (
                     <div className="space-y-2">
                         {attachments.map((file, index) => (

@@ -39,7 +39,7 @@ const readSnoozed = () => {
 
 const errorMessage = (error, fallback) => (error?.status ? error.message : fallback);
 
-export const CanvasLinksProvider = ({ children, completeTimetable, timetableData, linksEnabled = true }) => {
+export const CanvasLinksProvider = ({ children, completeTimetable, timetableData, currentYear, linksEnabled = true }) => {
     const [links, setLinks] = useState(readCache);
     const [community, setCommunity] = useState({});
     const [canvasHost, setCanvasHost] = useState(DEFAULT_CANVAS_HOST);
@@ -47,7 +47,10 @@ export const CanvasLinksProvider = ({ children, completeTimetable, timetableData
     const [snoozed, setSnoozed] = useState(readSnoozed);
     const [linkNotices, setLinkNotices] = useState([]);
 
-    const classes = useMemo(() => collectClasses(completeTimetable, timetableData), [completeTimetable, timetableData]);
+    const classes = useMemo(
+        () => collectClasses(completeTimetable, timetableData, currentYear ?? completeTimetable?.yearGroup),
+        [completeTimetable, timetableData, currentYear]
+    );
     const classKeys = useMemo(() => [...classes.keys()].sort(), [classes]);
     const classKeysParam = classKeys.join(',');
 

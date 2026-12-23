@@ -117,7 +117,7 @@ const withoutYear = (title, year) => {
 
 const isLinklessTitle = (title) => {
     const t = String(title || '').toLowerCase();
-    return t.includes('sport') || /^sp[\s-]?\d/.test(t) || t.includes('scripture');
+    return t.includes('sport') || /^sp[\s-]?\d/.test(t) || t.includes('scripture') || /^\d+ya\b/.test(t.trim());
 };
 
 const extractClasses = (data) => {

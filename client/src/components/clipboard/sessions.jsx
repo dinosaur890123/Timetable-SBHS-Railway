@@ -182,7 +182,7 @@ export const SessionLine = ({ session, onOpen }) => (
     >
         <span className="nf-cb-dot" aria-hidden="true" style={sessionInk(session)} />
         <span className="nf-cb-line__name">{sessionName(session)}</span>
-        <span className="nf-cb-line__rule" aria-hidden="true" />
+        <span className="nf-cb-line__rule bg-zinc-900/[0.06] dark:bg-white/[0.06]" aria-hidden="true" />
         <span className="nf-cb-line__where">{session.cancelled ? 'Cancelled' : session.location?.name || 'Clipboard'}</span>
     </button>
 );

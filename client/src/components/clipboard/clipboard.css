@@ -155,7 +155,7 @@ html[data-ui] .nf.nf-cb-line {
 }
 .nf-cb-line__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--violet); }
 .nf-cb-line.is-cancelled .nf-cb-line__name { text-decoration: line-through; color: var(--ink-3); }
-.nf-cb-line__rule { flex: 1; min-width: 12px; height: 1px; background: var(--rule); }
+.nf-cb-line__rule { flex: 1; min-width: 12px; height: 1px; }
 .nf-cb-line__where { flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
 html[data-ui] .nf.nf-cb-line:hover .nf-cb-line__name { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -282,7 +282,7 @@ html[data-ui] .nf .nf-att__head .nf-cb-btn { display: inline-flex; align-items: 
 .nf-att__bar[data-tone='bad'] i { background: var(--att-bad); }
 .nf-att__note { margin: 8px 0 0; }
 
-.nf-att__cal-head { margin: 28px 0 10px; justify-content: space-between; }
+.nf-att__cal-head { margin: 0 0 10px; justify-content: space-between; }
 .nf-att__month { margin: 0; text-align: center; }
 .nf-att__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .nf-att__dow { padding: 4px 0; text-align: center; font-size: 11.5px; color: var(--ink-3); }

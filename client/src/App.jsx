@@ -5,7 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import AmbientLight, { festiveThemeAt } from './components/modern/AmbientLight';
-import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl } from './components/modern/AppBackground';
+import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl, normalizeBackgroundWash } from './components/modern/AppBackground';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
 import { applyCustomAccent, clearCustomAccent } from './utils/accentColor';
@@ -157,6 +157,7 @@ import { format, addDays, isSameDay } from 'date-fns';
 import { ChevronLeft, ChevronRight, Info, AlertTriangle, XCircle, AlertOctagon, AlertCircle } from 'lucide-react';
 import { CanvasLinksProvider } from './context/CanvasLinksContext';
 import { NotificationsContext } from './context/NotificationsContext';
+import { isV2Complete, isV2Day, weekLetter } from './utils/timetable';
 import { fetchFeedbackStatusNotifications } from './services/feedbackApi';
 
 function App() {
@@ -168,7 +169,6 @@ function App() {
     });
     const [currentView, setCurrentView] = useState('home');
     const [startDay] = useState(() => peekNextSchoolDay());
-    const [schoolDayResolved, setSchoolDayResolved] = useState(() => !!startDay);
     const [initialClipboardSessions] = useState(() => peekClipboardSessions(cachedStudentId()) || []);
     const [initialDay] = useState(() => weekendClipboardDay(startDay || new Date(), initialClipboardSessions));
     const [viewDate, setViewDate] = useState(initialDay);
@@ -193,7 +193,8 @@ function App() {
     const [timetable, setTimetable] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_timetable');
-            return cached ? JSON.parse(cached) : null;
+            const parsed = cached ? JSON.parse(cached) : null;
+            return isV2Day(parsed) ? parsed : null;
         } catch {
             return null;
         }
@@ -207,7 +208,8 @@ function App() {
     const [completeTimetable, setCompleteTimetable] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_complete_timetable');
-            return cached ? JSON.parse(cached) : null;
+            const parsed = cached ? JSON.parse(cached) : null;
+            return isV2Complete(parsed) ? parsed : null;
         } catch {
             return null;
         }
@@ -353,15 +355,11 @@ function App() {
     }, [calMonth, viewDate]);
 
     const currentWeekLetter = useMemo(() => {
-        const weekLetter = (name) => (name || '').trim().match(/([A-Z])$/)?.[1] || null;
-
-        const railName = railTimetable?.timetable?.timetable?.dayname || railTimetable?.timetable?.dayname;
-        const railLetter = weekLetter(railName);
+        const railLetter = weekLetter(railTimetable?.dayName);
         if (railLetter) return railLetter;
 
         const todayData = peekDayTimetable(new Date());
-        const todayName = todayData?.timetable?.timetable?.dayname || todayData?.timetable?.dayname;
-        const todayLetter = weekLetter(todayName);
+        const todayLetter = weekLetter(todayData?.dayName);
         if (todayLetter) return todayLetter;
 
         if (calMonth) {
@@ -379,8 +377,7 @@ function App() {
 
         try {
             const cached = JSON.parse(localStorage.getItem('cached_timetable') || '{}');
-            const cachedName = cached?.timetable?.timetable?.dayname || cached?.timetable?.dayname;
-            const cachedLetter = weekLetter(cachedName);
+            const cachedLetter = weekLetter(cached?.dayName);
             if (cachedLetter) return cachedLetter;
         } catch {}
 
@@ -710,6 +707,7 @@ function App() {
                 uiLook,
                 backgroundImage: background.image,
                 backgroundDim: background.dim,
+                backgroundWash: background.wash,
                 dashboardLayoutMobile: JSON.parse(localStorage.getItem('dashboard_layout_mobile') || 'null'),
                 dashboardLayoutDesktop: JSON.parse(localStorage.getItem('dashboard_layout_desktop') || 'null'),
                 clockWidgetFormat: localStorage.getItem('clock_widget_format') || null,
@@ -991,12 +989,13 @@ function App() {
                             setAmbientLight(prefs.ambientLight);
                             localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
                         }
-                        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined) {
+                        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined || prefs.backgroundWash !== undefined) {
                             setBackground(prev => ({
                                 image: prefs.backgroundImage !== undefined
                                     ? (isValidBackgroundUrl(prefs.backgroundImage) ? prefs.backgroundImage.trim() : '')
                                     : prev.image,
-                                dim: prefs.backgroundDim !== undefined ? prefs.backgroundDim !== false : prev.dim
+                                dim: prefs.backgroundDim !== undefined ? prefs.backgroundDim !== false : prev.dim,
+                                wash: prefs.backgroundWash !== undefined ? normalizeBackgroundWash(prefs.backgroundWash) : prev.wash
                             }));
                         }
                         if (prefs.showClipboardEvents !== undefined) {
@@ -1056,7 +1055,8 @@ function App() {
 
         const loadCompleteTimetable = async () => {
             try {
-                const completeTimetableData = await fetchCompleteTimetable();
+                const completeTimetableData = await fetchCompleteTimetable(user.studentId);
+                if (!completeTimetableData) return;
                 setCompleteTimetable(completeTimetableData);
                 localStorage.setItem('cached_complete_timetable', JSON.stringify(completeTimetableData));
             } catch (err) {
@@ -1083,7 +1083,6 @@ function App() {
                         ? openDay
                         : current
                 ));
-                setSchoolDayResolved(true);
 
                 const sessions = await sessionsPromise;
                 const updatedOpenDay = weekendClipboardDay(date, sessions);
@@ -1096,7 +1095,6 @@ function App() {
                 ));
             } catch (err) {
                 console.warn('Could not work out the next school day', err);
-                setSchoolDayResolved(true);
             }
         })();
     }, [user]);
@@ -1148,18 +1146,8 @@ function App() {
 
     useEffect(() => {
         if (!isAuthenticated()) return;
-        const timer = setTimeout(() => {
-            [1, -1, 2, -2, 3].forEach(offset => {
-                fetchDayTimetable(addDays(viewDate, offset)).catch(() => {});
-            });
-        }, 200);
-        return () => clearTimeout(timer);
-    }, [viewDate, user]);
 
-    useEffect(() => {
-        if (!isAuthenticated()) return;
-
-        fetchNextSchoolDay()
+        fetchNextSchoolDay(user?.studentId)
             .then(({ date, data }) => data || fetchDayTimetable(date))
             .then(setRailTimetable)
             .catch(err => console.error("Failed to fetch rail timetable", err));
@@ -1252,7 +1240,7 @@ function App() {
 
     const viewKey = format(viewDate, 'yyyy-MM-dd');
     const candidateTimetable = peekDayTimetable(viewKey) || (timetableKey === viewKey ? timetable : null);
-    const dayTimetable = schoolDayResolved && (!candidateTimetable?.date || candidateTimetable.date === viewKey)
+    const dayTimetable = (!candidateTimetable?.date || candidateTimetable.date === viewKey)
         ? candidateTimetable
         : null;
 
@@ -1394,9 +1382,9 @@ function App() {
 
     return (
         <MotionConfig reducedMotion="user">
-        <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} linksEnabled={canvasLinksEnabled}>
+        <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} currentYear={completeTimetable?.yearGroup ?? user?.yearGroup} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
-            <div className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
+            <div style={background.wash == null ? undefined : { '--main-container-strength': background.wash / 100 }} className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
             <AppBackground image={background.image} dim={background.dim} />
             {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
@@ -1429,7 +1417,7 @@ function App() {
                 {ambientLight && <AmbientLight variant="panel" festive={festiveAmbient} />}
                 <div aria-hidden className="pointer-events-none absolute -z-10 inset-x-0 top-14 h-72 m-dots" />
 
-                <div className="relative flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
+                <div className="app-scroll-container relative flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
                 {maintenance && ['Admin', 'Insider'].includes(user?.role) && (
                     <div className="mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl flex items-center gap-3 text-sm font-medium bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 border">
                         <AlertTriangle size={18} className="shrink-0" />
@@ -1529,6 +1517,11 @@ function App() {
                                             </div>
 
                                             <div className="flex items-center gap-1.5 shrink-0">
+                                                {viewDate.getFullYear() < new Date().getFullYear() && (
+                                                    <span className="hidden rounded-full border border-zinc-900/[0.08] px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-white/[0.1] dark:text-zinc-400 md:inline-flex">
+                                                        {format(viewDate, 'yyyy')}
+                                                    </span>
+                                                )}
                                                 {!(defaultDate && isSameDay(viewDate, defaultDate)) && (
                                                     <button
                                                         onClick={resetToday}
@@ -1570,8 +1563,8 @@ function App() {
 
                                                     <div className="p-3">
                                                         <div className="grid grid-cols-7 gap-1 mb-2">
-                                                            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => (
-                                                                <div key={day} className="text-[11px] font-extrabold uppercase text-zinc-400 dark:text-zinc-500 text-center">
+                                                            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                                                                <div key={day} className="text-[11px] font-extrabold text-zinc-400 dark:text-zinc-500 text-center">
                                                                     {day}
                                                                 </div>
                                                             ))}
@@ -1653,7 +1646,12 @@ function App() {
                             )}
 
                             {currentView === 'subject-colours' && (
-                                <SubjectColoursView onBack={() => setCurrentView('profile')} onColoursChange={() => savePreferences()} />
+                                <SubjectColoursView
+                                    onBack={() => setCurrentView('profile')}
+                                    onColoursChange={() => savePreferences()}
+                                    completeTimetable={completeTimetable}
+                                    currentYear={completeTimetable?.yearGroup ?? user?.yearGroup}
+                                />
                             )}
 
                             {currentView === 'build-notes' && (

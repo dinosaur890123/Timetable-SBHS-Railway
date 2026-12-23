@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Palette, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Palette, RotateCcw } from 'lucide-react';
 import {
     SUBJECT_COLOUR_PRESETS,
     applySubjectColourPreset,
     getCustomSubjectColours,
     getKnownSubjectColours,
+    matchesStudentYear,
     setCustomSubjectColour,
 } from '../utils/timetable';
 
@@ -137,11 +138,34 @@ const GradientWheel = ({ value, onChange }) => {
     );
 };
 
-const SubjectColoursView = ({ onBack, onColoursChange }) => {
+const SubjectColoursView = ({ onBack, onColoursChange, completeTimetable, currentYear }) => {
     const [customColours, setCustomColours] = useState(() => getCustomSubjectColours());
-    const knownColours = useMemo(() => getKnownSubjectColours(), []);
+    const knownColours = useMemo(() => {
+        const stored = getKnownSubjectColours();
+        const year = currentYear ?? completeTimetable?.yearGroup;
+        const subjects = completeTimetable?.subjects;
+        if (subjects && Object.keys(subjects).length > 0) {
+            const current = {};
+            Object.entries(subjects).forEach(([key, subject]) => {
+                if (!matchesStudentYear(key, year)) return;
+                const colour = subject?.colour || stored[key];
+                if (colour) current[key] = colour;
+            });
+            return current;
+        }
+        return Object.fromEntries(
+            Object.entries(stored).filter(([key]) => matchesStudentYear(key, year))
+        );
+    }, [completeTimetable, currentYear]);
     const subjectKeys = useMemo(() => Object.keys(knownColours).sort(), [knownColours]);
-    const [selectedKey, setSelectedKey] = useState(() => Object.keys(getKnownSubjectColours()).sort()[0] || null);
+    const [selectedKey, setSelectedKey] = useState(() => subjectKeys[0] || null);
+    const [pickerOpen, setPickerOpen] = useState(false);
+
+    useEffect(() => {
+        if (!selectedKey || !subjectKeys.includes(selectedKey)) {
+            setSelectedKey(subjectKeys[0] || null);
+        }
+    }, [subjectKeys, selectedKey]);
 
     const updateAndSync = (next) => {
         setCustomColours(next);
@@ -153,7 +177,7 @@ const SubjectColoursView = ({ onBack, onColoursChange }) => {
         : '#3b82f6';
 
     return (
-        <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="p-2 sm:p-4 max-w-5xl mx-auto space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <button
                 type="button"
                 onClick={onBack}
@@ -169,7 +193,7 @@ const SubjectColoursView = ({ onBack, onColoursChange }) => {
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">Subject colours</h1>
             </div>
 
-            <section className="rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-white/70 dark:bg-zinc-900/40 p-4 space-y-3">
+            <section className="rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-m-card p-3 flex flex-wrap items-center gap-3">
                 <div className="text-[12px] font-medium text-zinc-500 dark:text-zinc-400">Presets</div>
                 <div className="flex flex-wrap gap-2">
                     {SUBJECT_COLOUR_PRESETS.map(preset => (
@@ -197,8 +221,20 @@ const SubjectColoursView = ({ onBack, onColoursChange }) => {
             </section>
 
             {subjectKeys.length > 0 ? (
-                <section className="rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-white/70 dark:bg-zinc-900/40 p-4 grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-6 items-start">
-                    <div className="flex flex-col items-center gap-2">
+                <section className="grid grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)] gap-3 items-start">
+                    <div className="sticky top-2 z-10 rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-m-card p-3 shadow-sm">
+                        <button
+                            type="button"
+                            onClick={() => setPickerOpen(open => !open)}
+                            aria-expanded={pickerOpen}
+                            aria-controls="subject-colour-picker"
+                            className="md:hidden w-full flex items-center gap-2 text-left text-[13px] font-medium text-zinc-800 dark:text-zinc-200"
+                        >
+                            <span className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: activeColour }} />
+                            <span className="flex-1 truncate">{selectedKey} · {activeColour.toUpperCase()}</span>
+                            <ChevronDown size={16} className={pickerOpen ? 'rotate-180' : ''} />
+                        </button>
+                        <div id="subject-colour-picker" className={`${pickerOpen ? 'flex mt-3 md:mt-0' : 'hidden md:flex'} flex-col items-center gap-2`}>
                         <GradientWheel
                             value={activeColour}
                             onChange={(hex) => {
@@ -211,9 +247,10 @@ const SubjectColoursView = ({ onBack, onColoursChange }) => {
                                 {selectedKey} · {activeColour.toUpperCase()}
                             </div>
                         )}
+                        </div>
                     </div>
 
-                    <div className="space-y-1.5 max-h-[280px] overflow-y-auto pr-1">
+                    <div className="rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-m-card p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {subjectKeys.map(key => {
                             const colour = customColours[key] || knownColours[key] || '#3b82f6';
                             const isCustom = Boolean(customColours[key]);
@@ -221,20 +258,21 @@ const SubjectColoursView = ({ onBack, onColoursChange }) => {
                             return (
                                 <div
                                     key={key}
-                                    onClick={() => setSelectedKey(key)}
-                                    role="button"
-                                    tabIndex={0}
-                                    onKeyDown={(e) => e.key === 'Enter' && setSelectedKey(key)}
-                                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border cursor-pointer transition ${
+                                    className={`flex items-center gap-1 px-2 rounded-lg border transition ${
                                         isSelected
                                             ? 'border-accent bg-accent/[0.06]'
                                             : 'border-zinc-900/[0.06] dark:border-white/[0.06] hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.03]'
                                     }`}
                                 >
-                                    <div className="flex items-center gap-2.5 min-w-0">
+                                    <button
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() => setSelectedKey(key)}
+                                        className="flex flex-1 items-center gap-2.5 min-w-0 py-2 text-left"
+                                    >
                                         <span className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/10 dark:border-white/15" style={{ backgroundColor: colour }} />
                                         <span className="text-[13px] font-medium text-zinc-800 dark:text-zinc-200 truncate">{key}</span>
-                                    </div>
+                                    </button>
                                     {isCustom && (
                                         <button
                                             type="button"

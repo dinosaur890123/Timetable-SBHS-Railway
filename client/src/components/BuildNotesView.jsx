@@ -3,7 +3,7 @@ import { ArrowLeft, FileCode, RefreshCw, Calendar, User, Sparkles } from 'lucide
 import { fetchBuildNotes } from '../services/api';
 
 const Section = ({ icon: Icon, title, children, action }) => (
-    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] overflow-hidden">
+    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
                 <Icon size={15} strokeWidth={1.8} className="shrink-0 text-accent" />

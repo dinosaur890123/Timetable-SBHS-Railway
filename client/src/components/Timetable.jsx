@@ -3,12 +3,12 @@ import { CalendarDays, AlertCircle, Coffee, Umbrella, Calendar } from 'lucide-re
 import PeriodCard from './PeriodCard';
 import { MotionConfig, motion } from 'framer-motion';
 import { format, getDay } from 'date-fns';
-import { applyPeriodVariations, describeClass, indexSubjects, isBreakBell, isBreakStylePeriod, isSportOrScripturePeriod, resolveRoutineBells, subjectInk, formatTime12Hour } from '../utils/timetable';
+import { buildCycleWeeks, buildDaySlots, describeClass, getMinutes, indexSubjects, isV2Complete, subjectInk, formatTime12Hour } from '../utils/timetable';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { useNoteFlowFonts } from './study/noteflow';
 import { SessionLine, SessionSheet, dayKeyOf, endOf, startOf } from './clipboard/sessions';
 import { termsPage, closureLabel } from '../services/pageData';
-import { fetchDateInfo } from '../services/api';
+import { fetchDayTimetable, peekDayTimetable } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
 
 const SessionRow = ({ session, isPast, onOpen }) => {
@@ -17,7 +17,7 @@ const SessionRow = ({ session, isPast, onOpen }) => {
     return (
     <li className="px-2.5 sm:px-3 py-1.5">
         <div className={`flex items-center gap-3 transition-opacity duration-700 ${isPast ? 'opacity-50 hover:opacity-100' : ''}`}>
-            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
+            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-500 dark:text-zinc-400">
                 {formatTime12Hour(timeStr)}
             </span>
             <SessionLine session={session} onOpen={onOpen} />
@@ -78,12 +78,15 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     const viewedDate = date || new Date(`${viewedKey}T00:00`);
     const termsInfo = termsPage(viewedDate.getFullYear());
     const { data: terms } = useCachedLoad(termsInfo.key, termsInfo.load);
-    const todayDateInfoKey = viewMode === 'cycle' ? `school-day:${todayKey}` : null;
-    const { data: todayDateInfo } = useCachedLoad(todayDateInfoKey, () => fetchDateInfo(currentTime));
+    const knownToday = timetableData?.date === todayKey ? timetableData : peekDayTimetable(todayKey);
+    const todayCycleKey = viewMode === 'cycle' && !knownToday ? `cycle-today:${todayKey}` : null;
+    const { data: loadedToday } = useCachedLoad(todayCycleKey, () => fetchDayTimetable(todayKey).catch(() => null));
+    const todayV2 = knownToday || loadedToday || null;
 
     const resolvedCompleteTimetable = completeTimetable || (() => {
         try {
-            return JSON.parse(localStorage.getItem('cached_complete_timetable') || 'null');
+            const parsed = JSON.parse(localStorage.getItem('cached_complete_timetable') || 'null');
+            return isV2Complete(parsed) ? parsed : null;
         } catch {
             return null;
         }
@@ -107,21 +110,20 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     const isSchoolHoliday = closure === 'School holidays';
     const minutesOf = (d) => d.getHours() * 60 + d.getMinutes();
 
-    const { bells, timetable } = timetableData || {};
-    const innerTimetable = timetable?.timetable || timetable;
+    const hasPeriods = Array.isArray(timetableData?.periods) && timetableData.periods.length > 0;
     const servedKey = /^\d{4}-\d{2}-\d{2}$/.test(timetableData?.date || '') ? timetableData.date : viewedKey;
 
-    if (viewMode === 'daily' && (!bells || !innerTimetable?.periods || servedKey !== viewedKey)) {
+    if (viewMode === 'daily' && (!hasPeriods || servedKey !== viewedKey)) {
         const nowKeyed = viewedKey < todayKey ? Infinity : viewedKey > todayKey ? -1 : minutesOf(currentTime);
         const daySessions = clipboardSessions
             .filter(s => dayKeyOf(s) === viewedKey)
             .sort((a, b) => startOf(a) - startOf(b))
-            .map(s => ({ session: s, isPast: nowKeyed >= minutesOf(endOf(s) || startOf(s)) }));
+            .map(s => ({ session: s, isPast: viewedKey === todayKey && nowKeyed >= minutesOf(endOf(s) || startOf(s)) }));
 
         let notice = null;
         if (publicHolidayEvent) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
                     <Calendar size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-blue-900 dark:text-blue-200">{publicHolidayEvent.title}</p>
@@ -130,7 +132,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else if (devDayEvent) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
                     <AlertCircle size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-blue-900 dark:text-blue-200">{devDayEvent.title}</p>
@@ -139,7 +141,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else if (isSchoolHoliday) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">School holidays</p>
@@ -148,7 +150,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else if (isWeekend) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Coffee size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">Weekend</p>
@@ -157,7 +159,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">No school today!</p>
@@ -168,8 +170,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
 
         return (
             <MotionConfig reducedMotion="user">
-                {viewMode === 'daily' && daySessions.length === 0 && notice && (
-                    <div className="pb-10">
+                {viewMode === 'daily' && notice && (daySessions.length === 0 || publicHolidayEvent || devDayEvent) && (
+                    <div className={`mx-3 ${daySessions.length > 0 && (publicHolidayEvent || devDayEvent) ? 'pb-4' : 'pb-10'}`}>
                         {notice}
                     </div>
                 )}
@@ -185,18 +187,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         );
     }
 
-    const { periods } = innerTimetable || {};
-    const routine = innerTimetable?.routine ? innerTimetable.routine.split(',') : [];
-    const routineBells = resolveRoutineBells(routine, bells);
-    const classVariations = timetableData?.classVariations || {};
-    const roomVariations = timetableData?.roomVariations || {};
-    const daySubjects = timetable?.subjects;
     const subjectIndex = indexSubjects(resolvedCompleteTimetable);
-
-    const getMinutes = (timeStr) => {
-        const [h, m] = timeStr.split(':').map(Number);
-        return h * 60 + m;
-    };
 
     const currentMinutes = !showNow || viewedKey > todayKey
         ? -1
@@ -207,77 +198,18 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
     let firstMin = 24 * 60;
     let lastMin = 0;
     let routineData = [];
-    let timelineProgressPos = 0;
     let startedBell = null;
 
     if (viewMode === 'daily') {
-        routineData = routine.map((bellId, index) => {
-            const bell = routineBells[index];
-            if (!bell) return null;
+        const baseSlots = buildDaySlots(timetableData);
+        routineData = baseSlots.map((slot, index) => {
+            if (slot.startMin < firstMin) firstMin = slot.startMin;
+            if (slot.endMin > lastMin) lastMin = slot.endMin;
 
-            let periodInfo = periods?.[bellId] || { title: bell.bellDisplay };
-            const originalTitle = periodInfo.title;
-            const breakInfo = { ...periodInfo, bellDisplay: bell.bellDisplay };
-            const isRealBreak = isBreakBell(bellId, breakInfo);
-
-            if (isRealBreak) {
-                periodInfo = { ...periodInfo, title: periodInfo.title || bell.bellDisplay };
-            } else {
-                periodInfo = applyPeriodVariations(periodInfo, bellId, classVariations, roomVariations);
-                const { name, shortName, colour } = describeClass(periodInfo, daySubjects, subjectIndex);
-                periodInfo = { ...periodInfo, fullTitle: name, shortName, colour };
-            }
-
-            if (bellId === "RC" || (originalTitle && String(originalTitle).toLowerCase().includes("roll call"))) {
-                return null;
-            }
-
-            const startMin = getMinutes(bell.time);
-            const endMin = bell.endTime ? getMinutes(bell.endTime) : startMin + 60;
-
-            if (startMin < firstMin) firstMin = startMin;
-            if (endMin > lastMin) lastMin = endMin;
-
-            const isCurrent = currentMinutes >= startMin && currentMinutes < endMin;
-            const isNext = !isCurrent && currentMinutes !== -1 && currentMinutes < startMin && (index === 0 || currentMinutes >= getMinutes(routineBells[index - 1]?.time || "00:00"));
-
-            const isBreak = isBreakStylePeriod(bellId, breakInfo);
-            if (isRealBreak && String(bellId) === '0') return null;
-
-            const isSportOrScripture = !isRealBreak && isBreak;
-            let label = null;
-            if (isBreak) {
-                if (isRealBreak) {
-                    label = (periodInfo.title || bell.bellDisplay || '').replace(/\s*\d+$/, '');
-                } else {
-                    const rawLabel = periodInfo.fullTitle || periodInfo.title || '';
-                    label = /^sp[\s-]?\d*$/i.test(rawLabel.trim()) ? 'Sport' : rawLabel;
-                }
-            }
-
-            return {
-                bellId, index, bell, periodInfo, startMin, endMin, isCurrent, isNext, isBreak, isRealBreak, isSportOrScripture,
-                label
-            };
-        }).filter(Boolean).reduce((rows, row) => {
-            const prev = rows[rows.length - 1];
-            if (prev?.isRealBreak && row.isRealBreak && prev.label === row.label) {
-                prev.endMin = row.endMin;
-                prev.isCurrent = currentMinutes >= prev.startMin && currentMinutes < prev.endMin;
-                return rows;
-            }
-            rows.push({ ...row });
-            return rows;
-        }, []).map((row, index, rows) => {
-            const lunchRows = rows
-                .map((candidate, rowIndex) => ({ candidate, rowIndex }))
-                .filter(({ candidate }) => candidate.isRealBreak && /lunch/i.test(candidate.periodInfo.title || candidate.bell.bellDisplay || ''));
-            const splitByClass = lunchRows.length > 1 && rows
-                .slice(lunchRows[0].rowIndex + 1, lunchRows[lunchRows.length - 1].rowIndex)
-                .some(middle => !middle.isBreak && middle.periodInfo.title && middle.periodInfo.title !== 'Free Period');
-            if (!splitByClass || !row.isRealBreak || !/lunch/i.test(row.periodInfo.title || row.bell.bellDisplay || '')) return row;
-            const lunchNumber = lunchRows.findIndex(({ rowIndex }) => rowIndex === index) + 1;
-            return { ...row, label: `Lunch ${lunchNumber}` };
+            const isCurrent = currentMinutes >= slot.startMin && currentMinutes < slot.endMin;
+            const prevEnd = index === 0 ? 0 : baseSlots[index - 1].startMin;
+            const isNext = !isCurrent && currentMinutes !== -1 && currentMinutes < slot.startMin && (index === 0 || currentMinutes >= prevEnd);
+            return { ...slot, isCurrent, isNext };
         });
 
         const live = routineData.find(r => r.isCurrent);
@@ -287,14 +219,6 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             bellWatch.current = { key: liveKey, at: sameDay ? Date.now() : 0 };
         }
         startedBell = live && Date.now() - bellWatch.current.at < 2600 ? live.bellId : null;
-
-        if (currentMinutes >= firstMin && currentMinutes <= lastMin) {
-            timelineProgressPos = ((currentMinutes - firstMin) / (lastMin - firstMin)) * 100;
-        } else if (currentMinutes > lastMin) {
-            timelineProgressPos = 100;
-        } else {
-            timelineProgressPos = 0;
-        }
     }
 
     const renderCycleView = () => {
@@ -312,85 +236,53 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         }
 
         const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+        const cycleDays = fullData.days || {};
 
-        const timetableStructure = fullData.timetable || fullData;
-        const cycleDays = timetableStructure?.days || {};
+        const weeks = buildCycleWeeks(cycleDays).map(week => ({ label: week.label, dayNums: week.cells }));
 
-        const bells = fullData.bells
-            || timetableData?.bells
-            || railTimetable?.bells
-            || (() => {
-                try {
-                    const cached = JSON.parse(localStorage.getItem('cached_timetable') || '{}');
-                    return cached?.bells || [];
-                } catch {
-                    return [];
-                }
-            })();
+        const hasTodayPeriods = Array.isArray(todayV2?.periods) && todayV2.periods.length > 0;
+        const currentCycleDayNumber = !hasTodayPeriods ? null : (() => {
+            const byNumber = todayV2.dayNumber != null && cycleDays[todayV2.dayNumber] ? String(todayV2.dayNumber) : null;
+            if (byNumber) return byNumber;
+            const name = String(todayV2.dayName || '').trim().toLowerCase();
+            return name ? Object.keys(cycleDays).find(k => String(cycleDays[k]?.dayName || '').trim().toLowerCase() === name) ?? null : null;
+        })();
 
-        const dayNumbers = Object.keys(cycleDays).map(Number).filter(n => Number.isInteger(n) && n > 0);
-        const weekCount = Math.max(1, Math.ceil(Math.max(0, ...dayNumbers) / days.length));
-        const weekLetter = (name) => (name || '').trim().match(/([A-Z])$/)?.[1] || null;
-        const weeks = Array.from({ length: weekCount }, (_, w) => {
-            const dayNums = days.map((_, d) => w * days.length + d + 1);
-            const label = dayNums.map(n => weekLetter(cycleDays[n]?.dayname)).find(Boolean) || String.fromCharCode(65 + w);
-            return { label, dayNums };
-        });
-
-        const cycleDayNumber = Number(todayDateInfo?.[todayKey]?.dayNumber);
-        const currentCycleDayNumber = Number.isInteger(cycleDayNumber) && cycleDayNumber > 0
-            ? cycleDayNumber
-            : null;
-
-        const allDayNums = weeks.flatMap(w => w.dayNums);
+        const allDayNums = weeks.flatMap(w => w.dayNums).filter(k => k != null);
 
         const classPeriod = (dayNum, bellId) => {
-            const periodInfo = cycleDays[dayNum]?.periods?.[bellId];
-            if (!periodInfo) return null;
-            const bellDisplay = bells.find(bell => bell.bell === bellId)?.bellDisplay;
-            if (isBreakBell(bellId, { ...periodInfo, bellDisplay })) return null;
-            if (bellId === "RC" || (periodInfo.title && String(periodInfo.title).toLowerCase().includes("roll call"))) return null;
-            if (!periodInfo.title || periodInfo.title === 'Free Period' || periodInfo.title === '') return null;
+            if (dayNum == null) return null;
+            const periods = cycleDays[dayNum]?.periods;
+            if (!Array.isArray(periods)) return null;
+            const periodInfo = periods.find(p => String(p.bell) === String(bellId));
+            if (!periodInfo || periodInfo.isBreak || periodInfo.isRollCall) return null;
+            if (!periodInfo.title || periodInfo.title === 'Free Period') return null;
             return periodInfo;
         };
 
-        const allPeriodSlots = new Set();
+        const slotTime = new Map();
         allDayNums.forEach(dayNum => {
-            const dayData = cycleDays[dayNum];
-            if (dayData?.routine) {
-                dayData.routine.split(',').forEach(bellId => {
-                    const cleanId = String(bellId).trim();
-                    if (cleanId && cleanId !== 'RC') {
-                        allPeriodSlots.add(cleanId);
-                    }
-                });
-            }
-            if (dayData?.periods) {
-                Object.keys(dayData.periods).forEach(bellId => {
-                    const cleanId = String(bellId).trim();
-                    if (cleanId && cleanId !== 'RC') {
-                        allPeriodSlots.add(cleanId);
-                    }
-                });
-            }
+            const periods = cycleDays[dayNum]?.periods;
+            if (!Array.isArray(periods)) return;
+            periods.forEach(p => {
+                if (p.isRollCall || p.isBreak) return;
+                if (!slotTime.get(p.bell)) slotTime.set(p.bell, p.time || '');
+            });
         });
 
-        const periodSlots = Array.from(allPeriodSlots).sort((a, b) => {
-            const bellA = bells.find(bell => bell.bell === a);
-            const bellB = bells.find(bell => bell.bell === b);
-            if (bellA?.time && bellB?.time) {
-                return bellA.time.localeCompare(bellB.time);
-            }
-            return String(a).localeCompare(String(b), undefined, { numeric: true });
-        }).filter(bellId => {
-            return allDayNums.some(dayNum => classPeriod(dayNum, bellId));
-        });
+        const periodSlots = Array.from(slotTime.keys())
+            .sort((a, b) => {
+                const ta = slotTime.get(a);
+                const tb = slotTime.get(b);
+                if (ta && tb && ta !== tb) return getMinutes(ta) - getMinutes(tb);
+                return String(a).localeCompare(String(b), undefined, { numeric: true });
+            })
+            .filter(bellId => allDayNums.some(dayNum => classPeriod(dayNum, bellId)));
 
         const getClassInfo = (dayNum, bellId) => {
             const periodInfo = classPeriod(dayNum, bellId);
             if (!periodInfo) return null;
 
-            const bell = bells.find(b => b.bell === bellId);
             const isSelected = !!selectedClass && periodInfo.title === selectedClass;
             const isDimmed = !!selectedClass && !isSelected;
 
@@ -399,8 +291,8 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                 title: periodInfo.title,
                 year: periodInfo.year,
                 room: periodInfo.room,
-                teacher: periodInfo.fullTeacher || periodInfo.teacher,
-                bell: bell?.bellDisplay || `Period ${bellId}`,
+                teacher: periodInfo.fullTeacher || periodInfo.teacherCode,
+                bell: periodInfo.bellDisplay || `Period ${bellId}`,
                 isSelected,
                 isDimmed
             };
@@ -435,7 +327,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                                             <tr className="bg-m-panel border-b border-m-line">
                                                 {days.map((day, dayIndex) => (
                                                     <th key={day} className="px-0.5 py-2 sm:px-4 sm:py-3 text-center sm:text-left text-[10px] sm:text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                                        {currentCycleDayNumber === week.dayNums[dayIndex]
+                                                        {currentCycleDayNumber != null && currentCycleDayNumber === week.dayNums[dayIndex]
                                                             ? <span className="text-accent rounded px-1">{day.slice(0, 3)}</span>
                                                             : day.slice(0, 3)}
                                                     </th>
@@ -445,19 +337,19 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                                         <tbody>
                                             {periodSlots.map(bellId => (
                                                 <tr key={bellId} className="border-b border-zinc-900/[0.05] dark:border-white/[0.05] last:border-0">
-                                                    {week.dayNums.map(dayNum => {
+                                                    {week.dayNums.map((dayNum, dayIndex) => {
                                                         const classInfo = getClassInfo(dayNum, bellId);
 
                                                         if (!classInfo) {
                                                             return (
-                                                                <td key={dayNum} className="px-0.5 py-1 sm:px-2 sm:py-2">
+                                                                <td key={dayIndex} className="px-0.5 py-1 sm:px-2 sm:py-2">
                                                                     <div className={`min-h-[3rem] h-full rounded-xl border border-dashed border-zinc-900/[0.05] dark:border-white/[0.05] bg-zinc-900/[0.012] dark:bg-white/[0.012] transition-all duration-200 ${selectedClass ? 'opacity-40' : ''}`}></div>
                                                                 </td>
                                                             );
                                                         }
 
                                                         return (
-                                                            <td key={dayNum} className="px-0.5 py-1 sm:px-2 sm:py-2">
+                                                            <td key={dayIndex} className="px-0.5 py-1 sm:px-2 sm:py-2">
                                                                 <CycleCell classInfo={classInfo} onSelect={() => setSelectedClass(prev => prev === classInfo.title ? null : classInfo.title)} />
                                                             </td>
                                                         );
@@ -479,7 +371,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         ? clipboardSessions.filter(s => dayKeyOf(s) === viewedKey).map(s => {
             const at = minutesOf(startOf(s));
             const until = endOf(s) ? minutesOf(endOf(s)) : at + 60;
-            return { session: s, at, isPast: currentMinutes !== -1 && currentMinutes >= until };
+            return { session: s, at, isPast: viewedKey === todayKey && currentMinutes !== -1 && currentMinutes >= until };
         })
         : [];
     const dayRows = [
@@ -492,12 +384,12 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         <MotionConfig reducedMotion="user">
         <div className="flex flex-col gap-3 w-full">
             {viewMode === 'daily' && (
-                <>
+                <div className="mx-3 empty:hidden">
                     {publicHolidayEvent && (
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
                         >
                             <Calendar size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -509,7 +401,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
                         >
                             <AlertCircle size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -521,7 +413,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
                         >
                             <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -533,7 +425,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
                         >
                             <Coffee size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -541,7 +433,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                             </div>
                         </motion.div>
                     )}
-                </>
+                </div>
             )}
             {viewMode === 'daily' ? (
                 <>
@@ -560,7 +452,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                             justStarted={data.bellId === startedBell}
                             isNext={data.isNext}
                             routineIndex={data.index}
-                            currentMinutes={currentMinutes}
+                            currentMinutes={viewedKey === todayKey ? currentMinutes : -1}
                             startMinutes={data.startMin}
                             endMinutes={data.endMin}
                             canvasLink={getLink(data.periodInfo.title, data.periodInfo.year)}
@@ -569,10 +461,10 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                     ))}
                     {routineData.length > 0 && (
                         <li className="flex items-center gap-3 px-2.5 sm:px-3 py-1.5">
-                            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-500 dark:text-zinc-400">
                                 {formatTime12Hour(routineData[routineData.length - 1].bell.endTime)}
                             </span>
-                            <span className="text-[12px] text-zinc-400 dark:text-zinc-500">End of day</span>
+                            <span className="text-[12px] text-zinc-500 dark:text-zinc-400">End of day</span>
                         </li>
                     )}
                     {routineData.length > 0 && afterSchool.map(({ session, isPast }) => (

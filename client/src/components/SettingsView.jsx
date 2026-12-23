@@ -5,7 +5,7 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
 import { festiveThemeAt } from './modern/AmbientLight';
-import { isValidBackgroundUrl, normalizeBackgroundUrl } from './modern/AppBackground';
+import { isValidBackgroundUrl, normalizeBackgroundUrl, normalizeBackgroundWash } from './modern/AppBackground';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -41,7 +41,7 @@ const PAPER_THEMES = [
 const Section = ({ label, children }) => (
     <section>
         <h2 className="px-1 mb-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">{label}</h2>
-        <div className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
+        <div className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
             {children}
         </div>
     </section>
@@ -120,6 +120,7 @@ const SettingsView = ({
     const [backgroundDraft, setBackgroundDraft] = useState(background?.image || '');
     const [backgroundError, setBackgroundError] = useState(false);
     const backgroundDim = background?.dim !== false;
+    const backgroundWash = normalizeBackgroundWash(background?.wash) ?? 100;
     useEffect(() => {
         setBackgroundDraft(background?.image || '');
         setBackgroundError(false);
@@ -129,7 +130,7 @@ const SettingsView = ({
         const value = backgroundDraft.trim();
         if (!value) {
             setBackgroundError(false);
-            if (background?.image) setBackground({ image: '', dim: backgroundDim });
+            if (background?.image) setBackground({ image: '', dim: backgroundDim, wash: background?.wash ?? null });
             return;
         }
         if (!isValidBackgroundUrl(value)) {
@@ -139,14 +140,14 @@ const SettingsView = ({
         const normalized = normalizeBackgroundUrl(value);
         setBackgroundError(false);
         if (normalized !== (background?.image || '')) {
-            setBackground({ image: normalized, dim: backgroundDim });
+            setBackground({ image: normalized, dim: backgroundDim, wash: background?.wash ?? null });
         }
     };
 
     const clearBackground = () => {
         setBackgroundDraft('');
         setBackgroundError(false);
-        setBackground({ image: '', dim: backgroundDim });
+        setBackground({ image: '', dim: backgroundDim, wash: background?.wash ?? null });
     };
     const isPaperLook = uiLook === 'paper';
     const festiveActive = Boolean(festiveThemeAt() || festiveAmbient);
@@ -171,8 +172,8 @@ const SettingsView = ({
                     {initialsOf(user)}
                 </span>
                 <div className="min-w-0 flex-1">
-                    <div className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white truncate">{user?.givenName} {user?.surname}</div>
-                    <div className="text-[13px] text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</div>
+                    <div className="text-[clamp(0.75rem,3.5vw,1.25rem)] font-semibold leading-tight tracking-tight text-zinc-900 dark:text-white break-words">{user?.givenName} {user?.surname}</div>
+                    <div className="text-[clamp(0.625rem,2.5vw,0.8125rem)] text-zinc-500 dark:text-zinc-400 break-all">{user?.email}</div>
                 </div>
                 <button
                     onClick={onSignOut}
@@ -285,7 +286,7 @@ const SettingsView = ({
                 </Row>
                 <Row
                     title="Background"
-                    description={background?.image ? undefined : 'Paste a direct link to an image you host online.'}
+                    description={background?.image ? undefined : 'Paste a link to an image online, or from a public Google Drive link'}
                     stack
                 >
                     <div className="flex items-center gap-2">
@@ -324,11 +325,31 @@ const SettingsView = ({
                         </p>
                     )}
                     <div className="mt-3 pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-4">
-                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Dim and blur for readability</span>
+                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Blur for readability</span>
                         <Switch
                             checked={backgroundDim}
-                            onChange={(dim) => setBackground({ image: background?.image || '', dim })}
+                            onChange={(dim) => setBackground({ image: background?.image || '', dim, wash: background?.wash ?? null })}
                             label="Dim and blur background"
+                        />
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] space-y-2">
+                        <div className="flex items-center justify-between gap-4 text-[13px] text-zinc-500 dark:text-zinc-400">
+                            <label htmlFor="background-wash">Main container opacity</label>
+                            <output htmlFor="background-wash">{backgroundWash}%</output>
+                        </div>
+                        <input
+                            id="background-wash"
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="1"
+                            value={backgroundWash}
+                            onChange={(e) => {
+                                const wash = normalizeBackgroundWash(e.target.value);
+                                setBackground(prev => ({ ...prev, wash }));
+                            }}
+                            className="w-full accent-accent cursor-pointer"
+                            aria-valuetext={`${backgroundWash}%`}
                         />
                     </div>
                 </Row>

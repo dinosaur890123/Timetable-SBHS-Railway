@@ -7,7 +7,14 @@ import React, { useEffect, useState } from 'react';
 
 export const BACKGROUND_KEYS = {
     image: 'background_image',
-    dim: 'background_dim'
+    dim: 'background_dim',
+    wash: 'main_container_opacity'
+};
+
+export const normalizeBackgroundWash = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.min(100, Math.round(number))) : null;
 };
 
 export const isValidBackgroundUrl = (value) => {
@@ -47,17 +54,19 @@ export const readBackground = () => {
         const image = localStorage.getItem(BACKGROUND_KEYS.image) || '';
         return {
             image: normalizeBackgroundUrl(image),
-            dim: localStorage.getItem(BACKGROUND_KEYS.dim) !== 'off'
+            dim: localStorage.getItem(BACKGROUND_KEYS.dim) !== 'off',
+            wash: normalizeBackgroundWash(localStorage.getItem(BACKGROUND_KEYS.wash))
         };
     } catch {
-        return { image: '', dim: true };
+        return { image: '', dim: true, wash: null };
     }
 };
 
-export const saveBackground = ({ image, dim }) => {
+export const saveBackground = ({ image, dim, wash }) => {
     try {
         localStorage.setItem(BACKGROUND_KEYS.image, image || '');
         localStorage.setItem(BACKGROUND_KEYS.dim, dim === false ? 'off' : 'on');
+        localStorage.setItem(BACKGROUND_KEYS.wash, String(normalizeBackgroundWash(wash) ?? ''));
     } catch {}
 };
 

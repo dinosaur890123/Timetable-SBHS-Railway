@@ -11,7 +11,7 @@ const ChangeTag = ({ children, className = '' }) => (
 );
 
 const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, currentMinutes, startMinutes, endMinutes, isBreak, isRealBreak, canvasLink, linksEnabled = true }) => {
-    const { title, shortName, fullTitle, colour, room, oldRoom, fullTeacher, oldTeacher, isSubstituted, hasRoomChange } = period || {};
+    const { title, shortName, fullTitle, colour, room, oldRoom, fullTeacher, oldTeacher, isSubstituted, isCancelled, hasRoomChange } = period || {};
     const name = fullTitle || title;
     const isPast = currentMinutes !== -1 && currentMinutes >= endMinutes;
     const dim = isPast ? 'opacity-50 group-hover:opacity-100 transition-opacity duration-700' : 'transition-opacity duration-700';
@@ -35,16 +35,16 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
                 className="px-2.5 sm:px-3 py-1.5"
             >
                 <div className={`flex items-center gap-3 ${dim}`}>
-                    <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">{formatTime12Hour(bell?.time)}</span>
-                    <span className={`text-[12px] ${isCurrent ? 'font-medium text-zinc-900 dark:text-white' : 'text-zinc-400 dark:text-zinc-500'}`}>{breakLabel}</span>
+                    <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-500 dark:text-zinc-400">{formatTime12Hour(bell?.time)}</span>
+                    <span className={`text-[12px] ${isCurrent ? 'font-medium text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'}`}>{breakLabel}</span>
                     <span className="flex-1 h-px bg-zinc-900/[0.06] dark:bg-white/[0.06]" />
                     {isActuallyRealBreak ? (
-                        <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-400 dark:text-zinc-600'}`}>
+                        <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-500 dark:text-zinc-400'}`}>
                             {isCurrent ? 'Now' : `${endMinutes - startMinutes} min`}
                         </span>
                     ) : (
                         (isCurrent || room) ? (
-                            <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-400 dark:text-zinc-600'}`}>
+                            <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-500 dark:text-zinc-400'}`}>
                                 {isCurrent ? (room ? `Now · ${room}` : 'Now') : room}
                             </span>
                         ) : null
@@ -73,30 +73,12 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
 
     const content = (
         <div className={`relative flex items-center gap-3 ${colour ? 'pl-[18px] lg:pl-[18px]' : 'pl-[13px] lg:pl-3'} pr-2.5 sm:pr-3 py-2 sm:py-3 ${dim}`}>
-            <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+            <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
                     <h3 className="relative top-[1px] truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-50 sm:flex-1" title={name || undefined}>
                         <span className="lg:hidden">{shortName || title || 'Free Period'}</span>
                         <span className="hidden lg:inline">{name || title || 'Free Period'}</span>
                     </h3>
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[13px] text-zinc-500 dark:text-zinc-400 sm:mt-0 sm:shrink-0">
-                    {isCurrent ? (
-                        <motion.span
-                            className="hidden shrink-0 font-medium text-accent sm:inline"
-                            initial={justStarted ? { opacity: 0, x: -6 } : false}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                        >
-                            Now
-                        </motion.span>
-                    ) : null}
-                    {isCurrent && fullTeacher && <span aria-hidden className={`hidden text-zinc-300 dark:text-zinc-600 sm:inline ${room ? 'period-card-inline-teacher-separator' : ''}`}>·</span>}
-                    {fullTeacher && (
-                        <span className={`truncate hidden sm:inline ${room ? 'lg:hidden period-card-inline-teacher' : 'lg:inline'} lg:max-w-[15rem] ${isSubstituted ? 'px-1.5 py-0.5 rounded-md change-highlight' : ''}`}>
-                            {fullTeacher === 'No teacher' ? null : fullTeacher}
-                        </span>
-                    )}
                 </div>
             </div>
 
@@ -107,15 +89,16 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
                 </span>
             )}
 
-            {room && (
-                <div className="shrink-0 text-right leading-tight">
+            {(room || isCurrent || (fullTeacher && fullTeacher !== 'No teacher')) && (
+                <div className="min-w-0 text-right leading-tight">
                     <div className="flex items-center gap-[10px] justify-end sm:gap-3">
-                        {fullTeacher && (
-                            <span className={`period-card-room-teacher text-[12px] text-zinc-500 dark:text-zinc-400 sm:hidden lg:inline ${isSubstituted ? 'px-1 py-0.5 rounded-md change-highlight' : ''}`}>
-                                {fullTeacher === 'No teacher' ? null : fullTeacher}
+                        {isCurrent && <span className="shrink-0 text-[13px] font-medium text-accent">Now</span>}
+                        {fullTeacher && fullTeacher !== 'No teacher' && (
+                            <span className={`truncate text-[13px] text-zinc-500 dark:text-zinc-400 ${isSubstituted ? 'px-1 py-0.5 rounded-md change-highlight' : ''}`}>
+                                {fullTeacher}
                             </span>
                         )}
-                        <div className={`text-[15px] font-medium tabular-nums ${hasRoomChange ? 'px-1.5 py-0.5 rounded-md change-highlight' : 'text-zinc-900 dark:text-zinc-50'}`}>{room}</div>
+                        {room && <div className={`shrink-0 text-[15px] font-medium tabular-nums ${hasRoomChange ? 'px-1.5 py-0.5 rounded-md change-highlight' : 'text-zinc-900 dark:text-zinc-50'}`}>{room}</div>}
                     </div>
                 </div>
             )}
