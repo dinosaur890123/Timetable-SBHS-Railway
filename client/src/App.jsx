@@ -169,7 +169,6 @@ function App() {
     });
     const [currentView, setCurrentView] = useState('home');
     const [startDay] = useState(() => peekNextSchoolDay());
-    const [schoolDayResolved, setSchoolDayResolved] = useState(() => !!startDay);
     const [initialClipboardSessions] = useState(() => peekClipboardSessions(cachedStudentId()) || []);
     const [initialDay] = useState(() => weekendClipboardDay(startDay || new Date(), initialClipboardSessions));
     const [viewDate, setViewDate] = useState(initialDay);
@@ -1084,7 +1083,6 @@ function App() {
                         ? openDay
                         : current
                 ));
-                setSchoolDayResolved(true);
 
                 const sessions = await sessionsPromise;
                 const updatedOpenDay = weekendClipboardDay(date, sessions);
@@ -1097,7 +1095,6 @@ function App() {
                 ));
             } catch (err) {
                 console.warn('Could not work out the next school day', err);
-                setSchoolDayResolved(true);
             }
         })();
     }, [user]);
@@ -1243,7 +1240,7 @@ function App() {
 
     const viewKey = format(viewDate, 'yyyy-MM-dd');
     const candidateTimetable = peekDayTimetable(viewKey) || (timetableKey === viewKey ? timetable : null);
-    const dayTimetable = schoolDayResolved && (!candidateTimetable?.date || candidateTimetable.date === viewKey)
+    const dayTimetable = (!candidateTimetable?.date || candidateTimetable.date === viewKey)
         ? candidateTimetable
         : null;
 
