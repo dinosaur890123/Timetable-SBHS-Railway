@@ -193,6 +193,7 @@ const AttendanceView = ({ user }) => {
                         </>
                     )}
 
+                    <div className="nf-sheet p-3 sm:p-4">
                     <div className="nf-cal__head nf-att__cal-head">
                         <button type="button" className="nf-cb-btn nf-cb-btn--bare" onClick={() => setMonth(m => addMonths(m, -1))} aria-label="Previous month">
                             <ChevronLeft size={16} strokeWidth={1.75} />
@@ -278,6 +279,7 @@ const AttendanceView = ({ user }) => {
                             </ul>
                         </div>
                     )}
+                    </div>
                 </section>
             </div>
         </div>

@@ -118,7 +118,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         const daySessions = clipboardSessions
             .filter(s => dayKeyOf(s) === viewedKey)
             .sort((a, b) => startOf(a) - startOf(b))
-            .map(s => ({ session: s, isPast: nowKeyed >= minutesOf(endOf(s) || startOf(s)) }));
+            .map(s => ({ session: s, isPast: viewedKey === todayKey && nowKeyed >= minutesOf(endOf(s) || startOf(s)) }));
 
         let notice = null;
         if (publicHolidayEvent) {
@@ -371,7 +371,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         ? clipboardSessions.filter(s => dayKeyOf(s) === viewedKey).map(s => {
             const at = minutesOf(startOf(s));
             const until = endOf(s) ? minutesOf(endOf(s)) : at + 60;
-            return { session: s, at, isPast: currentMinutes !== -1 && currentMinutes >= until };
+            return { session: s, at, isPast: viewedKey === todayKey && currentMinutes !== -1 && currentMinutes >= until };
         })
         : [];
     const dayRows = [
@@ -452,7 +452,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                             justStarted={data.bellId === startedBell}
                             isNext={data.isNext}
                             routineIndex={data.index}
-                            currentMinutes={currentMinutes}
+                            currentMinutes={viewedKey === todayKey ? currentMinutes : -1}
                             startMinutes={data.startMin}
                             endMinutes={data.endMin}
                             canvasLink={getLink(data.periodInfo.title, data.periodInfo.year)}

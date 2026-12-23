@@ -325,7 +325,7 @@ const SettingsView = ({
                         </p>
                     )}
                     <div className="mt-3 pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-4">
-                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">blur for readability</span>
+                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Blur for readability</span>
                         <Switch
                             checked={backgroundDim}
                             onChange={(dim) => setBackground({ image: background?.image || '', dim, wash: background?.wash ?? null })}

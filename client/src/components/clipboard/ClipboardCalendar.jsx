@@ -93,7 +93,7 @@ const ClipboardCalendar = ({ sessions, onOpen }) => {
     }, [weekDays, byDay]);
 
     return (
-        <section className="nf-cal" ref={sectionRef}>
+        <section className="nf-cal nf-sheet p-3 sm:p-4" ref={sectionRef}>
             <div className="nf-cal__head">
                 <h2 className="nf-cal__month">
                     {isMonthView ? (

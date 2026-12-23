@@ -109,16 +109,6 @@ const DailyNotices = ({ notices, user }) => {
     return list;
   }, [allNotices, filterView, user, query]);
 
-  if (allNotices.length === 0) {
-    return (
-      <div className="w-full rounded-2xl border border-m-line bg-m-card px-6 py-16 text-center">
-        <Megaphone size={28} className="mx-auto mb-3 text-zinc-300 dark:text-zinc-700" />
-        <p className="text-sm font-semibold text-zinc-900 dark:text-white">No notices today</p>
-        <p className="mt-1 text-sm text-zinc-500">Check back tomorrow morning.</p>
-      </div>
-    );
-  }
-
   return (
     <MotionConfig reducedMotion="user">
     <div className="w-full max-w-3xl mx-auto bg-m-card border border-m-line rounded-2xl overflow-hidden flex flex-col md:h-[calc(100dvh-9rem)]">
@@ -188,7 +178,13 @@ const DailyNotices = ({ notices, user }) => {
       </div>
 
       <div className="flex-1 md:overflow-y-auto custom-scrollbar">
-        {displayNotices.length === 0 ? (
+        {allNotices.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <Megaphone size={28} className="mx-auto mb-3 text-zinc-300 dark:text-zinc-700" />
+            <p className="text-sm font-semibold text-zinc-900 dark:text-white">No notices today</p>
+            <p className="mt-1 text-sm text-zinc-500">Check back tomorrow morning.</p>
+          </div>
+        ) : displayNotices.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <SearchX size={28} className="mx-auto mb-3 text-zinc-300 dark:text-zinc-700" />
             <p className="text-sm font-semibold text-zinc-900 dark:text-white">No matching notices</p>
