@@ -155,12 +155,19 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
                 </>
             )}
 
-            <div className="nf-sheet p-3 sm:p-4 pt-2 sm:pt-2">
+            <div className="nf-sheet nf-att__calendar p-3 sm:p-4 pt-2 sm:pt-2">
             <div className="nf-cal__head nf-att__cal-head">
                 <button type="button" className="nf-cb-btn nf-cb-btn--bare" onClick={() => setMonth(m => addMonths(m, -1))} aria-label="Previous month">
                     <ChevronLeft size={16} strokeWidth={1.75} />
                 </button>
-                <h3 className="nf-cal__month nf-att__month">{format(month, 'MMMM')} <span>{format(month, 'yyyy')}</span></h3>
+                <h3 className="nf-cal__month nf-att__month">
+                    <button type="button" className="cursor-pointer" title="Return to current month" onClick={() => {
+                        setMonth(startOfMonth(new Date()));
+                        setSelectedKey(null);
+                    }}>
+                        {format(month, 'MMMM')} <span>{format(month, 'yyyy')}</span>
+                    </button>
+                </h3>
                 <button type="button" className="nf-cb-btn nf-cb-btn--bare" onClick={() => setMonth(m => addMonths(m, 1))} aria-label="Next month">
                     <ChevronRight size={16} strokeWidth={1.75} />
                 </button>
