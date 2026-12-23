@@ -367,13 +367,6 @@ export const fetchDayTimetableRange = (from, to, { studentId, fresh = false } = 
             });
             return byDate;
         })
-        .catch(err => {
-            if (keys.length && keys.every(k => dayCache.has(k))) {
-                setServingCachedData(true);
-                return new Map(keys.map(k => [k, dayCache.get(k).data]));
-            }
-            throw err;
-        })
         .finally(() => rangeInFlight.delete(rangeKey));
     rangeInFlight.set(rangeKey, request);
     return request;
@@ -385,14 +378,7 @@ export const fetchDayTimetable = (date, { fresh = false, studentId } = {}) => {
     if (!fresh && hit && Date.now() - hit.at < DAY_TTL) return Promise.resolve(hit.data);
     const [fromKey, toKey] = mondayToSundayRange(key);
     return fetchDayTimetableRange(fromKey, toKey, { studentId, fresh })
-        .then(byDate => byDate.get(key) || emptyDay(key))
-        .catch(err => {
-            if (hit) {
-                setServingCachedData(true);
-                return hit.data;
-            }
-            throw err;
-        });
+        .then(byDate => byDate.get(key) || emptyDay(key));
 };
 
 const resolveStudentYear = () => {
@@ -417,28 +403,18 @@ const rememberDay = (key, data) => {
 const SAVED_DAYS_KEY = 'day_cache:v3';
 const savedDayWindow = () => [dayKey(new Date(Date.now() - 7 * 864e5)), dayKey(new Date(Date.now() + 28 * 864e5))];
 let saveDaysTimer = null;
-const flushSavedDays = () => {
-    if (!saveDaysTimer) return;
-    clearTimeout(saveDaysTimer);
-    saveDaysTimer = null;
-    const [from, to] = savedDayWindow();
-    const saved = {};
-    [...dayCache.keys()].filter(k => k >= from && k <= to).sort().forEach(k => { saved[k] = dayCache.get(k); });
-    try {
-        localStorage.setItem(SAVED_DAYS_KEY, JSON.stringify(saved));
-    } catch {
-    }
-};
 const saveDaysSoon = () => {
     clearTimeout(saveDaysTimer);
-    saveDaysTimer = setTimeout(flushSavedDays, 1000);
+    saveDaysTimer = setTimeout(() => {
+        const [from, to] = savedDayWindow();
+        const saved = {};
+        [...dayCache.keys()].filter(k => k >= from && k <= to).sort().forEach(k => { saved[k] = dayCache.get(k); });
+        try {
+            localStorage.setItem(SAVED_DAYS_KEY, JSON.stringify(saved));
+        } catch {
+        }
+    }, 1000);
 };
-if (typeof window !== 'undefined') {
-    window.addEventListener('pagehide', flushSavedDays);
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') flushSavedDays();
-    });
-}
 const loadSavedDays = () => {
     try {
         const saved = JSON.parse(localStorage.getItem(SAVED_DAYS_KEY) || '{}');
@@ -500,14 +476,6 @@ export const fetchNextSchoolDay = (studentId) => {
     nextSchoolDayRequest = fetchDayTimetableRange(today, shiftDayKey(today, 14), { studentId: id })
         .then(byDate => findIn(byDate) || fetchDayTimetableRange(shiftDayKey(today, 15), shiftDayKey(today, 35), { studentId: id }).then(findIn))
         .then(found => found || { date: new Date(`${today}T00:00`), data: null })
-        .catch(err => {
-            const cachedDate = peekNextSchoolDay();
-            if (cachedDate) {
-                setServingCachedData(true);
-                return { date: cachedDate, data: peekDayTimetable(cachedDate) };
-            }
-            throw err;
-        })
         .finally(() => { setTimeout(() => { nextSchoolDayRequest = null; }, 30 * 1000); });
     return nextSchoolDayRequest;
 };

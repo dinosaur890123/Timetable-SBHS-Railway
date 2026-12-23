@@ -1125,6 +1125,8 @@ function App() {
     }, [user, reauthRequired]);
 
     useEffect(() => {
+        if (!isAuthenticated()) return;
+
         const dateKey = format(viewDate, 'yyyy-MM-dd');
         viewedDayKey.current = dateKey;
 
@@ -1133,8 +1135,6 @@ function App() {
             setTimetable(cachedData);
             setTimetableKey(dateKey);
         }
-
-        if (!isAuthenticated()) return;
 
         fetchDayTimetable(dateKey)
             .then(data => {
