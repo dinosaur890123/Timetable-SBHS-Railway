@@ -384,7 +384,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         <MotionConfig reducedMotion="user">
         <div className="flex flex-col gap-3 w-full">
             {viewMode === 'daily' && (
-                <>
+                <div className="mx-3 empty:hidden">
                     {publicHolidayEvent && (
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
@@ -433,11 +433,11 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                             </div>
                         </motion.div>
                     )}
-                </>
+                </div>
             )}
             {viewMode === 'daily' ? (
                 <>
-                <ol className="-ml-3 space-y-1">
+                <ol className="-mx-3 space-y-1">
                     {dayRows.map(({ kind, row: data, session, isPast }) => kind === 'session' ? (
                         <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                     ) : (
