@@ -16,8 +16,8 @@ const SessionRow = ({ session, isPast, onOpen }) => {
     const timeStr = startTime ? format(startTime, 'HH:mm') : '';
     return (
     <li className="px-2.5 sm:px-3 py-1.5">
-        <div className={`flex items-center gap-3 transition-opacity duration-700 ${isPast ? 'opacity-50 hover:opacity-100' : ''}`}>
-            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
+        <div className={`flex items-center gap-3 transition-opacity duration-700 [&_.nf-cb-line__rule]:bg-zinc-900/[0.06] dark:[&_.nf-cb-line__rule]:bg-white/[0.06] ${isPast ? 'opacity-50 hover:opacity-100' : ''}`}>
+            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-500 dark:text-zinc-400">
                 {formatTime12Hour(timeStr)}
             </span>
             <SessionLine session={session} onOpen={onOpen} />
@@ -461,10 +461,10 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                     ))}
                     {routineData.length > 0 && (
                         <li className="flex items-center gap-3 px-2.5 sm:px-3 py-1.5">
-                            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                            <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-500 dark:text-zinc-400">
                                 {formatTime12Hour(routineData[routineData.length - 1].bell.endTime)}
                             </span>
-                            <span className="text-[12px] text-zinc-400 dark:text-zinc-500">End of day</span>
+                            <span className="text-[12px] text-zinc-500 dark:text-zinc-400">End of day</span>
                         </li>
                     )}
                     {routineData.length > 0 && afterSchool.map(({ session, isPast }) => (

@@ -35,16 +35,16 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
                 className="px-2.5 sm:px-3 py-1.5"
             >
                 <div className={`flex items-center gap-3 ${dim}`}>
-                    <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-400 dark:text-zinc-500">{formatTime12Hour(bell?.time)}</span>
+                    <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-500 dark:text-zinc-400">{formatTime12Hour(bell?.time)}</span>
                     <span className={`text-[12px] ${isCurrent ? 'font-medium text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'}`}>{breakLabel}</span>
                     <span className="flex-1 h-px bg-zinc-900/[0.06] dark:bg-white/[0.06]" />
                     {isActuallyRealBreak ? (
-                        <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-400 dark:text-zinc-600'}`}>
+                        <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-500 dark:text-zinc-400'}`}>
                             {isCurrent ? 'Now' : `${endMinutes - startMinutes} min`}
                         </span>
                     ) : (
                         (isCurrent || room) ? (
-                            <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-400 dark:text-zinc-600'}`}>
+                            <span className={`text-[12px] tabular-nums ${isCurrent ? 'font-medium text-accent' : 'text-zinc-500 dark:text-zinc-400'}`}>
                                 {isCurrent ? (room ? `Now · ${room}` : 'Now') : room}
                             </span>
                         ) : null

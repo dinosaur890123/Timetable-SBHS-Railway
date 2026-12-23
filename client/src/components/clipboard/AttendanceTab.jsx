@@ -155,6 +155,7 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
                 </>
             )}
 
+            <div className="nf-sheet p-3 sm:p-4 pt-2 sm:pt-2">
             <div className="nf-cal__head nf-att__cal-head">
                 <button type="button" className="nf-cb-btn nf-cb-btn--bare" onClick={() => setMonth(m => addMonths(m, -1))} aria-label="Previous month">
                     <ChevronLeft size={16} strokeWidth={1.75} />
@@ -235,6 +236,7 @@ const AttendanceTab = ({ attendance, preExplained, refreshing, onRefresh }) => {
                     </ul>
                 </div>
             )}
+            </div>
         </section>
     );
 };
