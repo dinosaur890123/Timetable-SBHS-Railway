@@ -437,7 +437,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             )}
             {viewMode === 'daily' ? (
                 <>
-                <ol className="-mx-3 space-y-1">
+                <ol className="-ml-3 space-y-1">
                     {dayRows.map(({ kind, row: data, session, isPast }) => kind === 'session' ? (
                         <SessionRow key={`cb-${session.id}`} session={session} isPast={isPast} onOpen={setOpenSession} />
                     ) : (
