@@ -1125,8 +1125,6 @@ function App() {
     }, [user, reauthRequired]);
 
     useEffect(() => {
-        if (!isAuthenticated()) return;
-
         const dateKey = format(viewDate, 'yyyy-MM-dd');
         viewedDayKey.current = dateKey;
 
@@ -1135,6 +1133,8 @@ function App() {
             setTimetable(cachedData);
             setTimetableKey(dateKey);
         }
+
+        if (!isAuthenticated()) return;
 
         fetchDayTimetable(dateKey)
             .then(data => {
@@ -1453,7 +1453,7 @@ function App() {
                 )}
 
                 {!isOffline && reauthRequired && (
-                    <div className={`mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl ${!timetable && !completeTimetable ? 'flex' : 'flex md:hidden'} items-center gap-3 text-sm font-medium bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300`}>
+                    <div className="mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl flex items-center gap-3 text-sm font-medium bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
                         <AlertCircle size={18} className="shrink-0" />
                         <span className="flex-1">Your session has expired. Log in for latest data.</span>
                     </div>

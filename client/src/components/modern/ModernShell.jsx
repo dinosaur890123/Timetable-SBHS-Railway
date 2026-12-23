@@ -248,8 +248,7 @@ export const ModernTopbar = ({
                         className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-red-500/60 dark:border-red-400/50 px-2.5 leading-none text-red-600 hover:bg-red-500/10 dark:text-red-400 transition-colors"
                     >
                         <Lock size={14} className="shrink-0" />
-                        <span className="hidden sm:inline text-xs font-medium leading-none">Re-Login.</span>
-                        <span className="sm:hidden text-xs font-medium leading-none">Relogin</span>
+                        <span className="text-xs font-medium leading-none">Re-Login</span>
                     </button>
                 ) : (
                     <>
