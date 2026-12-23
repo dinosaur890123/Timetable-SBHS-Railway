@@ -234,7 +234,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
     const vibration = new Float32Array(10);
     const pointers = new Float32Array(12);
     const waves = new Float32Array(16);
-    const pointer = { x: 0, y: 0, inside: false, power: 0, trail: [0, 1, 2].map(() => ({ x: 0, y: 0 })) };
+    const pointer = { x: 0, y: 0, inside: false, held: false, power: 0, trail: [0, 1, 2].map(() => ({ x: 0, y: 0 })) };
     const tilt = [0, 0];
     const fromShape = { place: new Float32Array(20), bend: new Float32Array(20) };
     const toShape = { place: new Float32Array(20), bend: new Float32Array(20) };
@@ -383,7 +383,9 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         });
         for (let i = 0; i < 75; i++) beads[i] = approach(beads[i], beadTargets[i], (5 + (i % 15) * 0.6) * settle, dt || 0.016);
 
-        pointer.power = approach(pointer.power, pointer.inside && !reducedMotion ? 1 : 0, 5, dt);
+        // Held down, it eases off, so dragging the ring doesn't scatter the arc being read.
+        const push = pointer.held ? 0.22 : 1;
+        pointer.power = approach(pointer.power, pointer.inside && !reducedMotion ? push : 0, pointer.held ? 14 : 5, dt);
         pointer.trail.forEach((p, i) => {
             const lead = i === 0 ? pointer : pointer.trail[i - 1];
             p.x = approach(p.x, lead.x, 20 - i * 6, dt);
@@ -397,8 +399,8 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         }
 
         if (!reducedMotion && !flat) {
-            const nx = pointer.power * (pointer.x / view.w - 0.5);
-            const ny = pointer.power * (pointer.y / view.h - 0.5);
+            const nx = pointer.inside ? pointer.x / view.w - 0.5 : 0;
+            const ny = pointer.inside ? pointer.y / view.h - 0.5 : 0;
             tilt[0] = approach(tilt[0], 0.3 - ny * 0.75 + Math.sin(time * 0.43) * 0.05, 3.5, dt);
             tilt[1] = approach(tilt[1], -0.24 + nx * 0.8 + Math.sin(time * 0.31) * 0.07, 3.5, dt);
         }
@@ -427,9 +429,10 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         const y = event.clientY - view.y;
         if (!pointer.inside) pointer.trail.forEach(p => Object.assign(p, { x, y }));
         else crossStrings(pointer.y, y, x);
-        Object.assign(pointer, { x, y, inside: true });
+        Object.assign(pointer, { x, y, inside: true, held: event.buttons > 0 });
     };
     const onPointerGone = (event) => {
+        pointer.held = false;
         if (event.type === 'pointerup' && event.pointerType === 'mouse') return;
         pointer.inside = false;
     };
