@@ -27,26 +27,21 @@ const clearOfflineData = async () => {
 
 const timedFetch = async (url, options = {}, timeoutMs) => {
     const limit = timeoutMs ?? 20000;
-    const CACHED_RETRIES = 2;
-    const RETRY_DELAY = 3000;
-    for (let attempt = 0; ; attempt++) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), limit);
-        let response;
-        try {
-            response = await fetch(url, { ...options, signal: controller.signal });
-        } catch (error) {
-            if (error?.name === 'AbortError') throw new Error(`Request timed out after ${Math.round(limit / 1000)}s`);
-            throw error;
-        } finally {
-            clearTimeout(timer);
-        }
-        const servedFromCache = !!response.headers.get('X-Synchron-Cached');
-        if (servedFromCache) setServingCachedData(true);
-        else if (response.ok) setServingCachedData(false);
-        if (!servedFromCache || !navigator.onLine || attempt >= CACHED_RETRIES) return response;
-        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), limit);
+    let response;
+    try {
+        response = await fetch(url, { ...options, signal: controller.signal });
+    } catch (error) {
+        if (error?.name === 'AbortError') throw new Error(`Request timed out after ${Math.round(limit / 1000)}s`);
+        throw error;
+    } finally {
+        clearTimeout(timer);
     }
+    const servedFromCache = !!response.headers.get('X-Synchron-Cached');
+    if (servedFromCache) setServingCachedData(true);
+    else if (response.ok) setServingCachedData(false);
+    return response;
 };
 
 const requestToken = (params) => timedFetch(TOKEN_ENDPOINT, {
@@ -173,8 +168,10 @@ const runRefresh = async (forced) => {
                     if (localStorage.getItem('sbhs_refresh_token') !== refreshToken) return getAccessToken();
                     await sleep(500);
                 }
-                if (localStorage.getItem('sbhs_refresh_token') === refreshToken) clearTokens();
-                else return getAccessToken();
+                if (localStorage.getItem('sbhs_refresh_token') === refreshToken) {
+                    clearTokens();
+                    notifyReauthRequired();
+                } else return getAccessToken();
             }
             return null;
         }
@@ -221,12 +218,12 @@ export const refreshAccessToken = ({ forced = true } = {}) => {
 };
 
 const sessionLapsed = () => !localStorage.getItem('sbhs_refresh_token');
+const notifyReauthRequired = () => window.dispatchEvent(new CustomEvent('synchron:reauth-required'));
 
 export const getValidAccessToken = async () => {
     if (hasFreshToken()) return getAccessToken();
-    const fresh = await refreshAccessToken({ forced: false });
-    if (!fresh && !navigator.onLine) return getAccessToken();
-    return fresh;
+    if (!navigator.onLine) return getAccessToken();
+    return refreshAccessToken({ forced: false });
 };
 
 export const logout = (redirectToLogin = false) => {
@@ -246,7 +243,10 @@ export const isAuthenticated = () => hasFreshToken() || (!!getAccessToken() && !
 
 async function fetchWithAuth(endpoint) {
     const token = await getValidAccessToken();
-    if (!token) throw new Error("No access token");
+    if (!token) {
+        if (sessionLapsed()) notifyReauthRequired();
+        throw new Error("No access token");
+    }
 
     const send = (bearer) => timedFetch(`${API_BASE_URL}${endpoint}`, {
         headers: { 'Authorization': `Bearer ${bearer}` }
@@ -259,7 +259,7 @@ async function fetchWithAuth(endpoint) {
 
     if (!response.ok) {
         if (response.status === 401 && sessionLapsed()) {
-            window.dispatchEvent(new CustomEvent('synchron:reauth-required'));
+            notifyReauthRequired();
         }
         const errorData = await response.json().catch(() => ({}));
         const error = new Error(errorData.error_description || errorData.error || `API Error ${response.status}: ${endpoint}`);

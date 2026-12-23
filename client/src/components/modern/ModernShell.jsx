@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
     Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus, GraduationCap,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
-    CornerDownLeft, WifiOff, Database, BookOpen, Globe, ArrowUpRight, FileCode
+    CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
 
@@ -243,12 +243,12 @@ export const ModernTopbar = ({
                     <button
                         type="button"
                         onClick={onLogin}
-                        aria-label="Sign in again for the latest data"
+                        aria-label="Re-Login"
                         title="Your session has expired. Sign in again for the latest data."
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300 transition-colors"
+                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-red-500/60 dark:border-red-400/50 px-2.5 leading-none text-red-600 hover:bg-red-500/10 dark:text-red-400 transition-colors"
                     >
-                        <Database size={15} />
-                        <span className="hidden sm:inline text-xs font-medium">Log in for latest info</span>
+                        <Lock size={14} className="shrink-0" />
+                        <span className="text-xs font-medium leading-none">Re-Login</span>
                     </button>
                 ) : (
                     <>
