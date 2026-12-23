@@ -88,9 +88,10 @@ const MonthGrid = ({ month, events, selectedDate, onSelect, closureFor }) => {
         <motion.button
           key={day}
           onClick={() => onSelect(date)}
+          data-no-press
           transition={SPRING}
           aria-pressed={isSelected}
-          className={`relative ${CELL_HEIGHT} px-1 pt-1.5 pb-1 sm:px-1.5 sm:pt-2 flex flex-col text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+          className={`relative rounded-none ${CELL_HEIGHT} px-1 pt-1.5 pb-1 sm:px-1.5 sm:pt-2 flex flex-col text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
             isSelected
               ? 'bg-m-card'
               : 'bg-m-card hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.04]'

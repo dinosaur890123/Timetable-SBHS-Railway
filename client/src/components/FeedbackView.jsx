@@ -367,7 +367,7 @@ const FeedbackView = ({ onBack }) => {
 
         <Section icon={Paperclip} title="Attachments (optional)">
             <div className="space-y-3">
-                <FieldLabel>Screenshots only (JPEG, PNG, or WebP) – max 2 MB each, 4 MB total</FieldLabel>
+                <FieldLabel>Screenshots only (JPEG, PNG, or WebP) - max 2 MB each, 4 MB total</FieldLabel>
                 {attachments.length > 0 && (
                     <div className="space-y-2">
                         {attachments.map((file, index) => (
