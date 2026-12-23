@@ -13,7 +13,7 @@ const buttonQuiet = 'inline-flex items-center gap-1.5 text-[12px] font-semibold 
 const buttonFix = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-semibold transition-colors disabled:opacity-50';
 
 const Section = ({ icon: Icon, title, children }) => (
-    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] overflow-hidden">
+    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
             <Icon size={15} strokeWidth={1.8} className="shrink-0 text-accent" />
             <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-white">{title}</h2>

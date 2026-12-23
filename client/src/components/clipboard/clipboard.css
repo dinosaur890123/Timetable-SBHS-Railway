@@ -155,7 +155,7 @@ html[data-ui] .nf.nf-cb-line {
 }
 .nf-cb-line__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--violet); }
 .nf-cb-line.is-cancelled .nf-cb-line__name { text-decoration: line-through; color: var(--ink-3); }
-.nf-cb-line__rule { flex: 1; min-width: 12px; height: 1px; background: var(--rule); }
+.nf-cb-line__rule { flex: 1; min-width: 12px; height: 1px; }
 .nf-cb-line__where { flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
 html[data-ui] .nf.nf-cb-line:hover .nf-cb-line__name { text-decoration: underline; text-underline-offset: 3px; }
 

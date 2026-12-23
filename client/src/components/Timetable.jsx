@@ -16,7 +16,7 @@ const SessionRow = ({ session, isPast, onOpen }) => {
     const timeStr = startTime ? format(startTime, 'HH:mm') : '';
     return (
     <li className="px-2.5 sm:px-3 py-1.5">
-        <div className={`flex items-center gap-3 transition-opacity duration-700 [&_.nf-cb-line__rule]:bg-zinc-900/[0.06] dark:[&_.nf-cb-line__rule]:bg-white/[0.06] ${isPast ? 'opacity-50 hover:opacity-100' : ''}`}>
+        <div className={`flex items-center gap-3 transition-opacity duration-700 ${isPast ? 'opacity-50 hover:opacity-100' : ''}`}>
             <span className="w-[3.25rem] shrink-0 text-right text-[12px] tabular-nums text-zinc-500 dark:text-zinc-400">
                 {formatTime12Hour(timeStr)}
             </span>
@@ -123,7 +123,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
         let notice = null;
         if (publicHolidayEvent) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
                     <Calendar size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-blue-900 dark:text-blue-200">{publicHolidayEvent.title}</p>
@@ -132,7 +132,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else if (devDayEvent) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl">
                     <AlertCircle size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-blue-900 dark:text-blue-200">{devDayEvent.title}</p>
@@ -141,7 +141,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else if (isSchoolHoliday) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">School holidays</p>
@@ -150,7 +150,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else if (isWeekend) {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Coffee size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">Weekend</p>
@@ -159,7 +159,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
             );
         } else {
             notice = (
-                <div className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
+                <div className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl">
                     <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">No school today!</p>
@@ -389,7 +389,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
                         >
                             <Calendar size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -401,7 +401,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-blue-500/[0.06] dark:bg-blue-400/[0.08] border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-blue-500/[0.14] dark:border-blue-400/[0.16] rounded-xl"
                         >
                             <AlertCircle size={17} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -413,7 +413,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
                         >
                             <Umbrella size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -425,7 +425,7 @@ const Timetable = ({ timetableData, completeTimetable, railTimetable, viewMode =
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex items-start gap-3 px-3 py-3 bg-zinc-900/[0.015] dark:bg-white/[0.02] border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
+                            className="flex items-start gap-3 px-3 py-3 bg-m-card border border-zinc-900/[0.07] dark:border-white/[0.08] rounded-xl"
                         >
                             <Coffee size={17} className="text-zinc-400 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">

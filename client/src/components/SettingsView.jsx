@@ -41,7 +41,7 @@ const PAPER_THEMES = [
 const Section = ({ label, children }) => (
     <section>
         <h2 className="px-1 mb-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">{label}</h2>
-        <div className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
+        <div className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
             {children}
         </div>
     </section>
