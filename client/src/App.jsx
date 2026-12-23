@@ -1453,15 +1453,9 @@ function App() {
                 )}
 
                 {!isOffline && reauthRequired && (
-                    <div className="mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl flex flex-wrap items-center gap-3 text-sm font-medium bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                    <div className={`mx-4 md:mx-8 mt-6 -mb-2 px-4 py-3 shrink-0 rounded-xl ${!timetable && !completeTimetable ? 'flex' : 'flex md:hidden'} items-center gap-3 text-sm font-medium bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300`}>
                         <AlertCircle size={18} className="shrink-0" />
                         <span className="flex-1">Your session has expired. Log in for latest data.</span>
-                        <button
-                            onClick={() => performLogin()}
-                            className="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-sm font-medium hover:opacity-90 transition-opacity"
-                        >
-                            Sign in again
-                        </button>
                     </div>
                 )}
 
