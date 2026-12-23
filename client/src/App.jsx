@@ -1563,8 +1563,8 @@ function App() {
 
                                                     <div className="p-3">
                                                         <div className="grid grid-cols-7 gap-1 mb-2">
-                                                            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => (
-                                                                <div key={day} className="text-[11px] font-extrabold uppercase text-zinc-400 dark:text-zinc-500 text-center">
+                                                            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                                                                <div key={day} className="text-[11px] font-extrabold text-zinc-400 dark:text-zinc-500 text-center">
                                                                     {day}
                                                                 </div>
                                                             ))}
