@@ -90,9 +90,9 @@ const MonthGrid = ({ month, events, selectedDate, onSelect, closureFor }) => {
           onClick={() => onSelect(date)}
           transition={SPRING}
           aria-pressed={isSelected}
-          className={`relative ${CELL_HEIGHT} px-1 pt-1.5 pb-1 sm:px-1.5 sm:pt-2 flex flex-col text-left transition-colors ${
+          className={`relative ${CELL_HEIGHT} px-1 pt-1.5 pb-1 sm:px-1.5 sm:pt-2 flex flex-col text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
             isSelected
-              ? 'bg-accent/10 dark:bg-accent/15'
+              ? 'bg-m-card'
               : 'bg-m-card hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.04]'
           }`}
         >
@@ -101,7 +101,7 @@ const MonthGrid = ({ month, events, selectedDate, onSelect, closureFor }) => {
               <motion.span
                 layoutId="calendar-selected-day"
                 aria-hidden
-                className="absolute inset-0.5 rounded-md ring-2 ring-accent pointer-events-none"
+                className="absolute inset-0 bg-accent/10 dark:bg-accent/15 ring-2 ring-inset ring-accent pointer-events-none"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -110,7 +110,7 @@ const MonthGrid = ({ month, events, selectedDate, onSelect, closureFor }) => {
             )}
           </AnimatePresence>
           <div className="relative flex items-center gap-1.5">
-            <span className={`inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full text-[13px] sm:text-sm font-medium ${
+            <span className={`inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-md text-[13px] sm:text-sm font-medium ${
               isTodayDate
                 ? 'bg-accent text-accent-contrast'
                 : isSelected

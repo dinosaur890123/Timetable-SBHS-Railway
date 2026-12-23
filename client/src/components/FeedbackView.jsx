@@ -38,7 +38,7 @@ const Section = ({ icon: Icon, title, children }) => (
 );
 
 const FieldLabel = ({ children }) => (
-    <div className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">
+    <div className="text-[13px] font-medium normal-case tracking-normal text-zinc-500 dark:text-zinc-400 mb-1.5">
         {children}
     </div>
 );
