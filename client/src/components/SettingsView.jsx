@@ -334,8 +334,17 @@ const SettingsView = ({
                     </div>
                     <div className="mt-3 pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] space-y-2">
                         <div className="flex items-center justify-between gap-4 text-[13px] text-zinc-500 dark:text-zinc-400">
-                            <label htmlFor="background-wash">Main container opacity</label>
-                            <output htmlFor="background-wash">{backgroundWash}%</output>
+                            <label htmlFor="background-wash">Whitewash</label>
+                            <div className="flex items-center gap-2">
+                                <output htmlFor="background-wash">{backgroundWash}%</output>
+                                <button
+                                    type="button"
+                                    onClick={() => setBackground(prev => ({ ...prev, wash: 50 }))}
+                                    className="rounded-lg border border-m-line px-2 py-1 text-[12px] font-medium text-zinc-600 transition-colors hover:bg-zinc-900/[0.04] dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                                >
+                                    Reset
+                                </button>
+                            </div>
                         </div>
                         <input
                             id="background-wash"

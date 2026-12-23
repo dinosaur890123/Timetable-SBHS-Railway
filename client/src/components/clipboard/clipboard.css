@@ -284,6 +284,7 @@ html[data-ui] .nf .nf-att__head .nf-cb-btn { display: inline-flex; align-items: 
 
 .nf-att__cal-head { margin: 0 0 10px; justify-content: space-between; }
 .nf-att__month { margin: 0; text-align: center; }
+.nf-att__calendar { margin-top: 8px; }
 .nf-att__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .nf-att__dow { padding: 4px 0; text-align: center; font-size: 11.5px; color: var(--ink-3); }
 .nf-att__day {
