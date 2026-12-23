@@ -286,7 +286,7 @@ const SettingsView = ({
                 </Row>
                 <Row
                     title="Background"
-                    description={background?.image ? undefined : 'Paste a direct link to an image you host online.'}
+                    description={background?.image ? undefined : 'Paste a link to an image online, or from a public Google Drive link'}
                     stack
                 >
                     <div className="flex items-center gap-2">
@@ -325,14 +325,14 @@ const SettingsView = ({
                         </p>
                     )}
                     <div className="mt-3 pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-4">
-                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Dim and blur for readability</span>
+                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">blur for readability</span>
                         <Switch
                             checked={backgroundDim}
                             onChange={(dim) => setBackground({ image: background?.image || '', dim, wash: background?.wash ?? null })}
                             label="Dim and blur background"
                         />
                     </div>
-                    <div className="space-y-2">
+                    <div className="mt-3 pt-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] space-y-2">
                         <div className="flex items-center justify-between gap-4 text-[13px] text-zinc-500 dark:text-zinc-400">
                             <label htmlFor="background-wash">Main container opacity</label>
                             <output htmlFor="background-wash">{backgroundWash}%</output>
