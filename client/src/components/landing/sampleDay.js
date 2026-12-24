@@ -1,11 +1,11 @@
 // The made-up school day the landing page plays with. Nothing here is live, and the page says so.
 
 export const PERIODS = [
-    { start: 540, end: 600, name: 'Mathematics', room: '201', teacher: 'A Brown' },
-    { start: 605, end: 665, name: 'Physics', room: '501', teacher: 'C Davis', note: 'Room change' },
-    { start: 685, end: 745, name: 'English', room: '305', teacher: 'M Cradock', note: 'Substitute' },
+    { start: 540, end: 600, name: 'Mathematics', room: '201' },
+    { start: 605, end: 665, name: 'Physics', room: '501' },
+    { start: 685, end: 745, name: 'English', room: '305' },
     { start: 750, end: 810, name: 'Free period', free: true },
-    { start: 855, end: 915, name: 'Economics', room: '402', teacher: 'G Harris' }
+    { start: 855, end: 915, name: 'Economics', room: '402' }
 ];
 
 export const DAY_START = 510;
@@ -34,16 +34,6 @@ export const angleToTime = (degrees) => interpolate(degrees, 1, 0);
 
 export const clampTime = (minutes) => Math.min(DAY_END, Math.max(DAY_START, minutes));
 
-export const formatClock = (minutes) => {
-    const whole = Math.floor(minutes);
-    return `${(Math.floor(whole / 60) + 11) % 12 + 1}:${String(whole % 60).padStart(2, '0')}`;
-};
-
-export const formatCountdown = (minutes) => {
-    const seconds = Math.max(0, Math.ceil(minutes * 60 - 1e-6));
-    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-};
-
 /** Which bell the day is waiting on, and what to call this stretch of it. */
 export const describeTime = (minutes) => {
     const live = PERIODS.findIndex(p => minutes >= p.start && minutes < p.end);
@@ -65,26 +55,3 @@ export const describeTime = (minutes) => {
 
 /** How much of each period has gone, 0 to 1. */
 export const periodFill = (minutes) => PERIODS.map(p => Math.min(1, Math.max(0, (minutes - p.start) / (p.end - p.start))));
-
-export const SUBJECTS = [
-    { id: 'P', name: 'Physics' },
-    { id: 'M', name: 'Mathematics' },
-    { id: 'E', name: 'English' },
-    { id: 'C', name: 'Chemistry' },
-    { id: 'O', name: 'Economics' },
-    { id: 'S', name: 'Sport' },
-    { id: 'F', name: 'Free' }
-];
-
-export const WEEKS = ['A', 'B', 'C'];
-export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-
-// One string per day, one letter per period. Fifteen days, weeks A to C.
-export const CYCLE = [
-    'MPEFO', 'CEMPO', 'EOMSS', 'PMCEF', 'OCPME',
-    'EMOCP', 'PFEMC', 'MCOSS', 'EPMOF', 'COPEM',
-    'MEFPC', 'OMPCE', 'PECSS', 'COMFE', 'MPEOC'
-];
-
-export const subjectAt = (day, period) => CYCLE[day]?.[period];
-export const countSubject = (id) => CYCLE.join('').split(id).length - 1;

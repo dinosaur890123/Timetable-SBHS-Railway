@@ -4,19 +4,11 @@ import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
 import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
+import { isCurtainUp } from './loader/curtain';
 import {
-  angleToTime, clampTime, DAY_END, DAY_START, describeTime,
-  OPENING_TIME, periodFill, PERIODS, timeToAngle
+  angleToTime, clampTime, DAY_END, DAY_START, describeTime, OPENING_TIME, periodFill, PERIODS, timeToAngle
 } from './landing/sampleDay';
 import './landing/landing.css';
-
-const AROUND_SCHOOL = [
-  { name: 'Notices', detail: 'The daily notices, filtered to your year group.' },
-  { name: 'Calendar', detail: 'Term dates, events and which cycle week it is.' },
-  { name: 'Clipboard', detail: 'Your sport sessions, with their times and venues.' },
-  { name: 'Awards', detail: 'How far along the award scheme you are.' },
-  { name: 'Canvas links', detail: 'The Canvas page for each of your classes.' }
-];
 
 const AuthErrorDialog = ({ authError, onDismiss }) => {
   const config = getOauthConfig();
@@ -143,7 +135,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const knobRef = useRef(null);
   const labelRef = useRef(null);
   // What the particles read every frame. Kept out of React state so a frame never costs a render.
-  const day = useRef({ minutes: OPENING_TIME, dragging: false, string: -1, charged: false });
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, charged: false });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -196,36 +188,25 @@ const LandingPage = ({ authError, clearAuthError }) => {
     const reducedMotion = prefersReducedMotion();
     const state = day.current;
 
-    const looks = {
-      ring: (i) => {
-        const fill = periodFill(state.minutes)[i];
-        const live = fill > 0 && fill < 1;
-        return { lit: live ? 1 : 0, elapsed: fill, level: live ? 1 : fill >= 1 ? 0.34 : 0.85, gone: PERIODS[i].free ? 0.24 : 0 };
-      },
-      strings: (i) => ({ lit: state.string === i ? 1 : 0, level: 0.8 }),
-      mark: (i) => ({ lit: i === 0 ? 1 : 0, elapsed: 1.02 })
+    const look = (i) => {
+      const elapsed = periodFill(state.minutes)[i];
+      const live = elapsed > 0 && elapsed < 1;
+      return { lit: live ? 1 : 0, elapsed, level: live ? 1 : elapsed >= 1 ? 0.34 : 0.85, gone: PERIODS[i].free ? 0.24 : 0 };
     };
-    const scenes = [...root.querySelectorAll('[data-scene]')].map(el => ({
-      el,
-      shape: el.dataset.scene,
-      slots: [...el.querySelectorAll('[data-slot]')],
-      look: looks[el.dataset.scene]
-    }));
 
     const field = createRingField({
       host: hostRef.current,
-      scenes,
+      slot: dialRef.current,
+      look,
       words: [...root.querySelectorAll('[data-words]')],
       reducedMotion,
-      onFrame: ({ dt, position, intro }) => {
+      waiting: isCurtainUp,
+      onFrame: ({ dt, intro }) => {
         if (state.intro !== intro) {
           state.intro = intro;
           root.style.setProperty('--lp-t', intro.toFixed(4));
           root.toggleAttribute('data-arriving', intro < 1);
         }
-        root.toggleAttribute('data-scrolled', window.scrollY > 8);
-        root.toggleAttribute('data-deep', position > 0.35 && position < scenes.length - 1.4);
-        root.toggleAttribute('data-paper', position > scenes.length - 1.42);
         if (reducedMotion || intro < 1) return showTime();
         if (state.dragging) return showTime();
         return moveTo(state.minutes + dt / 60);
@@ -276,10 +257,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     moveTo(next);
   };
 
-  const hoverRow = (key, i) => ({
-    onPointerEnter: () => { day.current[key] = i; fieldRef.current?.strum(i, key === 'string' ? 12 : 4); fieldRef.current?.refresh(); },
-    onPointerLeave: () => { day.current[key] = -1; fieldRef.current?.refresh(); }
-  });
   const setCharge = (on) => {
     day.current.charged = on;
     fieldRef.current?.setCharge(on);
@@ -314,80 +291,51 @@ const LandingPage = ({ authError, clearAuthError }) => {
               <span className="whitespace-nowrap text-[17px] font-semibold tracking-tight">Synchron</span>
               <StagingBadge />
             </button>
-            <div className="lp-header__action">
-              <button onClick={performLogin} className="lp-header__signin min-h-[44px] text-[15px] font-medium">Sign in</button>
-            </div>
           </div>
         </header>
 
-        <main>
-          <section data-scene="ring" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-7 pb-8 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-16">
-            <div className="order-2 lg:order-1">
-              <h1 data-words className="lp-type lp-h1">Synchron.</h1>
-              <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--at': 0.4 }}>
-                Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
-              </p>
-              <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
-                <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
-                  Sign in with SBHS
-                  <ArrowRight size={18} />
-                </button>
-              </div>
-              <p style={{ '--at': 0.54 }} className="lp-in lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
-                If your browser asks for local network access, allow it so Synchron can sync.
-              </p>
+        <main className="lp-wrap grid flex-1 content-center items-center gap-x-12 gap-y-7 pb-2 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-0 lg:pt-16">
+          <div className="order-2 lg:order-1">
+            <h1 data-words className="lp-type lp-h1">Synchron.</h1>
+            <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--at': 0.4 }}>
+              Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
+            </p>
+            <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
+              <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
+                Sign in with SBHS
+                <ArrowRight size={18} />
+              </button>
             </div>
+            <p style={{ '--at': 0.54 }} className="lp-in lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
+              If your browser asks for local network access, allow it so Synchron can sync.
+            </p>
+          </div>
 
-            <div ref={dialRef} data-slot className="lp-dial order-1 justify-self-center lg:order-2 lg:justify-self-end">
-              <svg className="lp-dial__track" viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="43.7" onPointerDown={startDrag} onPointerMove={drag} onPointerUp={endDrag} onPointerCancel={endDrag} />
-              </svg>
-              <div
-                ref={sliderRef}
-                role="slider"
-                tabIndex={0}
-                aria-label="Time of the sample school day"
-                aria-valuemin={DAY_START}
-                aria-valuemax={DAY_END}
-                aria-valuenow={Math.floor(OPENING_TIME)}
-                onKeyDown={nudge}
-                className="lp-dial__slider"
-              />
-              <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
-              <div className="lp-dial__face" aria-hidden="true">
-                <div className="lp-dial__period">
-                  <span ref={labelRef} data-words className="lp-type">Period 2</span>
-                </div>
+          <div ref={dialRef} className="lp-dial order-1 justify-self-center lg:order-2 lg:justify-self-end">
+            <svg className="lp-dial__track" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="43.7" onPointerDown={startDrag} onPointerMove={drag} onPointerUp={endDrag} onPointerCancel={endDrag} />
+            </svg>
+            <div
+              ref={sliderRef}
+              role="slider"
+              tabIndex={0}
+              aria-label="Time of the sample school day"
+              aria-valuemin={DAY_START}
+              aria-valuemax={DAY_END}
+              aria-valuenow={Math.floor(OPENING_TIME)}
+              onKeyDown={nudge}
+              className="lp-dial__slider"
+            />
+            <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
+            <div className="lp-dial__face" aria-hidden="true">
+              <div className="lp-dial__period">
+                <span ref={labelRef} data-words className="lp-type">Period 2</span>
               </div>
             </div>
-          </section>
-
-          <section data-scene="strings" className="lp-wrap flex min-h-[100dvh] flex-col justify-center gap-6 pb-12 pt-24 lg:gap-8">
-            <h2 className="lp-h2 max-w-[14ch]">What else?</h2>
-            <ul>
-              {AROUND_SCHOOL.map((item, i) => (
-                <li key={item.name} className="lp-string" {...hoverRow('string', i)}>
-                  <h3>{item.name}</h3>
-                  <p className="lp-lead">{item.detail}</p>
-                  <span data-slot className="lp-string__slot" />
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section data-scene="mark" className="grid min-h-[100dvh] place-items-center px-5 pb-6 pt-20">
-            <div data-slot className="lp-mark">
-              <div className="lp-mark__face">
-                <h2>Ready before the bell.</h2>
-                <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
-                  Sign in with SBHS
-                </button>
-              </div>
-            </div>
-          </section>
+          </div>
         </main>
 
-        <footer className="lp-wrap lp-soft flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-5 text-[14px]">
+        <footer className="lp-in lp-wrap lp-soft flex min-h-16 flex-wrap items-center justify-between gap-x-6 text-[13px]" style={{ '--at': 0.62 }}>
           <span>© Synchron {new Date().getFullYear()}</span>
           <nav className="flex items-center gap-6" aria-label="Footer">
             <a href="/privacy" className="inline-flex min-h-[44px] items-center">Privacy</a>
