@@ -115,13 +115,13 @@
       } catch (e) {}
     </script>
     <style>
-      html[data-intro]::after { content: ""; position: fixed; inset: 0; z-index: 9999; background: #0a0a0c; animation: intro-hold 4s step-end forwards; }
+      html[data-intro]::after { content: ""; position: fixed; inset: 0; z-index: 9999; background: #171411; animation: intro-hold 4s step-end forwards; }
       @keyframes intro-hold { to { visibility: hidden; } }
     </style>
   </head>
   <body class="bg-m-page text-zinc-900 dark:text-zinc-100">
     <!-- The landing page before the app loads. Keep its layout and words in step with LandingPage.jsx. -->
-    <div id="seo-shell" class="flex min-h-[100dvh] flex-col bg-[#0a0a0c] text-[#f4ebda]">
+    <div id="seo-shell" class="flex min-h-[100dvh] flex-col bg-[#171411] text-[#f4ebda]">
       <header class="absolute inset-x-0 top-0 z-20">
         <div class="mx-auto flex h-16 w-full max-w-[1240px] items-center px-[clamp(20px,4vw,48px)]">
           <a href="/" class="flex min-w-0 items-center gap-2.5" aria-label="Synchron home">
@@ -133,11 +133,11 @@
 
       <main class="mx-auto grid w-full max-w-[1240px] flex-1 content-center items-center gap-x-12 gap-y-7 px-[clamp(20px,4vw,48px)] pb-2 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-0 lg:pt-16">
         <div class="order-2 lg:order-1">
-          <h1 class="text-[clamp(2.75rem,6vw,5.5rem)] font-semibold leading-[0.98] tracking-[-0.045em]">Your school day, in sync.</h1>
+          <h1 class="text-[clamp(2.75rem,6vw,5.5rem)] font-semibold leading-[0.98] tracking-[-0.045em]">Synchron.</h1>
           <p class="mt-5 max-w-[34rem] text-[clamp(1rem,1.25vw,1.125rem)] leading-normal opacity-70 lg:mt-7">
-            Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High.
+            Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
           </p>
-          <a href="/" class="mt-7 inline-flex h-[52px] items-center rounded-full bg-[#f4ebda] px-6 text-[16px] font-semibold text-[#0a0a0c] lg:mt-9">Sign in with SBHS</a>
+          <a href="/" class="mt-7 inline-flex h-[52px] items-center rounded-full bg-[#f4ebda] px-6 text-[16px] font-semibold text-[#171411] lg:mt-9">Sign in with SBHS</a>
           <p class="mt-4 max-w-[34rem] text-[13px] leading-relaxed opacity-70">
             If your browser asks for local network access, allow it so Synchron can sync.
           </p>

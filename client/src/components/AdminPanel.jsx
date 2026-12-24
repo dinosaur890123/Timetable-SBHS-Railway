@@ -3,6 +3,7 @@ import { Link as LinkIcon, Lock, ShieldCheck, AlertCircle, Users, Activity, Sett
 import { fetchUsers, fetchAdminStats, deleteUser, clearServerCache, updateUser, fetchLogs, setBroadcast, setMaintenanceMode, promoteUserToAdmin, pruneOldLogs, setFestiveAmbient, fetchAdminFeedback, updateFeedbackStatus, deleteFeedback, bulkUpdateFeedbackStatus, bulkDeleteFeedback, toggleUserBlacklist, updateHiddenPages, fetchAdminBuildNotes, saveAdminBuildNote, deleteAdminBuildNote, fetchDeletionRequests, updateDeletionRequest, fetchAdminCanvasLinks, setAdminCanvasLinkStatus, deleteAdminCanvasLink, resetAdminCanvasLinkReports, fetchBroadcastHistory, deleteBroadcastNotification } from '../services/adminApi';
 import { fetchSystemStatus, isAuthenticated as isSignedIn, performLogin } from '../services/api';
 import AdminCanvasLinks from './AdminCanvasLinks';
+import SynchronLoader from './SynchronLoader';
 
 const YEAR_GROUPS = ['7', '8', '9', '10', '11', '12', 'Staff', 'Unknown'];
 
@@ -1423,7 +1424,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                             <tr>
                                 <td colSpan="6" className="px-6 py-8 text-center text-zinc-550">
                                     <div className="flex items-center justify-center gap-2">
-                                        <RefreshCw className="animate-spin w-4 h-4" />
+                                        <SynchronLoader size={18} decorative />
                                         Loading users...
                                     </div>
                                 </td>
@@ -1730,7 +1731,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                             <tr>
                                 <td colSpan="5" className="px-6 py-8 text-center text-zinc-550">
                                     <div className="flex items-center justify-center gap-2">
-                                        <RefreshCw className="animate-spin w-4 h-4" />
+                                        <SynchronLoader size={18} decorative />
                                         Loading feedback...
                                     </div>
                                 </td>

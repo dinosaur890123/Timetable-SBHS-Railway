@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, FileCode, RefreshCw, Calendar, User, Sparkles } from 'lucide-react';
 import { fetchBuildNotes } from '../services/api';
-import SyncMark from './loader/SyncMark';
+import SynchronLoader from './SynchronLoader';
 
 const Section = ({ icon: Icon, title, children, action }) => (
     <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
@@ -166,7 +166,7 @@ const BuildNotesView = ({ onBack }) => {
                 <Section icon={FileCode} title="Build notes">
                     <NoteBody>
                         <div className="py-8 text-center space-y-3">
-                            <SyncMark className="mx-auto text-zinc-500 dark:text-zinc-400" />
+                            <SynchronLoader size={32} className="mx-auto" decorative />
                             <p className="text-xs text-zinc-400">Fetching latest build notes…</p>
                         </div>
                     </NoteBody>

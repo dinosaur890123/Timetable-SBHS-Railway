@@ -34,16 +34,6 @@ export const angleToTime = (degrees) => interpolate(degrees, 1, 0);
 
 export const clampTime = (minutes) => Math.min(DAY_END, Math.max(DAY_START, minutes));
 
-export const formatClock = (minutes) => {
-    const whole = Math.floor(minutes);
-    return `${(Math.floor(whole / 60) + 11) % 12 + 1}:${String(whole % 60).padStart(2, '0')}`;
-};
-
-export const formatCountdown = (minutes) => {
-    const seconds = Math.max(0, Math.ceil(minutes * 60 - 1e-6));
-    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-};
-
 /** Which bell the day is waiting on, and what to call this stretch of it. */
 export const describeTime = (minutes) => {
     const live = PERIODS.findIndex(p => minutes >= p.start && minutes < p.end);

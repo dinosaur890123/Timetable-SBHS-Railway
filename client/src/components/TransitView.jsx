@@ -3,6 +3,7 @@ import { ArrowUpDown, ChevronLeft, ChevronRight, Star, X } from 'lucide-react';
 import { planTransitTrip } from '../services/api';
 import { StopSearch } from './transit/TransitStopSearch';
 import { JourneyRow, JourneySheet } from './transit/TransitJourney';
+import SynchronLoader from './SynchronLoader';
 import {
     ALL_SERVICES,
     isAllServices,
@@ -26,9 +27,7 @@ const PAGE_SPAN = 30 * 60000;
 
 const BUTTON_QUIET = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-m-line bg-m-card px-3 text-[13px] font-medium text-zinc-600 transition-colors hover:bg-zinc-900/[0.03] hover:text-zinc-900 disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-white';
 
-const Spinner = () => (
-    <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current/30 border-t-current" />
-);
+const Spinner = () => <SynchronLoader size={14} decorative />;
 
 const Segmented = ({ label, options, value, onChange }) => (
     <div role="group" aria-label={label} className="paper-toggle-track inline-flex flex-wrap gap-0.5 rounded-lg bg-zinc-900/[0.05] p-0.5 dark:bg-white/[0.06]">

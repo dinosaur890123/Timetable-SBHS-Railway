@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { ArrowRight, AlertOctagon, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
 import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
 import { isCurtainUp } from './loader/curtain';
 import {
-  angleToTime, clampTime, DAY_END, DAY_START, describeTime, formatClock, formatCountdown, OPENING_TIME, periodFill,
-  PERIODS, timeToAngle
+  angleToTime, clampTime, DAY_END, DAY_START, describeTime, OPENING_TIME, periodFill, PERIODS, timeToAngle
 } from './landing/sampleDay';
 import './landing/landing.css';
 
@@ -124,8 +123,6 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
-  const [hasDragged, setHasDragged] = useState(false);
-  const [canReplay, setCanReplay] = useState(false);
   // --lp-t runs 0 to 1 as the page arrives. These are only where it starts, so nothing shows early; the engine keeps
   // both up to date from its first frame. Where nothing animates the page is simply there.
   const [arrival] = useState(() => (prefersReducedMotion() ? { style: { '--lp-t': 1 } } : { style: { '--lp-t': 0 }, 'data-arriving': '' }));
@@ -136,12 +133,9 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const dialRef = useRef(null);
   const sliderRef = useRef(null);
   const knobRef = useRef(null);
-  const clockRef = useRef(null);
-  const countRef = useRef(null);
   const labelRef = useRef(null);
-  const detailRef = useRef(null);
   // What the particles read every frame. Kept out of React state so a frame never costs a render.
-  const day = useRef({ minutes: OPENING_TIME, dragging: false });
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, charged: false });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -156,20 +150,22 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const showTime = useCallback(() => {
     const { minutes } = day.current;
     const { label, detail, left } = describeTime(minutes);
-    const write = (ref, text) => { if (ref.current && ref.current.textContent !== text) ref.current.textContent = text; };
-    const clock = formatClock(minutes);
-    write(clockRef, clock);
-    write(countRef, formatCountdown(left));
-    write(labelRef, label);
-    write(detailRef, detail);
+    const angle = timeToAngle(minutes);
+    const periodNumber = Math.min(PERIODS.length, Math.max(1, Math.floor(angle / (360 / PERIODS.length)) + 1));
+    const periodLabel = `Period ${periodNumber}`;
+    const centreText = day.current.charged ? 'Welcome!' : periodLabel;
+    if (labelRef.current && labelRef.current.textContent !== centreText) {
+      labelRef.current.textContent = centreText;
+    }
 
     const slider = sliderRef.current;
-    if (slider && slider.dataset.clock !== clock) {
-      slider.dataset.clock = clock;
-      slider.setAttribute('aria-valuenow', String(Math.floor(minutes)));
-      slider.setAttribute('aria-valuetext', `${clock}, ${label}. ${detail}.${left > 0 ? ` ${Math.ceil(left)} minutes to the bell.` : ''}`);
+    const valueKey = `${Math.floor(minutes)}`;
+    if (slider && slider.dataset.valueKey !== valueKey) {
+      slider.dataset.valueKey = valueKey;
+      slider.setAttribute('aria-valuenow', valueKey);
+      slider.setAttribute('aria-valuetext', `${periodLabel}, ${label}. ${detail}.${left > 0 ? ` ${Math.ceil(left)} minutes to the bell.` : ''}`);
     }
-    const point = fieldRef.current?.ringPoint(timeToAngle(minutes));
+    const point = fieldRef.current?.ringPoint(angle);
     if (point && knobRef.current) {
       knobRef.current.style.left = `${point.localX / point.width * 100}%`;
       knobRef.current.style.top = `${point.localY / point.width * 100}%`;
@@ -217,7 +213,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
       }
     });
     fieldRef.current = field;
-    setCanReplay(field.animated);
     showTime();
 
     const ticking = reducedMotion ? setInterval(() => { if (!state.dragging) moveTo(state.minutes + 1 / 60); }, 1000) : 0;
@@ -238,7 +233,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     Object.assign(day.current, { dragging: true, angle: pointerAngle(event) });
-    setHasDragged(true);
     moveTo(angleToTime(day.current.angle));
   };
   const drag = (event) => {
@@ -260,15 +254,19 @@ const LandingPage = ({ authError, clearAuthError }) => {
     }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    setHasDragged(true);
     moveTo(next);
   };
 
+  const setCharge = (on) => {
+    day.current.charged = on;
+    fieldRef.current?.setCharge(on);
+    showTime();
+  };
   const chargeProps = {
-    onPointerEnter: () => fieldRef.current?.setCharge(true),
-    onPointerLeave: () => fieldRef.current?.setCharge(false),
-    onFocus: () => fieldRef.current?.setCharge(true),
-    onBlur: () => fieldRef.current?.setCharge(false)
+    onPointerEnter: () => setCharge(true),
+    onPointerLeave: () => setCharge(false),
+    onFocus: () => setCharge(true),
+    onBlur: () => setCharge(false)
   };
 
   return (
@@ -293,20 +291,14 @@ const LandingPage = ({ authError, clearAuthError }) => {
               <span className="whitespace-nowrap text-[17px] font-semibold tracking-tight">Synchron</span>
               <StagingBadge />
             </button>
-            {canReplay && (
-              <button onClick={() => fieldRef.current?.replay()} className="lp-in lp-replay min-h-[44px] text-[13px]" style={{ '--at': 0.78 }}>
-                <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
-                Replay intro
-              </button>
-            )}
           </div>
         </header>
 
         <main className="lp-wrap grid flex-1 content-center items-center gap-x-12 gap-y-7 pb-2 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-0 lg:pt-16">
           <div className="order-2 lg:order-1">
-            <h1 data-words className="lp-type lp-h1">Your school day, in sync.</h1>
+            <h1 data-words className="lp-type lp-h1">Synchron.</h1>
             <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--at': 0.4 }}>
-              Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High.
+              Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
             </p>
             <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
               <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
@@ -336,13 +328,9 @@ const LandingPage = ({ authError, clearAuthError }) => {
             />
             <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
             <div className="lp-dial__face" aria-hidden="true">
-              <div className="lp-in text-[15px] font-medium lg:text-[17px]">
-                <span ref={labelRef}>Period 2</span>
-                <span className="lp-soft tabular-nums"> at <span ref={clockRef}>10:41</span></span>
+              <div className="lp-dial__period">
+                <span ref={labelRef} data-words className="lp-type">Period 2</span>
               </div>
-              <div className="lp-dial__count my-2 lg:my-3"><span ref={countRef} data-words className="lp-type">23:48</span></div>
-              <div ref={detailRef} className="lp-in text-[15px] lg:text-[17px]">Physics, room 501</div>
-              <div className="lp-in lp-dial__hint lp-soft mt-2 text-[13px] lg:mt-3">{hasDragged ? 'Sample day' : 'Sample day. Drag the ring.'}</div>
             </div>
           </div>
         </main>

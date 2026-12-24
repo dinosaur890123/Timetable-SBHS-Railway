@@ -3,11 +3,9 @@ import { dotsForWords } from './dotType';
 import { approach, clamp, ease, FIVE, glide, mix } from './maths';
 
 const ARCS = [36, 108, 180, 252, 324].map(deg => deg * Math.PI / 180);
-// The dots assemble as the page arrives. A replay scatters them again first.
 const ASSEMBLE_SECONDS = 2.2;
-const SCATTER_SECONDS = 0.75;
 const GLOW = 0.2;
-const GROUND = [0.039, 0.039, 0.047];
+const GROUND = [0.090, 0.078, 0.067]; // --lp-ground
 
 /**
  * Drives the particles. The ring fills `slot`, and `look(i)` says how arc i should be lit: `{ lit, elapsed, level, gone }`.
@@ -53,7 +51,6 @@ export const createRingField = ({ host, slot, look, words, reducedMotion, waitin
     let flow = 0;
     let pace = 0.0167; // seconds a frame has been taking lately
     let intro = reducedMotion ? 1 : 0;
-    let scattering = false;
     let spelledAt = 0; // where the words were when their dots were placed
     let seen = reducedMotion ? 1 : 0; // the dots fade up once, on arrival
     let charge = 0;
@@ -147,8 +144,7 @@ export const createRingField = ({ host, slot, look, words, reducedMotion, waitin
         const box = boxOf(slot);
         placeRing(box);
 
-        if (!waiting?.()) intro = clamp(intro + (scattering ? -realDt / SCATTER_SECONDS : realDt / ASSEMBLE_SECONDS));
-        if (intro === 0) scattering = false;
+        if (!waiting?.()) intro = Math.min(1, intro + realDt / ASSEMBLE_SECONDS);
         seen = Math.min(1, seen + realDt / 0.25);
         const glowing = share > 0.6;
         // While the dots fly they leave soft streaks. A faster screen lays down more of them, so weigh them to match.
@@ -258,14 +254,6 @@ export const createRingField = ({ host, slot, look, words, reducedMotion, waitin
     refresh();
 
     return {
-        /** Scatter and assemble again. Says no if it's already at it. */
-        replay: () => {
-            if (intro < 1) return false;
-            spell();
-            scattering = true;
-            return true;
-        },
-        animated: !reducedMotion && !flat,
         refresh,
         ringPoint,
         setCharge: (on) => { chargeTarget = on ? 1 : 0; refresh(); },

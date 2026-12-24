@@ -2,10 +2,10 @@ import React, { useEffect, useState, useRef, Suspense, useMemo, useCallback } fr
 import Home, { NowCardPipHost } from './components/Home';
 import { useNowCardPip } from './hooks/useNowCardPip';
 import ErrorBoundary from './components/ErrorBoundary';
+import SynchronLoader from './components/SynchronLoader';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { LoadingHold } from './components/loader/LoadingCurtain';
-import SyncMark from './components/loader/SyncMark';
 import AmbientDay from './components/ambient/AmbientDay';
 import { festiveThemeAt } from './components/ambient/day';
 import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl, normalizeBackgroundWash } from './components/modern/AppBackground';
@@ -1467,8 +1467,8 @@ function App() {
                                 transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
                             >
                             <Suspense fallback={
-                                <div role="status" aria-label="Loading" className="grid place-items-center p-12 text-zinc-500 dark:text-zinc-400">
-                                    <SyncMark />
+                                <div className="flex flex-col items-center justify-center p-12">
+                                    <SynchronLoader size={40} />
                                 </div>
                             }>
                             {currentView === 'home' && (
