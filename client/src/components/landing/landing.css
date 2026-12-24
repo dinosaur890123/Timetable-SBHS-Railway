@@ -68,25 +68,32 @@ html[data-ui="modern"] .lp :is(a, button, [role="slider"]):focus-visible { outli
 }
 .lp:is([data-intro="hold"], [data-intro="reveal"]) .lp-header::before { opacity: 0; }
 .lp-header button { pointer-events: auto; }
+.lp-header__action { display: grid; justify-items: end; align-items: center; }
+.lp-header__action > * { grid-area: 1 / 1; }
 .lp-header__signin { opacity: 0; visibility: hidden; }
 .lp[data-deep] .lp-header__signin { opacity: 1; visibility: visible; }
+.lp-replay { display: inline-flex; align-items: center; gap: 7px; color: var(--lp-soft); }
+.lp-replay svg { transition: transform 700ms cubic-bezier(.16, 1, .3, 1); }
+.lp-replay:hover { color: var(--lp-fg); }
+.lp-replay:hover svg { transform: rotate(-360deg); }
+.lp:is([data-deep], [data-paper]) .lp-replay { opacity: 0; visibility: hidden; }
 
-/* The opening. The particles do most of it; this hides the page until the bell, then brings it in. */
+/* The opening. The particles do most of it; this hides the page until the logo leaves the middle, then brings it in. */
 .lp-word { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; }
 .lp-word > div { font-size: clamp(3rem, 11vmin, 8rem); font-weight: 600; line-height: 1.5; letter-spacing: 0; white-space: nowrap; transform-origin: 0 0; will-change: transform; }
 /* Each letter is its own box, so the header's -0.025em tracking has to be a margin to match it on landing. */
-.lp-word span { display: inline-block; margin-right: -0.025em; opacity: 0; will-change: transform, opacity; }
+.lp-word span { display: inline-block; margin-right: -0.025em; opacity: 0; will-change: transform, opacity, filter; }
 .lp-rise { display: inline-block; }
 .lp-rise > span { display: inline-block; }
 
 .lp[data-intro="hold"] :is(header, main, footer) { pointer-events: none; }
-.lp[data-intro="hold"] :is(.lp-in, .lp-rise) { opacity: 0; }
+.lp[data-intro="hold"] :is(.lp-in, .lp-rise) { opacity: 0; transition: opacity 500ms ease; }
 .lp:is([data-intro="hold"], [data-intro="reveal"]) .lp-brand { opacity: 0; }
 .lp:is([data-intro="reveal"], [data-intro="landed"]) .lp-rise { clip-path: inset(-12% -8% -24%); }
-.lp:is([data-intro="reveal"], [data-intro="landed"]) .lp-rise > span { animation: lp-rise 900ms cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * 70ms) backwards; }
-.lp:is([data-intro="reveal"], [data-intro="landed"]) .lp-in { animation: lp-in 800ms cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * 70ms) backwards; }
-@keyframes lp-rise { from { transform: translateY(125%) rotate(7deg); } }
-@keyframes lp-in { from { opacity: 0; translate: 0 14px; } }
+.lp:is([data-intro="reveal"], [data-intro="landed"]) .lp-rise > span { animation: lp-rise 1200ms cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * 80ms) backwards; }
+.lp:is([data-intro="reveal"], [data-intro="landed"]) .lp-in { animation: lp-in 1100ms cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * 80ms) backwards; }
+@keyframes lp-rise { from { transform: translateY(125%); } }
+@keyframes lp-in { from { opacity: 0; translate: 0 12px; } }
 
 /* The dial */
 .lp-dial { position: relative; width: min(100%, calc(var(--lp-vh) * 0.86)); aspect-ratio: 1; }

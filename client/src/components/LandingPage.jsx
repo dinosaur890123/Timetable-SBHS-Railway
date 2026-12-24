@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { ArrowRight, AlertOctagon, X } from 'lucide-react';
+import { ArrowRight, AlertOctagon, RotateCcw, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
 import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
@@ -140,6 +140,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const [subject, setSubject] = useState('P');
   const [online, setOnline] = useState(true);
   // null when there's no opening to play, otherwise 'hold' (page hidden), 'reveal' (page arriving) then 'landed'.
+  const [canReplay, setCanReplay] = useState(false);
   const [intro, setIntro] = useState(() => (document.documentElement.hasAttribute('data-intro') ? 'hold' : null));
 
   const rootRef = useRef(null);
@@ -205,16 +206,18 @@ const LandingPage = ({ authError, clearAuthError }) => {
     showTime();
   }, [showTime]);
 
-  /** "Synchron" bobs in out of step, locks on the bell, then flies up to its place in the header. */
-  const playWord = useCallback(({ time, word, leaving }) => {
+  /** The name comes up on the bell, from the middle out, then flies to its place in the header. */
+  const playWord = useCallback(({ word, leaving }) => {
     const el = wordRef.current;
     if (!el) return;
     const letters = [...el.children];
     letters.forEach((letter, i) => {
-      const loose = (1 - word) ** 1.4;
-      const y = Math.sin(time * (8 + i * 1.9) + i * 2.3) * 0.62 * loose;
-      letter.style.transform = `translateY(${y}em) rotate(${Math.cos(time * (6 + i) + i) * 16 * loose}deg)`;
-      letter.style.opacity = String(Math.min(1, Math.max(0, word * 3.2 - (i * 5 % 8) * 0.16)));
+      const side = i - (letters.length - 1) / 2;
+      const t = Math.min(1, Math.max(0, word * 1.3 - Math.abs(side) * 0.075));
+      const away = (1 - t) ** 4;
+      letter.style.transform = `translateX(${side * away * 0.2}em)`;
+      letter.style.opacity = String(1 - (1 - t) ** 2.2);
+      letter.style.filter = away > 0.004 ? `blur(${away * 0.24}em)` : 'none';
     });
     if (leaving === 0) return;
     if (!day.current.flight) {
@@ -252,7 +255,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
     // the animation is paused, and it should still be there when they come to look.
     let seconds = 0;
     const timer = setInterval(() => {
-      if (document.hidden || ++seconds < 9) return;
+      if (document.hidden || ++seconds < 14) return;
       fieldRef.current?.endOpening();
       day.current.stage = null;
       rememberOpening();
@@ -268,6 +271,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
     const looks = {
       ring: (i) => {
+        if (state.stage === 'dark') return { level: 1 };
         if (state.stage === 'logo') return { lit: i === 0 ? 1 : 0, elapsed: 1.02, level: 1 };
         const fill = periodFill(state.minutes)[i];
         const live = fill > 0 && fill < 1;
@@ -286,36 +290,40 @@ const LandingPage = ({ authError, clearAuthError }) => {
       look: looks[el.dataset.scene]
     }));
 
-    let arrived = reducedMotion;
+    state.arrived = reducedMotion;
     const opening = root.dataset.intro === 'hold';
-    if (opening) state.stage = 'logo';
+    if (opening) state.stage = 'dark';
     const field = createRingField({
       host: hostRef.current,
       scenes,
       reducedMotion,
       opening,
       onBeat: (name) => {
+        if (name === 'bell') state.stage = 'logo';
         if (name === 'reveal') {
           setIntro('reveal');
           rememberOpening();
         }
-        if (name === 'done') setIntro('landed');
+        if (name === 'end') {
+          state.stage = null;
+          setIntro('landed');
+        }
       },
       onFrame: ({ dt, position, wind, opening: hands }) => {
         root.toggleAttribute('data-deep', position > 0.35 && position < scenes.length - 1.4);
         root.toggleAttribute('data-paper', position > scenes.length - 1.42);
         if (reducedMotion) return showTime();
-        if (!arrived && !state.moved) {
-          // The morning winds forward while the ring comes together, and the bell goes when it's done.
-          if (hands) {
-            playWord(hands);
-            if (wind > 0) state.stage = null;
-          }
-          const from = opening ? FIRST_BELL : DAY_START;
-          state.minutes = from + (OPENING_TIME - from) * (1 - (1 - wind) ** 3);
+        if (hands) playWord(hands);
+        if (!state.arrived && !state.moved) {
+          // The morning winds forward while the ring comes together.
+          if (hands && wind > 0) state.stage = null;
+          const from = hands ? FIRST_BELL : DAY_START;
+          // On a replay the old time stays put while the page fades away.
+          if (!hands || wind > 0) state.minutes = from + (OPENING_TIME - from) * (1 - (1 - wind) ** 3);
           if (wind === 1) {
-            arrived = true;
-            fieldRef.current?.ring(timeToAngle(state.minutes));
+            state.arrived = true;
+            // The opening has already had its bell. One is enough.
+            if (!hands) fieldRef.current?.ring(timeToAngle(state.minutes));
           }
           return showTime();
         }
@@ -324,6 +332,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
       }
     });
     fieldRef.current = field;
+    setCanReplay(field.canReplay);
     if (opening && !field.opening) {
       state.stage = null;
       setIntro('landed');
@@ -408,6 +417,12 @@ const LandingPage = ({ authError, clearAuthError }) => {
     if (found) setSubject(found);
   };
 
+  const replayOpening = () => {
+    window.scrollTo(0, 0);
+    Object.assign(day.current, { stage: 'dark', arrived: false, moved: false, dragging: false, flight: null });
+    if (fieldRef.current?.replay()) setIntro('hold');
+  };
+
   const hoverRow = (key, i) => ({
     onPointerEnter: () => { day.current[key] = i; fieldRef.current?.strum(i, key === 'string' ? 12 : 4); fieldRef.current?.refresh(); },
     onPointerLeave: () => { day.current[key] = -1; fieldRef.current?.refresh(); }
@@ -446,7 +461,15 @@ const LandingPage = ({ authError, clearAuthError }) => {
               <span ref={brandRef} className="lp-brand whitespace-nowrap text-[17px] font-semibold tracking-tight">Synchron</span>
               <StagingBadge />
             </button>
-            <button onClick={performLogin} className="lp-header__signin min-h-[44px] text-[15px] font-medium">Sign in</button>
+            <div className="lp-header__action">
+              {canReplay && (
+                <button onClick={replayOpening} className="lp-in lp-replay min-h-[44px] text-[13px]" style={{ '--i': 14 }}>
+                  <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
+                  Replay intro
+                </button>
+              )}
+              <button onClick={performLogin} className="lp-header__signin min-h-[44px] text-[15px] font-medium">Sign in</button>
+            </div>
           </div>
         </header>
 
