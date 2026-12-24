@@ -390,42 +390,39 @@ share.
 
 ## Loading
 
-`client/src/components/loader/`. The idea is the name: five arcs, each a comet on an orbit of its own, all out of step.
-They fall into place one after another, the blue one last, and for a moment the logo is in sync. Then they drift apart
-and it goes round again.
+One idea at two sizes: the logo's five arcs stay still and a light goes round them, clockwise.
 
-- **The loading screen** (`LoadingCurtain`, one of them, beside the app in `main.jsx`) is for when there's nothing to show
-  yet, mainly signing in. Put `<LoadingHold>` where something is loading. If that takes longer than `wait` milliseconds
-  the screen goes up. When it unmounts, the arcs come together and the ring opens, and you go through it onto whatever
-  took its place.
-- **The small mark** (`SyncMark`) is for inside a page. It takes the text colour around it, with the accent on one arc.
-  Use it instead of a spinner for a page or panel. Buttons keep their own small icons.
+- **Inside the app**, use `SynchronLoader` (`client/src/components/SynchronLoader.jsx`) instead of a spinner. It's an SVG that
+  only animates opacity. Add `decorative` when something next to it already says what's loading. Refresh buttons keep
+  their own icons.
+- **The loading screen** (`client/src/components/loader/`) is the same thing full size and made of dots, for when there's
+  nothing to show yet, mainly signing in. `LoadingCurtain` sits beside the app in `main.jsx`. Put `<LoadingHold>` where
+  something is loading: if that takes longer than `wait` milliseconds the screen goes up. When it unmounts, the whole
+  ring lights and opens, and whatever took its place is on the other side.
 
-**Keep:** it never makes anyone wait. It doesn't appear for quick loads, just fades if it was barely seen, and takes under
-two seconds to leave, with the page usable from the moment the ring starts to open. Anything that makes an entrance waits
-for it with `isCurtainUp`. Without WebGL2 it's the small mark, larger. With `prefers-reduced-motion` the ring stays put and
-a light goes round it.
-
-`orbits.js` is the choreography, as numbers, and both versions draw from it. To change the timing, change it there.
+**Keep:** it never makes anyone wait. It doesn't appear for quick loads, just fades if it was barely seen, and is gone about
+a second after loading ends, with the page usable from the moment the ring starts to open. Anything that makes an entrance
+waits for it with `isCurtainUp`. Without WebGL2, or with `prefers-reduced-motion`, it shows `SynchronLoader` instead.
 
 ---
 
 ## Landing page
 
 `client/src/components/LandingPage.jsx` is what signed-out visitors see. It's one screen and nothing else: a headline, a
-button and the ring. It ignores the visitor's theme and uses three colours, all from the logo: cream `#F4EBDA`, ink
-`#0A0A0C` and the one blue arc `#1E8FE1`. Don't add a fourth.
+button and the ring. It ignores the visitor's theme and uses three colours, all from the logo: cream `#F4EBDA`, a
+warm ink `#171411` (Paper's dark desk) and the one blue arc `#1E8FE1`. Don't add a fourth. The ground colour is also in
+`ringField.js`, the loading screen and `index.html`.
 
 **The idea.** The logo is five arcs with one lit, and a school day is five periods with one live. So the ring is a day as a
 dial, with the live period lit up to now. Drag it (or use the arrow, Page and Home/End keys) to move through the day. Each
-bell sends out a ripple. Pointing at the sign-in button lights the whole ring.
+bell sends out a ripple. The middle names the period, and pointing at the sign-in button lights the whole ring and says
+*Welcome!*
 
 **Arriving.** The page opens on a field of dots over the whole screen, near and far. In one movement of about two seconds
-they wind in and build the ring clockwise, each glowing as it lands. The headline and the countdown come out of the same
+they wind in and build the ring clockwise, each glowing as it lands. The headline and the period come out of the same
 dots: they land as letters, then harden into the real text from left to right. Smaller words come into focus. Nothing
-slides, and there's no black hold and no separate acts. *Replay intro*, in the header, runs it backwards and
-then again. With reduced motion everything is simply in place. A script in `index.html` keeps the
-first paint dark until it starts, so the words don't show, vanish and come back.
+slides, and there's no black hold and no separate acts. With reduced motion everything is simply in place. A script in
+`index.html` keeps the first paint dark until it starts, so the words don't show, vanish and come back.
 
 All of it follows one number, `--lp-t`, which the engine moves from 0 to 1. Give an element `lp-in` and a `--at` (when it
 starts) to bring it into focus, or `lp-type` and `data-words` to have dots spell it out. The real text is in the page the
