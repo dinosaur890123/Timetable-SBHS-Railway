@@ -136,7 +136,9 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const [subject, setSubject] = useState('P');
   const [online, setOnline] = useState(true);
   const [canReplay, setCanReplay] = useState(false);
-  const [replays, setReplays] = useState(0);
+  // --lp-t runs 0 to 1 as the page arrives. These are only where it starts, so nothing shows early; the engine keeps
+  // both up to date from its first frame. Where nothing animates the page is simply there.
+  const [arrival] = useState(() => (prefersReducedMotion() ? { style: { '--lp-t': 1 } } : { style: { '--lp-t': 0 }, 'data-arriving': '' }));
 
   const rootRef = useRef(null);
   const hostRef = useRef(null);
@@ -228,18 +230,24 @@ const LandingPage = ({ authError, clearAuthError }) => {
     const field = createRingField({
       host: hostRef.current,
       scenes,
+      words: [...root.querySelectorAll('[data-words]')],
       reducedMotion,
-      onFrame: ({ dt, position, assembled }) => {
+      onFrame: ({ dt, position, intro }) => {
+        if (state.intro !== intro) {
+          state.intro = intro;
+          root.style.setProperty('--lp-t', intro.toFixed(4));
+          root.toggleAttribute('data-arriving', intro < 1);
+        }
         root.toggleAttribute('data-scrolled', window.scrollY > 8);
         root.toggleAttribute('data-deep', position > 0.35 && position < scenes.length - 1.4);
         root.toggleAttribute('data-paper', position > scenes.length - 1.42);
-        if (reducedMotion || !assembled) return showTime();
+        if (reducedMotion || intro < 1) return showTime();
         if (state.dragging) return showTime();
         return moveTo(state.minutes + dt / 60);
       }
     });
     fieldRef.current = field;
-    setCanReplay(field.canReplay);
+    setCanReplay(field.animated);
     showTime();
 
     const ticking = reducedMotion ? setInterval(() => { if (!state.dragging) moveTo(state.minutes + 1 / 60); }, 1000) : 0;
@@ -322,7 +330,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const replayIntro = () => {
     if (!fieldRef.current?.replay()) return;
     window.scrollTo(0, 0);
-    setReplays(count => count + 1);
   };
 
   const hoverRow = (key, i) => ({
@@ -338,7 +345,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="lp" data-replay={replays ? (replays % 2 ? 'odd' : 'even') : undefined}>
+      <div ref={rootRef} className="lp" {...arrival}>
         <div ref={hostRef} className="lp-field" aria-hidden="true" />
 
         <AnimatePresence>
@@ -360,7 +367,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
             </button>
             <div className="lp-header__action">
               {canReplay && (
-                <button onClick={replayIntro} className="lp-in lp-replay min-h-[44px] text-[13px]" style={{ '--i': 14 }}>
+                <button onClick={replayIntro} className="lp-in lp-replay min-h-[44px] text-[13px]" style={{ '--at': 0.78 }}>
                   <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
                   Replay intro
                 </button>
@@ -373,21 +380,17 @@ const LandingPage = ({ authError, clearAuthError }) => {
         <main>
           <section data-scene="ring" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-7 pb-8 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-16">
             <div className="order-2 lg:order-1">
-              <h1 className="lp-h1">
-                {['Your', 'school', 'day,', 'in', 'sync.'].map((word, i) => (
-                  <React.Fragment key={word}>{i > 0 && ' '}<span className="lp-rise" style={{ '--i': i }}><span>{word}</span></span></React.Fragment>
-                ))}
-              </h1>
-              <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--i': 4 }}>
+              <h1 data-words className="lp-type lp-h1">Your school day, in sync.</h1>
+              <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--at': 0.4 }}>
                 Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High.
               </p>
-              <div className="lp-in mt-7 lg:mt-9" style={{ '--i': 6 }}>
+              <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
                 <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
                   Sign in with SBHS
                   <ArrowRight size={18} />
                 </button>
               </div>
-              <p style={{ '--i': 8 }} className="lp-in lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
+              <p style={{ '--at': 0.54 }} className="lp-in lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
                 If your browser asks for local network access, allow it so Synchron can sync.
               </p>
             </div>
@@ -407,15 +410,15 @@ const LandingPage = ({ authError, clearAuthError }) => {
                 onKeyDown={nudge}
                 className="lp-dial__slider"
               />
-              <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--i': 12 }} />
-              <div className="lp-in lp-dial__face" style={{ '--i': 5 }} aria-hidden="true">
-                <div className="text-[15px] font-medium lg:text-[17px]">
+              <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
+              <div className="lp-dial__face" aria-hidden="true">
+                <div className="lp-in text-[15px] font-medium lg:text-[17px]">
                   <span ref={labelRef}>Period 2</span>
                   <span className="lp-soft tabular-nums"> at <span ref={clockRef}>10:41</span></span>
                 </div>
-                <div ref={countRef} className="lp-dial__count my-2 lg:my-3">23:48</div>
-                <div ref={detailRef} className="text-[15px] lg:text-[17px]">Physics, room 501</div>
-                <div className="lp-dial__hint lp-soft mt-2 text-[13px] lg:mt-3">{hasDragged ? 'Sample day' : 'Sample day. Drag the ring.'}</div>
+                <div className="lp-dial__count my-2 lg:my-3"><span ref={countRef} data-words className="lp-type">23:48</span></div>
+                <div ref={detailRef} className="lp-in text-[15px] lg:text-[17px]">Physics, room 501</div>
+                <div className="lp-in lp-dial__hint lp-soft mt-2 text-[13px] lg:mt-3">{hasDragged ? 'Sample day' : 'Sample day. Drag the ring.'}</div>
               </div>
             </div>
           </section>
