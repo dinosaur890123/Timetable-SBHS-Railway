@@ -374,6 +374,14 @@ All of it follows one number, `--lp-t`, which the engine moves from 0 to 1. Give
 starts) to bring it into focus, or `lp-type` and `data-words` to have dots spell it out. The real text is in the page the
 whole time.
 
+**Jingle Bells.** The five strings play C D E F G, by press, tap, dragging across them, or keys 1 to 5. Those are all the
+notes in the chorus of Jingle Bells, so anyone who plays the opening (3 3 3, 3 3 3, 3 5 1 2 3) gets the second half back,
+while the strings wind up into a tree, snow falls, dots spell "Merry Christmas" and the star comes on with the last note.
+It works all year. From 1 to 26 December (`festiveThemeAt`) the tune is written quietly under the strings and lights up as
+it's played. *Take the tree down*, Esc or scrolling on puts everything back. Sound only ever follows someone's own press,
+never hovering, and there's a sound switch once they've played a note. The tree's green, gold and red are the one
+exception to the three colours, and they leave with it.
+
 **How it works** (`client/src/components/landing/`):
 
 - `shaders.js`: WebGL2, no library. Every group is a *capsule*: centre, length, thickness, rotation and curvature, plus
@@ -381,6 +389,7 @@ whole time.
 - `dotType.js`: finds where the dots go to spell a word, by drawing it to a scratch canvas exactly where the browser set it.
 - `renderer.js`: draws the particles as light into a high-range buffer, spreads it into a glow, then develops the two
   together so highlights roll off instead of clipping. Devices that can't do that, or can't keep up, skip the glow.
+- `carol.js`: the tune, the listener that recognises it, and the bells, which are synthesised rather than sampled.
 - `ringField.js`: the engine. A section says which shape it wants with `data-scene`, and its `data-slot` elements say
   where that shape goes. Slots are measured with `getBoundingClientRect` every frame, so layout stays in the markup and
   survives the `--ui-scale` zoom. To move or resize a shape, change its slot's CSS.

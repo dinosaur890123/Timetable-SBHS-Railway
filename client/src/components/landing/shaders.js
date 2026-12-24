@@ -17,6 +17,9 @@ uniform vec2 uVib[5];
 uniform float uBead[75];
 uniform vec4 uPtr[3];     // x, y, strength, radius
 uniform vec4 uWave[4];    // x, y, age, strength
+uniform float uTree;      // the Christmas tree: how much of it is up
+uniform vec4 uTreeBox;    // middle, top, height, half width
+uniform vec2 uTreeLight;  // the beat, the star
 
 out vec3 vCol;
 out float vA;
@@ -107,6 +110,61 @@ void main() {
   q = vec3(cy * q.x + sy * q.z, q.y, -sy * q.x + cy * q.z);
   pos = q + vec3(G.xy, 0.);
 
+  // The Christmas tree. Each of the five groups is a tier of branches, and a few dots of each are its lights, star, trunk
+  // and snow. It goes up from the ground, winding round as it grows.
+  float up = 0., glint = 0., shine = 0., orb = 0.;
+  vec3 paint = vec3(0.), facing = vec3(0., 0., 1.);
+  if (uTree > 0.) {
+    float kind = fract(b.y * 23.17 + b.z * 7.7), along = sqrt(a.x), spin = uTime * .3;
+    float around = a.y * 2. * PI, y, r, lean = 1.;
+    if (kind < .8) { // branches, frosted at the tips
+      y = mix(.05 + b.x * .168, .31 + b.x * .168 + step(3.5, b.x) * .02, along);
+      r = (.2 + .2 * b.x) * mix(.1, 1., along) * mix(.8, 1., fract(b.z * 9.1)) * (1. + .05 * sin(around * 13. + b.x * 2.));
+      y += .022 * abs(sin(around * 6.5 + b.x)) * along;
+      paint = mix(vec3(.2, .36, .27), CREAM, smoothstep(.5, 1., along) * .85 + .1);
+      // Every tier has as many dots, so the small ones up top would burn out if they shone as hard.
+      shine = mix(.42, .95, along) * (.24 + .19 * b.x);
+      if (b.w > .982) { // baubles
+        orb = step(.6, along) * step(fract(b.y * 91.7), .3);
+        paint = mix(vec3(1., .26, .2), vec3(1., .74, .36), step(.5, fract(b.z * 31.)));
+      }
+    } else if (kind < .885) { // a string of lights, wound round
+      float s = a.x;
+      y = mix(.1, .96, s);
+      r = mix(.05, 1., s) * .97;
+      around = s * 2. * PI * 6.5 + b.z * .03;
+      paint = vec3(1., .8, .46);
+      glint = 1.;
+      shine = (.75 + .55 * sin(uTime * 2.6 + floor(s * 90.) * 2.4)) * (1. + 1.6 * uTreeLight.x);
+    } else if (kind < .91) { // the star
+      float point = abs(fract(a.y * 5.) * 2. - 1.);
+      r = mix(.34, 1., pow(point, 1.25)) * along * .13;
+      y = .05 - cos(around) * r * uTreeBox.w / uTreeBox.z;
+      paint = mix(BLUE, vec3(.75, .92, 1.), .55 * (1. - along));
+      shine = 2.4 * uTreeLight.y;
+      lean = 0.;
+    } else if (kind < .93) { // the trunk
+      y = mix(.98, 1.07, a.x);
+      r = .07;
+      paint = vec3(.42, .3, .2);
+      shine = .8;
+    } else { // snow lying round it
+      r = along * 1.75;
+      y = 1.07 - .012 * sin(around * 3. + r * 4.) * (1. - along) - .02 * fract(b.y * 57.) * (1. - along);
+      paint = CREAM;
+      shine = .5 * (1. - along * along);
+    }
+    up = clamp(uTree * 1.75 - clamp(1.05 - y, 0., 1.1) * .55 - a.w * .18, 0., 1.);
+    up = up * up * up * (up * (up * 6. - 15.) + 10.);
+    float wound = around + (spin + (1. - up) * (1. - up) * 4.5) * lean;
+    facing = vec3(cos(wound), -.35, sin(wound));
+    vec3 stand = vec3(sin(around) * r * uTreeBox.w, 0., 0.);
+    if (lean > .5) stand = vec3(cos(wound), 0., sin(wound)) * r * uTreeBox.w * (1. + (1. - up) * .7);
+    stand += vec3(uTreeBox.x, uTreeBox.y + y * uTreeBox.z + stand.z * .13, 0.);
+    pos = mix(pos, stand, up);
+    normal = mix(normal, normalize(facing), up);
+  }
+
   float hot = 0.;
   for (int i = 0; i < 4; i++) {
     vec4 wv = uWave[i];
@@ -162,8 +220,43 @@ void main() {
     size *= 13. + 9. * lit;
     vA *= mix(.018 + .05 * lit, 0., uPaper);
   }
+  if (up > 0.) {
+    float bright = shine * mix(.3 + .8 * shade, 1., max(glint, step(1.5, shine))) * (1. + hot);
+    if (glow) bright = orb * 1.15 * smoothstep(-.35, .25, facing.z);
+    vCol = mix(vCol, paint, up);
+    vA = mix(vA, bright, up);
+    vSoft = mix(vSoft, orb * .35, up);
+    size = mix(size, glow ? 6.5 * persp : (1.1 + 1.2 * b.w * b.w) * mix(1., 1.5, glint) * persp, up);
+  }
   vA /= mix(1., persp * persp * .7, near);
   gl_PointSize = clamp(size * uDpr * (1. + near), 1., 90.);
+}`;
+
+/** Falling snow. It borrows a few thousand of the same dots' randoms, and needs nothing but the time. */
+export const SNOW_VERTEX = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 a;
+layout(location = 1) in vec4 b;
+uniform vec2 uView;
+uniform float uDpr, uTime, uSnow;
+uniform vec4 uPtr[3];
+out vec3 vCol;
+out float vA;
+out float vSoft;
+
+void main() {
+  float deep = b.w * b.w;
+  float y = fract(a.x + uTime * mix(26., 92., deep) / uView.y) * 1.1 - .05;
+  float x = fract(b.y + sin(uTime * (.35 + .4 * b.z) + b.z * 40.) * .012 + uTime * .006 * (.4 + deep)) * 1.06 - .03;
+  vec2 at = vec2(x, y) * uView;
+  vec2 d = at - uPtr[0].xy;
+  float dist = length(d) + .001;
+  at += d / dist * exp(-dist * dist / 9000.) * uPtr[0].z * 46.;
+  gl_Position = vec4(at.x / uView.x * 2. - 1., 1. - at.y / uView.y * 2., 0., 1.);
+  vCol = vec3(.957, .94, .91);
+  vSoft = smoothstep(.55, 1., deep);
+  vA = uSnow * mix(.3, .62, deep) * mix(1., .55, vSoft) * smoothstep(0., .04, y + .05);
+  gl_PointSize = clamp(mix(1.4, 7.5, deep * deep) * uDpr, 1., 40.);
 }`;
 
 /** The same dots, landing as words. Each one glows, holds its place, then goes as the real text hardens over it. */
