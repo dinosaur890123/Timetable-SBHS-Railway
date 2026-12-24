@@ -166,6 +166,46 @@ void main() {
   gl_PointSize = clamp(size * uDpr * (1. + near), 1., 90.);
 }`;
 
+/** The same dots, landing as words. Each one glows, holds its place, then goes as the real text hardens over it. */
+export const TEXT_VERTEX = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 a; // x, y, how far along the words, size
+layout(location = 1) in vec4 b; // randoms
+uniform vec2 uView, uSwing;
+uniform float uDpr, uTime, uIntro, uSeen, uShift;
+out vec3 vCol;
+out float vA;
+out float vSoft;
+
+void main() {
+  vec2 home = a.xy + vec2(0., uShift);
+  float raw = uIntro * 2.1 - a.z * .4 - b.x * .12;
+  float in1 = clamp(raw, 0., 1.);
+  in1 = in1 * in1 * in1 * (in1 * (in1 * 6. - 15.) + 10.);
+  float away = 1. - in1;
+
+  float r0 = length(uView) * .66 * sqrt(b.y), a0 = b.z * 6.2832;
+  vec2 path = (uView * .5 + r0 * vec2(cos(a0), sin(a0)) - home) * away;
+  float turn = away * away * -1.15;
+  path = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * path;
+  vec3 q = vec3(home + path - uView * .5, ((b.w - .52) * 1250. + sin(home.x * .006 + uTime * 1.3) * 90.) * away);
+  vec2 swing = uSwing * away;
+  q = vec3(q.x, cos(swing.x) * q.y - sin(swing.x) * q.z, sin(swing.x) * q.y + cos(swing.x) * q.z);
+  q = vec3(cos(swing.y) * q.x + sin(swing.y) * q.z, q.y, -sin(swing.y) * q.x + cos(swing.y) * q.z);
+
+  float persp = 1100. / max(200., 1100. - q.z);
+  vec2 view = uView * .5 + q.xy * persp;
+  gl_Position = vec4(view.x / uView.x * 2. - 1., 1. - view.y / uView.y * 2., 0., 1.);
+
+  float near = clamp((persp - 1.5) * .8, 0., 1.);
+  float seen = mix(1. - smoothstep(.3, .36, fract(b.y * 13.7)), 1., smoothstep(.45, .97, in1)) * uSeen;
+  float land = smoothstep(.62, 1., raw) * exp(-max(raw - 1., 0.) * 6.);
+  vSoft = near;
+  vCol = vec3(.957, .922, .855);
+  vA = .62 * seen * (1. + 1.1 * land) * (1. - smoothstep(1.16, 1.5, raw)) / mix(1., persp * persp * .7, near);
+  gl_PointSize = clamp(mix(1.35 + 1.3 * b.w * b.w, a.w + .5 * b.w, in1) * persp * uDpr * (1. + near), 1., 90.);
+}`;
+
 export const FRAGMENT = `#version 300 es
 precision mediump float;
 in vec3 vCol;
