@@ -113,7 +113,7 @@ const createDarkroom = (gl) => {
             gl.clearColor(0, 0, 0, 0);
             gl.clear(gl.COLOR_BUFFER_BIT);
         },
-        develop({ ground, paper, width, height, time, light }) {
+        develop({ ground, paper, time, light }) {
             gl.bindVertexArray(nothing);
             gl.disable(gl.BLEND);
             const glowing = light.bloom > 0 && paper < 1;
@@ -135,20 +135,15 @@ const createDarkroom = (gl) => {
                 gl.disable(gl.BLEND);
             }
             pass(composite, null, scene, levels[0], trails[0]);
-            gl.uniform2f(composite.at('uView'), width, height);
             gl.uniform3fv(composite.at('uGround'), ground);
             gl.uniform1f(composite.at('uPaper'), paper);
             gl.uniform1f(composite.at('uTime'), time % 10);
             gl.uniform1f(composite.at('uBloom'), glowing ? light.bloom * (1 - paper) : 0);
             gl.uniform1f(composite.at('uTrail'), glowing ? light.trail * (1 - paper) : 0);
-            gl.uniform3fv(composite.at('uGlow'), light.glow);
-            gl.uniform4fv(composite.at('uShock'), light.shock);
             paint();
         }
     };
 };
-
-const NO_LIGHT = { glow: [0, 0, 0], shock: new Float32Array(12) };
 
 export const createGlRenderer = (canvas, count) => {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
@@ -181,7 +176,7 @@ export const createGlRenderer = (canvas, count) => {
         destroy: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
         draw(frame) {
             if (gl.isContextLost()) return;
-            const { width, height, dpr, ground, act } = frame;
+            const { width, height, dpr, ground } = frame;
             if (darkroom) {
                 darkroom.expose(canvas.width, canvas.height);
             } else {
@@ -202,6 +197,7 @@ export const createGlRenderer = (canvas, count) => {
             f1('uFlow', frame.flow);
             f1('uT', frame.t);
             f1('uIntro', frame.intro);
+            f1('uSeen', frame.seen);
             f1('uPaper', frame.paper);
             f1('uCover', frame.paper);
             f1('uGrain', frame.grain);
@@ -215,16 +211,9 @@ export const createGlRenderer = (canvas, count) => {
             gl.uniform1fv(program.at('uBead'), frame.beads);
             v4('uPtr', frame.pointers);
             v4('uWave', frame.waves);
-            f1('uActOn', act ? 1 : 0);
-            f1('uFold', act ? act.fold : 1);
-            if (act) {
-                v4('uAct', act.comet);
-                v4('uGyro', act.orbits);
-                gl.uniform3fv(program.at('uDot'), act.dot);
-            }
             gl.drawArrays(gl.POINTS, 0, Math.floor(count * frame.share));
 
-            darkroom?.develop({ ...frame, light: { ...NO_LIGHT, ...frame.light } });
+            darkroom?.develop(frame);
         }
     };
 };

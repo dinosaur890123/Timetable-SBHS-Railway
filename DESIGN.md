@@ -363,23 +363,14 @@ set of particles in five groups that keep changing job as you scroll:
 
 Pointing at a sign-in button lights the whole ring.
 
-**The opening** plays once per browser, a little over six seconds. It's one long build to a single release:
-
-1. One light waits in the dark, with two soft pulses.
-2. Five comets leave it and draw five orbits, out of step, while the camera backs away.
-3. They fall into line as one hairline ring, and everything holds still.
-4. The bell. The ring splits into the logo, a wave of light goes out, the name comes up from the middle, and the blue arc
-   comes on. **Nothing is blue before this moment**, and there's only one bell. Keep it that way: it's what makes it land.
-5. The logo and the name fly to their places and the page comes in.
-
-A press, key or scroll hurries it along. *Replay intro*, in the header while the first screen is showing, folds the ring
-back into the light and plays it again; so does `?intro` in the address. It never plays with reduced motion, without
-WebGL2, or on the way back from a failed sign-in, and later visits get a short drift-in instead. A script in `index.html`
-decides before first paint and holds a black screen so nothing flashes.
+**Arriving.** The page opens on a field of dots over the whole screen, near and far. In one movement of about two seconds
+they wind in and build the ring clockwise, each glowing as it lands, while the words come up. That's all of it: no black
+hold, no separate acts, and the sign-in button is there within a second or so. *Replay intro*, in the header while the
+first screen is showing, scatters the dots and does it again. With reduced motion everything is simply in place. A script
+in `index.html` keeps the first paint dark until it starts, so the words don't show, vanish and come back.
 
 **How it works** (`client/src/components/landing/`):
 
-- `opening.js`: the opening as a pure function of time. Every timing is in `OPENING`.
 - `shaders.js`: WebGL2, no library. Every group is a *capsule*: centre, length, thickness, rotation and curvature, plus
   how far it has split into beads. Morphing only blends those numbers, which is why the ring really unrolls.
 - `renderer.js`: draws the particles as light into a high-range buffer, spreads it into a glow, then develops the two

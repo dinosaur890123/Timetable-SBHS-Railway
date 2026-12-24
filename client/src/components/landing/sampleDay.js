@@ -11,7 +11,6 @@ export const PERIODS = [
 export const DAY_START = 510;
 export const DAY_END = 945;
 export const OPENING_TIME = 641.2;
-export const FIRST_BELL = PERIODS[0].start;
 
 // Each arc of the ring is one period; the gaps between arcs are the breaks.
 const ARC_HALF = 29.2;

@@ -1,10 +1,12 @@
 import { createFlatRenderer, createGlRenderer } from './renderer';
-import { OPENING, openingAt, PAGE_BLOOM } from './opening';
-import { approach, clamp, ease, FIVE, mix } from './maths';
+import { approach, clamp, ease, FIVE, glide, mix } from './maths';
 
 const ARCS = [36, 108, 180, 252, 324].map(deg => deg * Math.PI / 180);
 const UNROLLED = [0, 0, 0, Math.PI * 2, Math.PI * 2]; // the shorter way round for each arc
-const ARRIVE_SECONDS = 2.4;
+// The dots assemble as the page arrives. A replay scatters them again first.
+const ASSEMBLE_SECONDS = 2.2;
+const SCATTER_SECONDS = 0.75;
+const GLOW = 0.2;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shapes. Each reads the slot it has to fill straight from the page, so layout stays in the markup and the CSS.
@@ -68,11 +70,8 @@ const SHAPES = {
 /**
  * Drives the particles. `scenes` are the page's sections in order, each `{ shape, el, slots, look }`, where `look(i)`
  * says how capsule i should be lit: `{ lit, elapsed, level, gone }`.
- *
- * `opening` plays the full opening before handing over to the page; `onBeat` hears its 'bell', 'reveal' and 'end'.
- * Otherwise the ring just drifts together. Any press, key or scroll hurries the opening along.
  */
-export const createRingField = ({ host, scenes, reducedMotion, opening = false, onFrame, onBeat }) => {
+export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
     const small = window.innerWidth < 700;
     const count = small ? 22000 : 60000;
 
@@ -111,10 +110,10 @@ export const createRingField = ({ host, scenes, reducedMotion, opening = false, 
     let last = 0;
     let time = 0;
     let flow = 0;
-    let act = null;
-    let light = {};
     let pace = 0.0167; // seconds a frame has been taking lately
     let intro = reducedMotion ? 1 : 0;
+    let scattering = false;
+    let seen = reducedMotion ? 1 : 0; // the dots fade up once, on arrival
     let charge = 0;
     let chargeTarget = 0;
     let paper = 0;
@@ -204,48 +203,12 @@ export const createRingField = ({ host, scenes, reducedMotion, opening = false, 
         });
     };
 
-    const playOpening = (dt) => {
-        // Hurried along, it speeds up smoothly rather than jumping.
-        act.rate = approach(act.rate, act.hurried ? 7 : 1, 6, dt);
-        act.at = Math.min(OPENING.end, act.at + dt * act.rate);
-        const now = openingAt(act.at, view, boxOf(scenes[0].slots[0]));
-        writeShape(ringShape(now.box, { tilt: 1 }), fromShape);
-        act.frame = { fold: now.fold, comet: now.comet, orbits: now.orbits, dot: now.dot };
-        // A faster screen lays down more echoes of the same trail. Weigh them so every screen gets the same picture.
-        const echoes = clamp(pace / 0.028, 0.25, 1);
-        light = {
-            ...now.light,
-            keep: Math.exp(-dt * act.rate * now.light.fade),
-            trail: now.light.trail * echoes ** 0.8,
-            bloom: act.at < OPENING.bell && act.at > OPENING.launch ? now.light.bloom * echoes ** 0.4 : now.light.bloom
-        };
-        [tilt[0], tilt[1]] = now.tilt;
-
-        ['bell', 'reveal', 'end'].forEach(name => {
-            if (act.at < OPENING[name] || act.heard.has(name)) return;
-            act.heard.add(name);
-            onBeat?.(name);
-        });
-        if (act.at >= OPENING.end) act = null;
-        return now;
-    };
-
-    const open = (from = 0) => {
-        if (reducedMotion || flat) return false;
-        act = { at: from, rate: 1, hurried: false, heard: new Set(), frame: null };
-        intro = 1;
-        chargeTarget = 0;
-        return true;
-    };
-
-    const hurry = () => { if (act) act.hurried = true; };
-
     const step = (now) => {
         const dt = clamp((now - last) / 1000, 0, 0.05);
         const slow = now - last > 30 && now - last < 400;
-        // The opening keeps to real time even when frames are slow, so nobody waits longer than they should.
-        const openingDt = clamp((now - last) / 1000, 0, 0.2);
-        pace = approach(pace, openingDt || pace, 4, dt);
+        // Assembling keeps to real time even when frames are slow, so nobody waits longer than they should.
+        const realDt = clamp((now - last) / 1000, 0, 0.2);
+        pace = approach(pace, realDt || pace, 4, dt);
         last = now;
         time += dt;
         slowFrames = slow ? slowFrames + 1 : Math.max(0, slowFrames - 2);
@@ -262,13 +225,18 @@ export const createRingField = ({ host, scenes, reducedMotion, opening = false, 
         readShape(scenes[index], fromShape);
         readShape(scenes[index + 1], toShape);
 
-        intro = Math.min(1, intro + dt / ARRIVE_SECONDS);
-        if (position > 0.02) hurry();
+        intro = clamp(intro + (scattering ? -realDt / SCATTER_SECONDS : realDt / ASSEMBLE_SECONDS));
+        if (intro === 0) scattering = false;
+        seen = Math.min(1, seen + realDt / 0.25);
         const glowing = share > 0.6;
-        light = { bloom: glowing ? PAGE_BLOOM : 0, trail: 0, keep: 0 };
-        const hands = act ? playOpening(openingDt) : null;
-        if (!glowing) light.bloom = light.trail = 0;
-        onFrame?.({ dt, position, wind: hands ? hands.wind : intro, opening: hands });
+        // While the dots fly they leave soft streaks. A faster screen lays down more of them, so weigh them to match.
+        const flying = 1 - ease(clamp((intro - 0.55) / 0.4));
+        const light = {
+            bloom: glowing ? GLOW * (1 + 0.6 * flying) : 0,
+            trail: glowing ? 0.42 * flying * clamp(pace / 0.028, 0.25, 1) ** 0.8 : 0,
+            keep: flying > 0 ? Math.exp(-realDt * 11) : 0
+        };
+        onFrame?.({ dt, position, assembled: intro === 1 });
 
         const settle = reducedMotion ? 1e3 : 1;
         charge = approach(charge, chargeTarget, 7 * settle, dt || 0.016);
@@ -301,7 +269,7 @@ export const createRingField = ({ host, scenes, reducedMotion, opening = false, 
 
         // Held down, it eases off, so dragging the ring doesn't scatter the arc being read.
         const push = pointer.held ? 0.22 : 1;
-        pointer.power = approach(pointer.power, pointer.inside && !reducedMotion && !act ? push : 0, pointer.held ? 14 : 5, dt);
+        pointer.power = approach(pointer.power, pointer.inside && !reducedMotion ? push : 0, pointer.held ? 14 : 5, dt);
         pointer.trail.forEach((p, i) => {
             const lead = i === 0 ? pointer : pointer.trail[i - 1];
             p.x = approach(p.x, lead.x, 20 - i * 6, dt);
@@ -314,15 +282,19 @@ export const createRingField = ({ host, scenes, reducedMotion, opening = false, 
             if (waves[i * 4 + 2] > 3) waves[i * 4 + 3] = 0;
         }
 
-        if (!reducedMotion && !flat && !act) {
+        if (!reducedMotion && !flat) {
             const nx = pointer.inside ? pointer.x / view.w - 0.5 : 0;
             const ny = pointer.inside ? pointer.y / view.h - 0.5 : 0;
             tilt[0] = approach(tilt[0], 0.3 - ny * 0.75 + Math.sin(time * 0.43) * 0.05, 3.5, dt);
             tilt[1] = approach(tilt[1], -0.24 + nx * 0.8 + Math.sin(time * 0.31) * 0.07, 3.5, dt);
         }
 
+        // The whole field swings round to face you as it comes together.
+        const swing = 1 - glide(clamp(intro / 0.85));
+        const swung = [tilt[0] + 0.62 * swing, tilt[1] - 0.5 * swing];
+
         renderer.draw({
-            width: view.w, height: view.h, dpr, time, flow, t, intro, act: hands && act?.frame, light, paper, tilt, state, vibration, beads, pointers, waves, share,
+            width: view.w, height: view.h, dpr, time, flow, t, intro, seen: ease(seen), light, paper, tilt: swung, state, vibration, beads, pointers, waves, share,
             from: fromShape, to: toShape, grain: mix(fromShape.grain, toShape.grain, ease(t)) * (share < 0.6 ? 1.25 : 1),
             ground: [mix(0.039, 0.957, paper), mix(0.039, 0.922, paper), mix(0.047, 0.855, paper)]
         });
@@ -354,7 +326,6 @@ export const createRingField = ({ host, scenes, reducedMotion, opening = false, 
     };
     const onPointerDown = (event) => {
         onPointerMove(event);
-        if (act) return hurry();
         if (!event.target.closest?.('a, button, [role="slider"], [role="alertdialog"]')) wave(pointer.x, pointer.y, 0.7);
     };
     const onLost = (event) => event.preventDefault();
@@ -364,20 +335,21 @@ export const createRingField = ({ host, scenes, reducedMotion, opening = false, 
         [window, 'pointermove', onPointerMove], [window, 'pointerdown', onPointerDown],
         [window, 'pointerup', onPointerGone], [window, 'pointercancel', onPointerGone],
         [document.documentElement, 'pointerleave', onPointerGone],
-        [window, 'keydown', hurry], [window, 'wheel', hurry], [window, 'touchmove', hurry],
         [window, 'scroll', refresh], [window, 'resize', refresh],
         [canvas, 'webglcontextlost', onLost], [canvas, 'webglcontextrestored', onRestored]
     ];
     listeners.forEach(([target, type, handler]) => target.addEventListener(type, handler, { passive: type !== 'webglcontextlost' }));
 
-    if (opening) open();
     last = performance.now();
     refresh();
 
     return {
-        opening: !!act,
-        endOpening: () => { act = null; },
-        replay: () => { const began = open(-OPENING.gather); refresh(); return began; },
+        /** Scatter and assemble again. Says no if it's already at it. */
+        replay: () => {
+            if (intro < 1) return false;
+            scattering = true;
+            return true;
+        },
         canReplay: !reducedMotion && !flat,
         refresh,
         ringPoint,

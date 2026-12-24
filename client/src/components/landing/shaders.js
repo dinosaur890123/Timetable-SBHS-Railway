@@ -8,11 +8,7 @@ layout(location = 0) in vec4 a; // along the tube, around it, distance from its 
 layout(location = 1) in vec4 b; // capsule, then three randoms
 
 uniform vec2 uView;
-uniform float uDpr, uTime, uFlow, uT, uIntro, uPaper, uGrain;
-uniform float uActOn, uFold;   // the opening: is it on, and has the ring split into arcs yet
-uniform vec4 uAct;             // launched, trail length, thickness, dust thrown
-uniform vec4 uGyro[5];         // radius, tumble, axis, spin
-uniform vec3 uDot;             // size of the first light, share of particles showing, brightness
+uniform float uDpr, uTime, uFlow, uT, uIntro, uSeen, uPaper, uGrain;
 uniform vec4 uA0[5], uA1[5], uB0[5], uB1[5]; // [x, y, half length, radius], [rotation, curvature, density, beads]
 uniform vec3 uGA, uGB;    // pivot x, y and how much it tilts
 uniform vec2 uTilt;
@@ -85,43 +81,24 @@ void main() {
   vec3 G = mix(uGA, uGB, t);
   vec3 q = pos - vec3(G.xy, 0.);
 
-  // arrive from everywhere, spiralling in
-  float in1 = clamp(uIntro * 1.7 - (a.w * .5 + u * .2), 0., 1.);
-  in1 = 1. - pow(1. - in1, 4.);
-  if (in1 < 1.) {
+  // Assembling. The dots start spread over the whole screen, near and far, and wind in to their places, clockwise
+  // round the day. Each one glows as it lands. They all turn the same way, so it reads as one movement.
+  float in1 = 1., seen = 1., land = 0.;
+  if (uIntro < 1.) {
+    float raw = uIntro * 1.9 - (b.x + u) * .08 - a.w * .15;
+    in1 = clamp(raw, 0., 1.);
+    in1 = in1 * in1 * in1 * (in1 * (in1 * 6. - 15.) + 10.);
     float away = 1. - in1;
-    float ang = away * (2.2 + b.y * 1.6);
-    vec3 far = vec3((b.z - .5) * uView.x * 1.7, (b.w - .5) * uView.y * 1.7, (b.y - .5) * 900.);
-    q = mix(far, q, in1);
-    q.xy = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * q.xy;
-  }
-
-  // The opening, told backwards from where it ends: an arc of the logo was a whole ring, which was the trail of a comet,
-  // which came out of one small light. See opening.js for the timing.
-  float comet = 1.;
-  if (uActOn > .5) {
-    vec4 orbit = uGyro[cap];
-    float R = 1. / k, open = 1. - uFold;
-    float th = atan(q.y, q.x) + (u - .5) * 2. * (PI * uAct.y - whole * k) * open + orbit.w;
-    float born = clamp(uAct.x * 1.8 - (1. - u) * .8, 0., 1.);
-    born = 1. - pow(1. - born, 3.);
-    vec2 tube = vec2(length(q.xy) - R, q.z) * mix(uAct.z, 1., uFold);
-    vec3 spoke = vec3(cos(th), sin(th), 0.), axis = vec3(cos(orbit.z), sin(orbit.z), 0.);
-    float thrown = step(.94, b.y) * uAct.w * (.05 + 1.5 * b.z * b.z * b.z) * R;
-    q = spoke * (R * orbit.x * mix(1., born, open) + tube.x + thrown) + vec3(0., 0., tube.y + thrown * (b.w - .5) * 1.6);
-    normal = (spoke * tube.x + vec3(0., 0., tube.y)) / max(length(tube), .001);
-    float cg = cos(orbit.y), sg = sin(orbit.y);
-    q = q * cg + cross(axis, q) * sg + axis * dot(axis, q) * (1. - cg);
-    normal = normal * cg + cross(axis, normal) * sg + axis * dot(axis, normal) * (1. - cg);
-
-    float z0 = b.z * 2. - 1., a0 = b.w * 6.2832;
-    vec3 seed = vec3(cos(a0) * sqrt(1. - z0 * z0), sin(a0) * sqrt(1. - z0 * z0), z0) * uDot.x * pow(a.w, .4);
-    q = mix(seed, q, max(uFold, smoothstep(0., .1, born)));
-
-    // Bright at the head, fading down the tail, until the trail closes into a ring.
-    float tail = .1 + 1.5 * pow(u, 2.4) + 3.5 * smoothstep(.975, 1., u);
-    comet = mix(mix(tail, 1., smoothstep(.72, 1., uAct.y)), 1., max(uFold, 1. - smoothstep(0., .1, uAct.x)));
-    comet *= uDot.z * step(b.y, uDot.y + .0001) * (1. - .7 * clamp(thrown / R * 3., 0., 1.));
+    float r0 = length(uView) * .66 * sqrt(fract(b.y * 7.31 + b.z)), a0 = fract(b.z * 5.17 + a.w) * 2. * PI;
+    vec2 start = uView * .5 + r0 * vec2(cos(a0), sin(a0)) - G.xy;
+    float turn = atan(start.y, start.x) - atan(q.y, q.x);
+    turn -= 2. * PI * floor(turn / (2. * PI) + .5);
+    float th = atan(q.y, q.x) + away * turn - away * away * 1.7;
+    float rho = mix(length(q.xy), length(start), away);
+    float deep = (b.w - .52) * 1250. + sin(start.x * .006 + uTime * 1.3) * 90.;
+    q = vec3(cos(th) * rho, sin(th) * rho, mix(q.z, deep, away));
+    seen = mix(1. - smoothstep(.3, .36, fract(b.y * 13.7)), 1., smoothstep(.45, .97, in1)) * uSeen;
+    land = smoothstep(.62, 1., raw) * exp(-max(raw - 1., 0.) * 9.);
   }
 
   vec2 tilt = uTilt * G.z;
@@ -163,7 +140,7 @@ void main() {
 
   float shade = .16 + .84 * max(0., dot(normal, normalize(vec3(-.42, -.62, .66))));
   float rim = pow(1. - abs(normal.z), 3.) * smoothstep(-.2, .9, -normal.y);
-  float ends = max(smoothstep(0., .02, u) * smoothstep(1., .98, u), uActOn * (1. - uFold));
+  float ends = smoothstep(0., .02, u) * smoothstep(1., .98, u);
   float halo = step(1.02, a.z);
   float fade = mix(1., .34, gone) * mix(1., .3, halo) * mix(1., .85, loose);
 
@@ -171,7 +148,7 @@ void main() {
   float near = clamp((persp - 1.5) * .8, 0., 1.);
   bool glow = b.w > .982;
   vSoft = glow ? 1. : near;
-  float size = (1.05 + 1.35 * b.w * b.w) * uGrain * persp;
+  float size = (1.05 + 1.35 * b.w * b.w) * mix(1.35, uGrain, in1) * persp;
 
   vec3 neutral = mix(CREAM * st.z, mix(INK, INK * 2.1, shade * .6), uPaper);
   vec3 blue = mix(mix(BLUE * .8, vec3(.42, .76, 1.), shade * shade * .75), BLUE * (.86 + .2 * shade), uPaper);
@@ -179,8 +156,8 @@ void main() {
   vCol += (1. - uPaper) * hot * vec3(.25, .27, .3);
 
   float dark = (.2 + 1.05 * shade + .7 * rim) * mix(.72, 1.1, lit) * (1. + hot * .8);
-  dark = mix(dark, .62, uActOn * (1. - uFold)) * comet;
-  vA = mix(dark, .94, uPaper) * ends * fade * Q.z * mix(.25, 1., smoothstep(0., .5, in1));
+  dark = mix(.7, dark, smoothstep(.4, 1., in1)) * seen * (1. + .75 * land);
+  vA = mix(dark, .94, uPaper) * ends * fade * Q.z;
   if (glow) {
     size *= 13. + 9. * lit;
     vA *= mix(.018 + .05 * lit, 0., uPaper);
@@ -254,11 +231,8 @@ void main() {
 
 export const COMPOSITE = `${HEAD}
 uniform sampler2D uTex0, uTex1, uTex2;
-uniform vec2 uView;
-uniform vec3 uGround, uGlow;
-uniform vec4 uShock[3];
+uniform vec3 uGround;
 uniform float uPaper, uTime, uBloom, uTrail;
-const vec3 WARM = vec3(1., .955, .88);
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * .1031);
@@ -268,21 +242,9 @@ float hash(vec2 p) {
 
 void main() {
   vec4 sharp = texture(uTex0, vUv);
-  vec2 at = vec2(vUv.x, 1. - vUv.y) * uView;
   vec3 light = sharp.rgb;
   if (uTrail > 0.) light += texture(uTex2, vUv).rgb * uTrail;
   if (uBloom > 0.) light += texture(uTex1, vUv).rgb * uBloom;
-
-  // Rings of light on their way out: a crisp edge with a soft wake behind it.
-  for (int i = 0; i < 3; i++) {
-    if (uShock[i].w <= 0.) continue;
-    float d = length(at - uShock[i].xy) - uShock[i].z;
-    float spread = 5. + uShock[i].z * .11;
-    float edge = exp(-d * d / 5.) * .5 + exp(-abs(d) / (d > 0. ? 6. : spread)) * .3;
-    light += WARM * edge * uShock[i].w;
-  }
-  vec2 off = (at - uGlow.xy) / uView.y;
-  light += WARM * uGlow.z * exp(-dot(off, off) * 5.);
 
   // Film rolls off highlights instead of clipping them. The grain hides banding in the dark.
   vec3 developed = 1. - exp(-light * 1.25);
