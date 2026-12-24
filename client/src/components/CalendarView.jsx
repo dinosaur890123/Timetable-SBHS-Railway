@@ -5,6 +5,7 @@ import { calendarPage, termsPage, closureLabel } from '../services/pageData';
 import { useCachedLoad } from '../utils/pageCache';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { motion, AnimatePresence, LayoutGroup, MotionConfig } from 'framer-motion';
+import SynchronLoader from './SynchronLoader';
 
 const SPRING = { type: 'spring', stiffness: 500, damping: 40 };
 const PANEL_SPRING = { type: 'spring', stiffness: 380, damping: 38 };
@@ -311,7 +312,7 @@ const CalendarView = ({ user }) => {
               title="Back to this month"
             >
               {loading
-                ? <span className="w-3.5 h-3.5 shrink-0 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-zinc-900 dark:border-t-white animate-spin" />
+                ? <SynchronLoader size={16} decorative />
                 : <RotateCcw size={14} className="shrink-0" />}
               <span className="relative inline-grid">
                 <AnimatePresence mode="popLayout" initial={false} custom={direction}>

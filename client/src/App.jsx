@@ -1372,7 +1372,7 @@ function App() {
             <div className="transition-colors bg-m-page">
                 <Suspense fallback={
                     <div className="min-h-screen flex items-center justify-center bg-m-page">
-                        <div className="w-6 h-6 border-2 border-accent/25 border-t-accent rounded-full animate-spin"></div>
+                        <SynchronLoader size={48} />
                     </div>
                 }>
                     <LandingPage

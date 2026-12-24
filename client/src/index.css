@@ -301,9 +301,6 @@ html:not([class*="theme-"]).dark .change-highlight {
   stroke: var(--sl-ink);
   stroke-opacity: var(--sl-ink-opacity);
 }
-.synchron-loader__dot {
-  fill: var(--sl-ink);
-}
 .synchron-loader__bloom {
   stroke: var(--sl-bloom);
   stroke-opacity: var(--sl-bloom-o);
@@ -322,7 +319,7 @@ html:not([class*="theme-"]).dark .change-highlight {
 .synchron-loader__pulse {
   opacity: 0;
   will-change: opacity;
-  animation: synchron-arc-trail 1.2s linear infinite;
+  animation: synchron-arc-trail 0.95s linear infinite;
 }
 @keyframes synchron-arc-trail {
   0% {
