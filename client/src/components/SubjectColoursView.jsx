@@ -8,6 +8,7 @@ import {
     matchesStudentYear,
     setCustomSubjectColour,
 } from '../utils/timetable';
+import './privacy-view.css';
 
 const hexToHsl = (hex) => {
     let raw = String(hex || '#3b82f6').replace('#', '');
@@ -177,11 +178,11 @@ const SubjectColoursView = ({ onBack, onColoursChange, completeTimetable, curren
         : '#3b82f6';
 
     return (
-        <div className="p-2 sm:p-4 max-w-5xl mx-auto space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="privacy-view p-4 sm:p-6 max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <button
                 type="button"
                 onClick={onBack}
-                className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
             >
                 <ArrowLeft size={14} /> Back to Settings
             </button>
