@@ -1,4 +1,5 @@
 import { createFlatRenderer, createGlRenderer } from './renderer';
+import { dotsForWords } from './dotType';
 import { approach, clamp, ease, FIVE, glide, mix } from './maths';
 
 const ARCS = [36, 108, 180, 252, 324].map(deg => deg * Math.PI / 180);
@@ -69,9 +70,10 @@ const SHAPES = {
 
 /**
  * Drives the particles. `scenes` are the page's sections in order, each `{ shape, el, slots, look }`, where `look(i)`
- * says how capsule i should be lit: `{ lit, elapsed, level, gone }`.
+ * says how capsule i should be lit: `{ lit, elapsed, level, gone }`. `words` are elements that dots spell out as the page
+ * arrives; `onFrame` hears how far along that is, so the real text can take over.
  */
-export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
+export const createRingField = ({ host, scenes, words, reducedMotion, onFrame }) => {
     const small = window.innerWidth < 700;
     const count = small ? 22000 : 60000;
 
@@ -113,6 +115,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
     let pace = 0.0167; // seconds a frame has been taking lately
     let intro = reducedMotion ? 1 : 0;
     let scattering = false;
+    let spelledAt = 0; // where the words were when their dots were placed
     let seen = reducedMotion ? 1 : 0; // the dots fade up once, on arrival
     let charge = 0;
     let chargeTarget = 0;
@@ -133,6 +136,12 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         const height = Math.round(view.h * dpr);
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
+    };
+
+    const spell = () => {
+        measureView();
+        spelledAt = words[0].getBoundingClientRect().top;
+        renderer.setWords(dotsForWords(words, view, small ? 14000 : 26000));
     };
 
     const boxOf = (el) => {
@@ -236,7 +245,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
             trail: glowing ? 0.42 * flying * clamp(pace / 0.028, 0.25, 1) ** 0.8 : 0,
             keep: flying > 0 ? Math.exp(-realDt * 11) : 0
         };
-        onFrame?.({ dt, position, assembled: intro === 1 });
+        onFrame?.({ dt, position, intro });
 
         const settle = reducedMotion ? 1e3 : 1;
         charge = approach(charge, chargeTarget, 7 * settle, dt || 0.016);
@@ -295,6 +304,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
 
         renderer.draw({
             width: view.w, height: view.h, dpr, time, flow, t, intro, seen: ease(seen), light, paper, tilt: swung, state, vibration, beads, pointers, waves, share,
+            swing: [0.62 * swing, -0.5 * swing], shift: intro < 1 ? words[0].getBoundingClientRect().top - spelledAt : 0,
             from: fromShape, to: toShape, grain: mix(fromShape.grain, toShape.grain, ease(t)) * (share < 0.6 ? 1.25 : 1),
             ground: [mix(0.039, 0.957, paper), mix(0.039, 0.922, paper), mix(0.047, 0.855, paper)]
         });
@@ -340,6 +350,12 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
     ];
     listeners.forEach(([target, type, handler]) => target.addEventListener(type, handler, { passive: type !== 'webglcontextlost' }));
 
+    if (flat) intro = 1;
+    if (intro < 1) {
+        spell();
+        // If the page's font turns up just after, place them again while they're still far away.
+        document.fonts?.ready.then(() => { if (alive && intro < 0.3) spell(); });
+    }
     last = performance.now();
     refresh();
 
@@ -347,10 +363,11 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         /** Scatter and assemble again. Says no if it's already at it. */
         replay: () => {
             if (intro < 1) return false;
+            spell();
             scattering = true;
             return true;
         },
-        canReplay: !reducedMotion && !flat,
+        animated: !reducedMotion && !flat,
         refresh,
         ringPoint,
         strum,

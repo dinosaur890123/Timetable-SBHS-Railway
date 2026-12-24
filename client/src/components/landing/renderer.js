@@ -1,4 +1,4 @@
-import { BLOOM_DOWN, BLOOM_UP, COMPOSITE, FRAGMENT, FULLSCREEN, HISTORY, VERTEX } from './shaders';
+import { BLOOM_DOWN, BLOOM_UP, COMPOSITE, FRAGMENT, FULLSCREEN, HISTORY, TEXT_VERTEX, VERTEX } from './shaders';
 import { ease, FIVE, mix } from './maths';
 
 const compile = (gl, type, source) => {
@@ -151,6 +151,9 @@ export const createGlRenderer = (canvas, count) => {
 
     let program;
     let particles;
+    let textProgram;
+    let text;
+    let words = new Float32Array(0);
     let darkroom;
     const init = () => {
         program = link(gl, VERTEX, FRAGMENT);
@@ -158,6 +161,15 @@ export const createGlRenderer = (canvas, count) => {
         gl.bindVertexArray(particles);
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
         gl.bufferData(gl.ARRAY_BUFFER, buildParticles(count), gl.STATIC_DRAW);
+        [0, 1].forEach(index => {
+            gl.enableVertexAttribArray(index);
+            gl.vertexAttribPointer(index, 4, gl.FLOAT, false, 32, index * 16);
+        });
+        textProgram = link(gl, TEXT_VERTEX, FRAGMENT);
+        text = { array: gl.createVertexArray(), buffer: gl.createBuffer() };
+        gl.bindVertexArray(text.array);
+        gl.bindBuffer(gl.ARRAY_BUFFER, text.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, words, gl.DYNAMIC_DRAW);
         [0, 1].forEach(index => {
             gl.enableVertexAttribArray(index);
             gl.vertexAttribPointer(index, 4, gl.FLOAT, false, 32, index * 16);
@@ -174,6 +186,11 @@ export const createGlRenderer = (canvas, count) => {
     return {
         restore: init,
         destroy: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+        setWords(dots) {
+            words = dots;
+            gl.bindBuffer(gl.ARRAY_BUFFER, text.buffer);
+            gl.bufferData(gl.ARRAY_BUFFER, words, gl.DYNAMIC_DRAW);
+        },
         draw(frame) {
             if (gl.isContextLost()) return;
             const { width, height, dpr, ground } = frame;
@@ -213,6 +230,21 @@ export const createGlRenderer = (canvas, count) => {
             v4('uWave', frame.waves);
             gl.drawArrays(gl.POINTS, 0, Math.floor(count * frame.share));
 
+            if (frame.intro < 1 && words.length) {
+                textProgram.use();
+                gl.bindVertexArray(text.array);
+                gl.uniform2f(textProgram.at('uView'), width, height);
+                gl.uniform2fv(textProgram.at('uSwing'), frame.swing);
+                const t1 = (name, value) => gl.uniform1f(textProgram.at(name), value);
+                t1('uDpr', dpr);
+                t1('uTime', frame.time);
+                t1('uIntro', frame.intro);
+                t1('uSeen', frame.seen);
+                t1('uShift', frame.shift);
+                t1('uCover', frame.paper);
+                gl.drawArrays(gl.POINTS, 0, words.length / 8);
+            }
+
             darkroom?.develop(frame);
         }
     };
@@ -225,6 +257,7 @@ export const createFlatRenderer = (canvas) => {
     return {
         restore: () => {},
         destroy: () => {},
+        setWords: () => {},
         draw({ width, height, dpr, ground, t, from, to, state, beads, paper }) {
             const e = ease(t);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

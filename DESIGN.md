@@ -409,15 +409,21 @@ set of particles in five groups that keep changing job as you scroll:
 Pointing at a sign-in button lights the whole ring.
 
 **Arriving.** The page opens on a field of dots over the whole screen, near and far. In one movement of about two seconds
-they wind in and build the ring clockwise, each glowing as it lands, while the words come up. That's all of it: no black
-hold, no separate acts, and the sign-in button is there within a second or so. *Replay intro*, in the header while the
-first screen is showing, scatters the dots and does it again. With reduced motion everything is simply in place. A script
-in `index.html` keeps the first paint dark until it starts, so the words don't show, vanish and come back.
+they wind in and build the ring clockwise, each glowing as it lands. The headline and the countdown come out of the same
+dots: they land as letters, then harden into the real text from left to right. Smaller words come into focus. Nothing
+slides, and there's no black hold and no separate acts. *Replay intro*, in the header while the first screen is showing,
+runs it backwards and then again. With reduced motion everything is simply in place. A script in `index.html` keeps the
+first paint dark until it starts, so the words don't show, vanish and come back.
+
+All of it follows one number, `--lp-t`, which the engine moves from 0 to 1. Give an element `lp-in` and a `--at` (when it
+starts) to bring it into focus, or `lp-type` and `data-words` to have dots spell it out. The real text is in the page the
+whole time.
 
 **How it works** (`client/src/components/landing/`):
 
 - `shaders.js`: WebGL2, no library. Every group is a *capsule*: centre, length, thickness, rotation and curvature, plus
   how far it has split into beads. Morphing only blends those numbers, which is why the ring really unrolls.
+- `dotType.js`: finds where the dots go to spell a word, by drawing it to a scratch canvas exactly where the browser set it.
 - `renderer.js`: draws the particles as light into a high-range buffer, spreads it into a glow, then develops the two
   together so highlights roll off instead of clipping. Devices that can't do that, or can't keep up, skip the glow.
 - `ringField.js`: the engine. A section says which shape it wants with `data-scene`, and its `data-slot` elements say
