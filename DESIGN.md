@@ -363,6 +363,14 @@ set of particles in five groups that keep changing job as you scroll:
 
 Pointing at a sign-in button lights the whole ring.
 
+**The opening** (`ACT` in `ringField.js` holds its timings) plays once per browser, about five seconds. One blue dot
+ticks and bursts; the dust condenses into five rings tumbling out of step, one of them blue; they fall into line as one
+ring while "Synchron" stops wobbling; the bell folds each ring into its own arc of the logo; then the ring flies to its
+place, the word to the header, and the page comes in. A press, key or scroll hurries it along. It never plays with
+reduced motion, without WebGL2, or on the way back from a failed sign-in, and later visits get a short drift-in instead.
+A script in `index.html` decides before first paint and holds a black screen so nothing flashes. Add `?intro` to the
+address to see it again.
+
 **How it works** (`client/src/components/landing/`):
 
 - `shaders.js`: WebGL2, no library. Every group is a *capsule*: centre, length, thickness, rotation and curvature, plus

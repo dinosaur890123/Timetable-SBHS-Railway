@@ -106,8 +106,18 @@
       try {
         var hasSession = !!(localStorage.getItem('sbhs_access_token') || localStorage.getItem('sbhs_refresh_token') || localStorage.getItem('cached_user'));
         if (!hasSession || (localStorage.getItem('theme') || 'light') === 'dark') document.documentElement.classList.add('dark');
+
+        // The landing page's opening plays once per browser. Until it starts, hold a black screen over the first paint
+        // and the loading states. ?intro plays it again.
+        var query = window.location.search;
+        var wantsIntro = /[?&]intro\b/.test(query) || (!localStorage.getItem('landing_intro_seen') && !/[?&](code|error)=/.test(query));
+        if (!hasSession && wantsIntro && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.setAttribute('data-intro', '');
       } catch (e) {}
     </script>
+    <style>
+      html[data-intro]::after { content: ""; position: fixed; inset: 0; z-index: 9999; background: #0a0a0c; animation: intro-hold 4s step-end forwards; }
+      @keyframes intro-hold { to { visibility: hidden; } }
+    </style>
   </head>
   <body class="bg-m-page text-zinc-900 dark:text-zinc-100">
     <!-- The landing page's first screen, before the app loads. Keep its layout and words in step with LandingPage.jsx. -->

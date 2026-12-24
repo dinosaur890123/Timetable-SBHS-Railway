@@ -3,11 +3,21 @@ import { VERTEX, FRAGMENT } from './shaders';
 const ARCS = [36, 108, 180, 252, 324].map(deg => deg * Math.PI / 180);
 const UNROLLED = [0, 0, 0, Math.PI * 2, Math.PI * 2]; // the shorter way round for each arc
 const FIVE = [0, 1, 2, 3, 4];
-const INTRO_SECONDS = 2.4;
+const ARRIVE_SECONDS = 2.4;
+
+// The full opening, in seconds. One dot ticks and bursts. The dust condenses into five rings tumbling out of step,
+// they fall into line as one, and the bell folds each into its own arc of the logo.
+const ACT = { ticks: [0.25, 0.7], burst: 1.15, condense: 1.27, word: 2.5, bell: 3.35, leave: 3.75, reveal: 4.05, end: 5 };
+const GYRO = [ // radius, tumble, axis, spin
+    [1.0, 3.9, 0.3, 4], [0.58, -4.6, 1.5, -5], [0.79, 5.3, 2.5, 3], [1.2, -3.3, 0.9, -3], [1.4, 4.2, 2.0, 2.5]
+];
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
+const between = (v, from, to) => clamp((v - from) / (to - from));
+const easeOut = (t, power = 3) => 1 - (1 - t) ** power;
+const easeInOut = (t) => t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 const approach = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -135,6 +145,13 @@ const createGlRenderer = (canvas, count) => {
             f1('uFlow', frame.flow);
             f1('uT', frame.t);
             f1('uIntro', frame.intro);
+            f1('uActOn', frame.act ? 1 : 0);
+            f1('uFlash', frame.act?.flash ?? 0);
+            f1('uFold', frame.act?.fold ?? 1);
+            if (frame.act) {
+                gl.uniform3fv(uniforms('uAct'), frame.act.motion);
+                v4('uGyro', frame.act.gyro);
+            }
             f1('uPaper', frame.paper);
             f1('uCover', frame.paper);
             f1('uGrain', frame.grain);
@@ -203,8 +220,11 @@ const createFlatRenderer = (canvas) => {
 /**
  * Drives the particles. `scenes` are the page's sections in order, each `{ shape, el, slots, look }`, where `look(i)`
  * says how capsule i should be lit: `{ lit, elapsed, level, gone }`.
+ *
+ * `opening` plays the full opening before handing over to the page; `onBeat` hears about its 'word', 'bell', 'reveal'
+ * and 'done'. Otherwise the ring just drifts together. Any press, key or scroll hurries the opening along.
  */
-export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
+export const createRingField = ({ host, scenes, reducedMotion, opening = false, onFrame, onBeat }) => {
     const small = window.innerWidth < 700;
     const count = small ? 22000 : 60000;
 
@@ -243,7 +263,8 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
     let last = 0;
     let time = 0;
     let flow = 0;
-    let intro = reducedMotion ? 1 : 0;
+    let act = opening && !reducedMotion && !flat ? { at: 0, rate: 1, motion: new Float32Array(3), gyro: new Float32Array(20), fold: 0, beats: new Set() } : null;
+    let intro = reducedMotion || act ? 1 : 0;
     let charge = 0;
     let chargeTarget = 0;
     let paper = 0;
@@ -272,8 +293,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         return { x, y, w: r.width, h: r.height, cx: x + r.width / 2, cy: y + r.height / 2 };
     };
 
-    const readShape = (scene, into) => {
-        const shape = SHAPES[scene.shape](scene.slots.map(boxOf));
+    const writeShape = (shape, into) => {
         shape.caps.forEach((c, i) => {
             into.place.set([c.x, c.y, c.L, c.r], i * 4);
             into.bend.set([c.phi, c.k, c.density, c.beads], i * 4);
@@ -282,6 +302,8 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         into.grain = shape.grain;
         return into;
     };
+
+    const readShape = (scene, into) => writeShape(SHAPES[scene.shape](scene.slots.map(boxOf)), into);
 
     // How far down the page we are, in scenes. Each scene takes over while its top edge climbs the screen.
     const readPosition = () => scenes.slice(1).reduce((sum, scene) => {
@@ -332,9 +354,67 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         });
     };
 
+    const beat = (name) => {
+        if (act.at < (ACT[name] ?? ACT.end) || act.beats.has(name)) return false;
+        act.beats.add(name);
+        onBeat?.(name);
+        return true;
+    };
+
+    const playOpening = (dt) => {
+        act.at += dt * act.rate;
+        const s = act.at;
+        const box = boxOf(scenes[0].slots[0]);
+        const together = easeInOut(between(s, ACT.condense, ACT.bell));
+        const big = Math.min(view.w, view.h) * mix(1.12, 0.84, together);
+        const leaving = easeInOut(between(s, ACT.leave, ACT.end));
+        const w = mix(big, box.w, leaving);
+        const cx = mix(view.w / 2, box.cx, leaving);
+        const cy = mix(view.h / 2, box.cy, leaving);
+        writeShape(ringShape({ w, h: w, cx, cy }, { tilt: 1 }), fromShape);
+
+        const since = s - ACT.bell;
+        act.fold = since < 0 ? 0 : 1 - Math.exp(-since * 10) * Math.cos(since * 7.5);
+        const adrift = (1 - between(s, ACT.condense, ACT.bell)) ** 1.7;
+        GYRO.forEach(([radius, tumble, axis, spin], i) => {
+            act.gyro.set([mix(radius, 1, together), tumble * adrift, axis + adrift * 0.8, spin * adrift], i * 4);
+        });
+
+        const tick = ACT.ticks.reduce((sum, at) => sum + (s > at ? Math.exp(-(s - at) * 6) : 0), 0);
+        const breath = easeOut(between(s, 0, 0.35)) * (1 - 0.75 * ease(between(s, ACT.burst - 0.3, ACT.burst)));
+        const flung = easeOut(between(s, ACT.burst, ACT.burst + 1.1), 4);
+        act.motion.set([
+            between(s, ACT.condense, ACT.condense + 1.05),
+            mix((0.014 + tick * 0.012) * breath, 1, flung),
+            s * 1.5
+        ]);
+        act.flash = s > ACT.burst ? Math.exp(-(s - ACT.burst) * 5) * 0.5 : 0;
+        act.glow = since > 0 ? Math.exp(-since * 5) : 0;
+
+        // Seen almost edge-on to begin with, square-on for the bell, then turned to how the page wears it.
+        const level = ease(between(s, ACT.burst, ACT.bell - 0.1));
+        tilt[0] = mix(mix(0.95, 0, level), 0.3, leaving);
+        tilt[1] = mix(mix(0.42, 0, level), -0.24, leaving);
+        chargeTarget = s < ACT.burst + 0.45 ? 1 : 0;
+
+        beat('word');
+        if (beat('bell')) {
+            wave(view.w / 2, view.h / 2, 1.5);
+            FIVE.forEach(i => strum(i, 13));
+        }
+        beat('reveal');
+        const hands = { time: s, word: between(s, ACT.word, ACT.bell), leaving, wind: between(s, ACT.leave + 0.1, ACT.end) };
+        if (beat('done')) act = null;
+        return hands;
+    };
+
+    const hurry = () => { if (act) act.rate = 6; };
+
     const step = (now) => {
         const dt = clamp((now - last) / 1000, 0, 0.05);
         const slow = now - last > 30 && now - last < 400;
+        // The opening keeps to real time even when frames are slow, so nobody waits longer than they should.
+        const openingDt = clamp((now - last) / 1000, 0, 0.2);
         last = now;
         time += dt;
         slowFrames = slow ? slowFrames + 1 : Math.max(0, slowFrames - 2);
@@ -351,11 +431,13 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         readShape(scenes[index], fromShape);
         readShape(scenes[index + 1], toShape);
 
-        intro = Math.min(1, intro + dt / INTRO_SECONDS);
-        onFrame?.({ dt, intro, position });
+        intro = Math.min(1, intro + dt / ARRIVE_SECONDS);
+        if (act && position > 0.02) act.rate = 6;
+        const hands = act ? playOpening(openingDt) : null;
+        onFrame?.({ dt, position, wind: hands ? hands.wind : intro, opening: hands });
 
         const settle = reducedMotion ? 1e3 : 1;
-        charge = approach(charge, chargeTarget, 7 * settle, dt || 0.016);
+        charge = act && act.at < ACT.burst ? 1 : approach(charge, chargeTarget, 7 * settle, dt || 0.016);
         const paperTarget = position > scenes.length - 1 - 0.42 ? 1 : 0;
         paper = approach(paper, paperTarget, 9 * settle, dt || 0.016);
         if (Math.abs(paper - paperTarget) < 0.002) paper = paperTarget;
@@ -385,7 +467,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
 
         // Held down, it eases off, so dragging the ring doesn't scatter the arc being read.
         const push = pointer.held ? 0.22 : 1;
-        pointer.power = approach(pointer.power, pointer.inside && !reducedMotion ? push : 0, pointer.held ? 14 : 5, dt);
+        pointer.power = approach(pointer.power, pointer.inside && !reducedMotion && !act ? push : 0, pointer.held ? 14 : 5, dt);
         pointer.trail.forEach((p, i) => {
             const lead = i === 0 ? pointer : pointer.trail[i - 1];
             p.x = approach(p.x, lead.x, 20 - i * 6, dt);
@@ -398,7 +480,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
             if (waves[i * 4 + 2] > 3) waves[i * 4 + 3] = 0;
         }
 
-        if (!reducedMotion && !flat) {
+        if (!reducedMotion && !flat && !act) {
             const nx = pointer.inside ? pointer.x / view.w - 0.5 : 0;
             const ny = pointer.inside ? pointer.y / view.h - 0.5 : 0;
             tilt[0] = approach(tilt[0], 0.3 - ny * 0.75 + Math.sin(time * 0.43) * 0.05, 3.5, dt);
@@ -406,9 +488,9 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         }
 
         renderer.draw({
-            width: view.w, height: view.h, dpr, time, flow, t, intro, paper, tilt, state, vibration, beads, pointers, waves, share,
+            width: view.w, height: view.h, dpr, time, flow, t, intro, act, paper, tilt, state, vibration, beads, pointers, waves, share,
             from: fromShape, to: toShape, grain: mix(fromShape.grain, toShape.grain, ease(t)) * (share < 0.6 ? 1.25 : 1),
-            ground: [mix(0.039, 0.957, paper), mix(0.039, 0.922, paper), mix(0.047, 0.855, paper)]
+            ground: [mix(0.039, 0.957, paper), mix(0.039, 0.922, paper), mix(0.047, 0.855, paper)].map(v => v + (act?.glow ?? 0) * 0.07)
         });
         return paper !== paperTarget;
     };
@@ -438,6 +520,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
     };
     const onPointerDown = (event) => {
         onPointerMove(event);
+        if (act) return hurry();
         if (!event.target.closest?.('a, button, [role="slider"], [role="alertdialog"]')) wave(pointer.x, pointer.y, 0.7);
     };
     const onLost = (event) => event.preventDefault();
@@ -447,6 +530,7 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
         [window, 'pointermove', onPointerMove], [window, 'pointerdown', onPointerDown],
         [window, 'pointerup', onPointerGone], [window, 'pointercancel', onPointerGone],
         [document.documentElement, 'pointerleave', onPointerGone],
+        [window, 'keydown', hurry], [window, 'wheel', hurry], [window, 'touchmove', hurry],
         [window, 'scroll', refresh], [window, 'resize', refresh],
         [canvas, 'webglcontextlost', onLost], [canvas, 'webglcontextrestored', onRestored]
     ];
@@ -456,6 +540,8 @@ export const createRingField = ({ host, scenes, reducedMotion, onFrame }) => {
     refresh();
 
     return {
+        opening: !!act,
+        endOpening: () => { act = null; chargeTarget = 0; },
         refresh,
         ringPoint,
         strum,

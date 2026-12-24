@@ -9,6 +9,9 @@ layout(location = 1) in vec4 b; // capsule, then three randoms
 
 uniform vec2 uView;
 uniform float uDpr, uTime, uFlow, uT, uIntro, uPaper, uGrain;
+uniform vec3 uAct;        // opening: how far condensed, how far flung, swirl
+uniform vec4 uGyro[5];    // radius, tumble, axis, spin
+uniform float uActOn, uFlash, uFold;
 uniform vec4 uA0[5], uA1[5], uB0[5], uB1[5]; // [x, y, half length, radius], [rotation, curvature, density, beads]
 uniform vec3 uGA, uGB;    // pivot x, y and how much it tilts
 uniform vec2 uTilt;
@@ -92,6 +95,34 @@ void main() {
     q.xy = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * q.xy;
   }
 
+  // The opening, told backwards from where it ends: an arc of the logo was a whole ring, which was one of five
+  // tumbling out of step, which condensed out of a cloud, which burst from a dot.
+  float wild = 0.;
+  if (uActOn > .5) {
+    vec4 gy = uGyro[cap];
+    float R = 1. / k, thin = mix(.34, 1., uFold);
+    float th = atan(q.y, q.x) + (u - .5) * 2. * (PI - whole * k) * (1. - uFold) + gy.w;
+    vec2 tube = vec2(length(q.xy) - R, q.z) * thin;
+    vec3 spoke = vec3(cos(th), sin(th), 0.), axis = vec3(cos(gy.z), sin(gy.z), 0.);
+    q = spoke * (R * gy.x + tube.x) + vec3(0., 0., tube.y);
+    normal = (spoke * tube.x + vec3(0., 0., tube.y)) / max(length(tube), .001);
+    float cg = cos(gy.y), sg = sin(gy.y);
+    q = q * cg + cross(axis, q) * sg + axis * dot(axis, q) * (1. - cg);
+    normal = normal * cg + cross(axis, normal) * sg + axis * dot(axis, normal) * (1. - cg);
+
+    wild = 1. - clamp(uAct.x * 1.5 - (b.y * .7 + a.w * .3) * .5, 0., 1.);
+    wild = wild * wild * (3. - 2. * wild);
+    float span = length(uView) * uAct.y;
+    float orbit = span * (.03 + .55 * pow(b.z, .8));
+    float lift = (b.w - .45) * (200. + 900. * step(.86, a.w)) * uAct.y;
+    float dot0 = 1. - smoothstep(.03, .3, uAct.y), z0 = a.w * 2. - 1., r0 = span * .5 * pow(b.z, .34);
+    orbit = mix(orbit, r0 * sqrt(1. - z0 * z0), dot0);
+    lift = mix(lift, r0 * z0, dot0);
+    float rho = mix(length(q.xy), orbit, wild);
+    float ang = atan(q.y, q.x) + wild * ((b.y - .5) * 6.3 + uAct.z * (.35 + 1.5 * (1. - b.z)));
+    q = vec3(cos(ang) * rho, sin(ang) * rho, mix(q.z, lift, wild));
+  }
+
   vec2 tilt = uTilt * G.z;
   float cx = cos(tilt.x), sx = sin(tilt.x), cy = cos(tilt.y), sy = sin(tilt.y);
   q = vec3(q.x, cx * q.y - sx * q.z, sx * q.y + cx * q.z);
@@ -131,12 +162,14 @@ void main() {
 
   float shade = .16 + .84 * max(0., dot(normal, normalize(vec3(-.42, -.62, .66))));
   float rim = pow(1. - abs(normal.z), 3.) * smoothstep(-.2, .9, -normal.y);
-  float ends = smoothstep(0., .02, u) * smoothstep(1., .98, u);
+  float ends = max(smoothstep(0., .02, u) * smoothstep(1., .98, u), uActOn * (1. - uFold));
   float halo = step(1.02, a.z);
   float fade = mix(1., .34, gone) * mix(1., .3, halo) * mix(1., .85, loose);
 
+  // Anything that flies close to the eye goes soft and faint, like a lens.
+  float near = clamp((persp - 1.5) * .8, 0., 1.);
   bool glow = b.w > .982;
-  vSoft = glow ? 1. : 0.;
+  vSoft = glow ? 1. : near;
   float size = (1.05 + 1.35 * b.w * b.w) * uGrain * persp;
 
   vec3 neutral = mix(CREAM * st.z, mix(INK, INK * 2.1, shade * .6), uPaper);
@@ -145,12 +178,16 @@ void main() {
   vCol += (1. - uPaper) * hot * vec3(.25, .27, .3);
 
   float dark = (.2 + 1.05 * shade + .7 * rim) * mix(.72, 1.1, lit) * (1. + hot * .8);
+  dark = mix(dark, .95 * mix(.24, 1., smoothstep(0., .3, uAct.y)), wild) + uFlash;
+  // Sixty thousand lights in one dot would burn out to white, so most of them wait for the burst.
+  dark *= 1. - wild * step(mix(.045, 1.01, smoothstep(.03, .2, uAct.y)), b.y);
   vA = mix(dark, .94, uPaper) * ends * fade * Q.z * mix(.25, 1., smoothstep(0., .5, in1));
   if (glow) {
     size *= 13. + 9. * lit;
     vA *= mix(.018 + .05 * lit, 0., uPaper);
   }
-  gl_PointSize = clamp(size * uDpr, 1., 90.);
+  vA /= mix(1., persp * persp * .7, near);
+  gl_PointSize = clamp(size * uDpr * (1. + near), 1., 90.);
 }`;
 
 export const FRAGMENT = `#version 300 es
@@ -162,7 +199,7 @@ uniform float uCover;
 out vec4 outCol;
 void main() {
   float d = length(gl_PointCoord - .5) * 2.;
-  float m = vSoft > .5 ? pow(max(0., 1. - d), 2.) : smoothstep(1., .45, d);
+  float m = mix(smoothstep(1., .45, d), pow(max(0., 1. - d), 2.), vSoft);
   float al = m * vA;
   // Light adds up on the dark ground; ink covers on paper. One blend function does both.
   outCol = vec4(vCol * al, al * uCover);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
@@ -6,7 +6,7 @@ import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
 import {
   angleToTime, clampTime, countSubject, CYCLE, DAY_END, DAY_START, describeTime, formatClock, formatCountdown,
-  OPENING_TIME, periodFill, PERIODS, SUBJECTS, subjectAt, timeToAngle, WEEKDAYS, WEEKS
+  FIRST_BELL, OPENING_TIME, periodFill, PERIODS, SUBJECTS, subjectAt, timeToAngle, WEEKDAYS, WEEKS
 } from './landing/sampleDay';
 import './landing/landing.css';
 
@@ -126,6 +126,10 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
   );
 };
 
+const rememberOpening = () => {
+  try { localStorage.setItem('landing_intro_seen', '1'); } catch { /* it just plays again next time */ }
+};
+
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const LandingPage = ({ authError, clearAuthError }) => {
@@ -135,6 +139,8 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const [hasDragged, setHasDragged] = useState(false);
   const [subject, setSubject] = useState('P');
   const [online, setOnline] = useState(true);
+  // null when there's no opening to play, otherwise 'hold' (page hidden), 'reveal' (page arriving) then 'landed'.
+  const [intro, setIntro] = useState(() => (document.documentElement.hasAttribute('data-intro') ? 'hold' : null));
 
   const rootRef = useRef(null);
   const hostRef = useRef(null);
@@ -147,8 +153,10 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const labelRef = useRef(null);
   const detailRef = useRef(null);
   const signalRef = useRef(null);
+  const brandRef = useRef(null);
+  const wordRef = useRef(null);
   // What the particles read every frame. Kept out of React state so a frame never costs a render.
-  const day = useRef({ minutes: OPENING_TIME, dragging: false, moved: false, row: -1, string: -1, online: true, switched: false });
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, moved: false, row: -1, string: -1, online: true, switched: false, stage: null });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -197,6 +205,59 @@ const LandingPage = ({ authError, clearAuthError }) => {
     showTime();
   }, [showTime]);
 
+  /** "Synchron" bobs in out of step, locks on the bell, then flies up to its place in the header. */
+  const playWord = useCallback(({ time, word, leaving }) => {
+    const el = wordRef.current;
+    if (!el) return;
+    const letters = [...el.children];
+    letters.forEach((letter, i) => {
+      const loose = (1 - word) ** 1.4;
+      const y = Math.sin(time * (8 + i * 1.9) + i * 2.3) * 0.62 * loose;
+      letter.style.transform = `translateY(${y}em) rotate(${Math.cos(time * (6 + i) + i) * 16 * loose}deg)`;
+      letter.style.opacity = String(Math.min(1, Math.max(0, word * 3.2 - (i * 5 % 8) * 0.16)));
+    });
+    if (leaving === 0) return;
+    if (!day.current.flight) {
+      const [from, to] = [el.getBoundingClientRect(), brandRef.current.getBoundingClientRect()];
+      const small = parseFloat(getComputedStyle(brandRef.current).fontSize) / parseFloat(getComputedStyle(el).fontSize);
+      const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+      // Kerning puts the header's letters a touch closer together, so each one also drifts to its exact place.
+      const range = document.createRange();
+      const kerning = letters.map((letter, i) => {
+        range.setStart(brandRef.current.firstChild, i);
+        range.setEnd(brandRef.current.firstChild, i + 1);
+        const target = range.getBoundingClientRect().left - to.left;
+        return (target / small - (letter.getBoundingClientRect().left - from.left)) / zoom;
+      });
+      day.current.flight = {
+        small,
+        kerning,
+        x: (to.left - from.left) / zoom,
+        y: (to.top + to.height / 2 - from.top - from.height * small / 2) / zoom
+      };
+    }
+    const { small, kerning, x, y } = day.current.flight;
+    letters.forEach((letter, i) => { letter.style.transform = `translateX(${kerning[i] * leaving}px)`; });
+    const scale = small ** leaving;
+    // Move in step with the shrinking, so the word doesn't race ahead of its own size.
+    const along = (1 - scale) / (1 - small);
+    el.style.transform = `translate(${x * along}px, ${y * along}px) scale(${scale})`;
+  }, []);
+
+  useLayoutEffect(() => document.documentElement.removeAttribute('data-intro'), []);
+
+  useEffect(() => {
+    if (intro !== 'hold') return undefined;
+    // Whatever happens to the opening, the page itself always turns up.
+    const timer = setTimeout(() => {
+      fieldRef.current?.endOpening();
+      day.current.stage = null;
+      rememberOpening();
+      setIntro('landed');
+    }, 9000);
+    return () => clearTimeout(timer);
+  }, [intro]);
+
   useEffect(() => {
     const root = rootRef.current;
     const reducedMotion = prefersReducedMotion();
@@ -204,6 +265,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
     const looks = {
       ring: (i) => {
+        if (state.stage === 'logo') return { lit: i === 0 ? 1 : 0, elapsed: 1.02, level: 1 };
         const fill = periodFill(state.minutes)[i];
         const live = fill > 0 && fill < 1;
         return { lit: live ? 1 : 0, elapsed: fill, level: live ? 1 : fill >= 1 ? 0.34 : 0.85, gone: PERIODS[i].free ? 0.24 : 0 };
@@ -222,18 +284,33 @@ const LandingPage = ({ authError, clearAuthError }) => {
     }));
 
     let arrived = reducedMotion;
+    const opening = root.dataset.intro === 'hold';
+    if (opening) state.stage = 'logo';
     const field = createRingField({
       host: hostRef.current,
       scenes,
       reducedMotion,
-      onFrame: ({ dt, intro, position }) => {
+      opening,
+      onBeat: (name) => {
+        if (name === 'reveal') {
+          setIntro('reveal');
+          rememberOpening();
+        }
+        if (name === 'done') setIntro('landed');
+      },
+      onFrame: ({ dt, position, wind, opening: hands }) => {
         root.toggleAttribute('data-deep', position > 0.35 && position < scenes.length - 1.4);
         root.toggleAttribute('data-paper', position > scenes.length - 1.42);
         if (reducedMotion) return showTime();
         if (!arrived && !state.moved) {
           // The morning winds forward while the ring comes together, and the bell goes when it's done.
-          state.minutes = DAY_START + (OPENING_TIME - DAY_START) * (1 - (1 - intro) ** 3);
-          if (intro === 1) {
+          if (hands) {
+            playWord(hands);
+            if (wind > 0) state.stage = null;
+          }
+          const from = opening ? FIRST_BELL : DAY_START;
+          state.minutes = from + (OPENING_TIME - from) * (1 - (1 - wind) ** 3);
+          if (wind === 1) {
             arrived = true;
             fieldRef.current?.ring(timeToAngle(state.minutes));
           }
@@ -244,6 +321,10 @@ const LandingPage = ({ authError, clearAuthError }) => {
       }
     });
     fieldRef.current = field;
+    if (opening && !field.opening) {
+      state.stage = null;
+      setIntro('landed');
+    }
     showTime();
 
     const ticking = reducedMotion ? setInterval(() => { if (!state.dragging) moveTo(state.minutes + 1 / 60); }, 1000) : 0;
@@ -252,7 +333,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
       field.destroy();
       fieldRef.current = null;
     };
-  }, [moveTo, showTime]);
+  }, [moveTo, playWord, showTime]);
 
   useEffect(() => {
     fieldRef.current?.setBeads((dayIndex, period) => subjectAt(dayIndex, period) === subject);
@@ -337,8 +418,13 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="lp">
+      <div ref={rootRef} className="lp" data-intro={intro ?? undefined}>
         <div ref={hostRef} className="lp-field" aria-hidden="true" />
+        {(intro === 'hold' || intro === 'reveal') && (
+          <div className="lp-word" aria-hidden="true">
+            <div ref={wordRef}>{[...'Synchron'].map((letter, i) => <span key={i}>{letter}</span>)}</div>
+          </div>
+        )}
 
         <AnimatePresence>
           {authError && <AuthErrorDialog authError={authError} onDismiss={clearAuthError} />}
@@ -352,9 +438,9 @@ const LandingPage = ({ authError, clearAuthError }) => {
                   {[0, 1, 2, 3].map(i => <span key={i} className="h-1.5 w-1.5 rounded-[2px] bg-zinc-900" />)}
                 </span>
               ) : (
-                <img src="/synchron-ring-warm-vector.svg" alt="" className="h-7 w-7 shrink-0 rounded-lg" />
+                <img src="/synchron-ring-warm-vector.svg" alt="" className="lp-in h-7 w-7 shrink-0 rounded-lg" />
               )}
-              <span className="whitespace-nowrap text-[17px] font-semibold tracking-tight">Synchron</span>
+              <span ref={brandRef} className="lp-brand whitespace-nowrap text-[17px] font-semibold tracking-tight">Synchron</span>
               <StagingBadge />
             </button>
             <button onClick={performLogin} className="lp-header__signin min-h-[44px] text-[15px] font-medium">Sign in</button>
@@ -364,15 +450,21 @@ const LandingPage = ({ authError, clearAuthError }) => {
         <main>
           <section data-scene="ring" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-7 pb-8 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-16">
             <div className="order-2 lg:order-1">
-              <h1 className="lp-h1">Your school day, in sync.</h1>
-              <p className="lp-lead mt-5 lg:mt-7">
+              <h1 className="lp-h1">
+                {['Your', 'school', 'day,', 'in', 'sync.'].map((word, i) => (
+                  <React.Fragment key={word}>{i > 0 && ' '}<span className="lp-rise" style={{ '--i': i }}><span>{word}</span></span></React.Fragment>
+                ))}
+              </h1>
+              <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--i': 4 }}>
                 Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High.
               </p>
-              <button onClick={performLogin} className="lp-button rounded-full mt-7 lg:mt-9" {...chargeProps}>
-                Sign in with SBHS
-                <ArrowRight size={18} />
-              </button>
-              <p className="lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
+              <div className="lp-in mt-7 lg:mt-9" style={{ '--i': 6 }}>
+                <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
+                  Sign in with SBHS
+                  <ArrowRight size={18} />
+                </button>
+              </div>
+              <p style={{ '--i': 8 }} className="lp-in lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
                 If your browser asks for local network access, allow it so Synchron can sync.
               </p>
             </div>
@@ -392,8 +484,8 @@ const LandingPage = ({ authError, clearAuthError }) => {
                 onKeyDown={nudge}
                 className="lp-dial__slider"
               />
-              <span ref={knobRef} className="lp-dial__knob" />
-              <div className="lp-dial__face" aria-hidden="true">
+              <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--i': 12 }} />
+              <div className="lp-in lp-dial__face" style={{ '--i': 5 }} aria-hidden="true">
                 <div className="text-[15px] font-medium lg:text-[17px]">
                   <span ref={labelRef}>Period 2</span>
                   <span className="lp-soft tabular-nums"> at <span ref={clockRef}>10:41</span></span>
