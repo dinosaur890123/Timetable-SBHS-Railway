@@ -248,14 +248,17 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
   useEffect(() => {
     if (intro !== 'hold') return undefined;
-    // Whatever happens to the opening, the page itself always turns up.
-    const timer = setTimeout(() => {
+    // Whatever happens to the opening, the page itself always turns up. Only time on screen counts: in a background tab
+    // the animation is paused, and it should still be there when they come to look.
+    let seconds = 0;
+    const timer = setInterval(() => {
+      if (document.hidden || ++seconds < 9) return;
       fieldRef.current?.endOpening();
       day.current.stage = null;
       rememberOpening();
       setIntro('landed');
-    }, 9000);
-    return () => clearTimeout(timer);
+    }, 1000);
+    return () => clearInterval(timer);
   }, [intro]);
 
   useEffect(() => {
