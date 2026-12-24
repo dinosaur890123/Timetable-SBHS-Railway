@@ -172,11 +172,6 @@ html[data-ui="modern"][data-look="paper"] .rounded-2xl { border-radius: 18px; }
 
 /* ---- Depth is paper on paper: no glows, no ambient light, no gradients ---------------------------- */
 
-html[data-ui="modern"][data-look="paper"] .ambient,
-html[data-ui="modern"][data-look="paper"] .m-dots { display: none; }
-/* colorThemes.css also paints accent glows behind the header; the app ground gets the paper's soft light below. */
-html[data-ui="modern"][data-look="paper"][class*="theme-"] .m-dots { background-image: none; }
-
 html[data-ui="modern"][data-look="paper"] .relative-tile-wrapper::before,
 html[data-ui="modern"][data-look="paper"] .relative-tile-wrapper::after { display: none; }
 html[data-ui="modern"][data-look="paper"] .relative-tile-wrapper:hover > :first-child {
@@ -268,7 +263,6 @@ html[data-ui="modern"][data-look="paper"] :is(input, textarea, select):not([data
  */
 
 /* The sidebar stays on the flat tinted desk; the soft light lives only in the main window. */
-html[data-ui="modern"][data-look="paper"] .m-ambient { background-image: none; }
 html[data-ui="modern"][data-look="paper"] main.bg-m-panel::before {
   content: "";
   position: absolute;

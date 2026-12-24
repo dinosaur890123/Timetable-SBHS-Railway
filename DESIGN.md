@@ -33,7 +33,7 @@ selection. It is never decoration on its own.
 ![Settings with the blue accent: only the active nav icon, the selected swatch, the switch and the avatar pick it up](docs/design/02-one-accent.png)
 
 *With the blue accent, colour appears only on the active Settings icon, the selected swatch, the "on" switch, the
-avatar initials and the brand-mark dot. Everything else stays neutral, apart from a faint ambient wash.*
+avatar initials and the brand-mark dot. Everything else stays neutral.*
 
 ### 3. Depth through layers, not lines
 
@@ -89,7 +89,7 @@ component classes. Sources of truth:
 | --- | --- |
 | `client/src/index.css` | Base neutral scale, accent variables, fonts |
 | `client/src/theme/modern.css` | Modern surfaces, typography/radius retuning, focus, scrollbars, tile spotlight |
-| `client/src/theme/colorThemes.css` | Per-accent tinting of neutrals and surfaces (generated), ambient glow |
+| `client/src/theme/colorThemes.css` | Per-accent tinting of neutrals and surfaces (generated) |
 | `client/tailwind.config.js` | Maps the variables to Tailwind (`zinc-*`, `m-*`, `accent`) |
 
 ### Surfaces
@@ -134,7 +134,8 @@ Use the accent for:
 - the current or live item (current period, today)
 - text selection (`bg-accent text-accent-contrast`)
 - primary buttons (`bg-accent text-accent-contrast`)
-- ambient glows (`.m-ambient`, `.m-dots`, tile spotlight), always at ≤ 10% alpha
+- the lit arcs of the [day ring](#ambient-mode)
+- the tile spotlight, at ≤ 10% alpha
 
 Don't use it for large filled regions, body text, or more than one call-to-action per view.
 
@@ -225,7 +226,7 @@ Defined in `client/src/components/modern/ModernShell.jsx`.
 ┌──────────┬─────────────────────────────────────────────┐
 │ Sidebar  │  Topbar (sticky, h-14, panel/80 + blur)     │
 │ w-60     ├─────────────────────────────────────────────┤
-│ on       │  .m-dots header glow                        │
+│ on       │  day ring (Ambient)                         │
 │ m-page   │  Content  (p-4 md:p-8, max-w-7xl)           │
 │          │                                             │
 │ Profile  │  main panel: bg-m-panel, rounded-2xl,       │
@@ -332,14 +333,58 @@ Skeletons use `bg-zinc-900/[0.05] dark:bg-white/[0.06]` with `animate-pulse-subt
 (`.period-start`) and its colour stripe swells (`.period-stripe`), the finished one fades back over 700ms, and the Now
 card's sheen sweeps across as the new class rises in. Opening the app or browsing days never counts as a bell.
 
-**Ambient light** (`components/modern/AmbientLight.jsx`) is the one deliberate exception to "glows stay at 10%
-or less". Three drifting glows follow the time of day, from dawn pinks to midday sky to sunset violets and night
-blues, blending between keyframes. It's noticeable on purpose, at 62% opacity in light mode and 38% in dark, and
-students can turn it off in Settings. The live class's card is likewise washed in its subject colour
-(`.subject-wash`).
+The live class's card is washed in its subject colour (`.subject-wash`). For the ring of grains behind the app, see
+[Ambient mode](#ambient-mode).
 
-Under `prefers-reduced-motion: reduce`, animations and transitions are cut to near zero globally, ambient drift and
+Under `prefers-reduced-motion: reduce`, animations and transitions are cut to near zero globally, the day ring and
 the bell pulse stop entirely, and blurs are dropped. Don't bypass this with inline styles.
+
+---
+
+## Ambient mode
+
+*Settings → Interface → Ambient*, with *Day ring* on. It lives in `client/src/components/ambient/`. It shares the landing
+page's idea but none of its code: the logo is five arcs, and a school day is five periods.
+
+**The rule.** Nothing here is decoration. If a light, a movement or a colour doesn't tell you something about the day,
+it doesn't belong. No gradients, no blurred blobs, no glow for its own sake.
+
+**What it says, without being read:**
+
+| You see | It means |
+| --- | --- |
+| Accent light creeping along one arc | This period, up to now |
+| Arcs that keep some of that light | Periods done. The ring fills over the day |
+| Grains loosening and drifting | Recess, lunch or a free period |
+| One ripple out of an arc | The bell, and only if you were here for it |
+| The whole ring lit for a few seconds | The last bell |
+| A loose, unlit ring | No school today |
+| Warmer or cooler ground and grains | The time of day |
+| Fairy lights in the ring | December, New Year, or the admin's *Festive ambient light* switch |
+
+**Two places to be.** On the home page during school the ring gathers round the countdown (`NowDial` in `Home.jsx`
+marks the spot with `useDialSlot`; size and position are plain CSS in `ambient.css`). Everywhere else it opens out into
+one large fine orbit behind the page. It's the same grains, so changing page is one movement.
+
+**Why it feels calm.**
+
+- It breathes five and a half times a minute, the pace of someone at rest, and only by a few per cent.
+- It steps back while you scroll or type, and is only a trace behind the column you're reading (`data-ambient-words`).
+- The countdown's seconds are quiet and don't roll. A large ticking number is a stressful thing to sit next to.
+- Nothing turns red or speeds up as time runs out.
+- The grains gather with a flourish the first time each day. After that they're just there.
+- The pointer parts them, and pressing empty ground sends a ripple. Neither does anything else.
+
+**It just works.** The words are plain HTML that never waits for the ring. The engine loads on its own after the app. It
+draws at 30 frames a second at rest, 12 when the window isn't focused and none in a hidden tab. A device that can't keep
+up gets fewer grains, then no glow, then a still picture. Without hardware WebGL2 the ring is five plain strokes. With
+`prefers-reduced-motion` nothing moves by itself. In light mode the hour's tint darkens the quiet greys along with the
+ground, so small text on it stays above 4.5:1.
+
+**Files:** `day.js` turns a timetable into five stretches and says how each arc should look; `AmbientDay.jsx` feeds it
+the time, the accent and the hour's light; `dayField.js` places and paces the ring; `renderer.js` and `shaders.js` draw
+it. The ring always has five arcs: a day with fewer classes halves its longest, and one with more lets short neighbours
+share.
 
 ---
 
@@ -430,6 +475,6 @@ preferences. `?look=paper` / `?look=synchron` also sets the choice anywhere else
   to navigation icons, timetable bars, change highlights, controls, and the logo dot. Related accents can share the
   same paper surface tint; the soft light stays on the ground only (fixed, low contrast, never on a sheet or control).
   The primary button keeps its 2px ink-key edge and travel. Text selection uses the paper highlighter.
-- **Depth:** paper on paper. Ambient light, header dots, tile spotlight and the live card's gradient are off. Radii
+- **Depth:** paper on paper. The day ring, tile spotlight and the live card's gradient are off. Radii
   are NoteFlow's (10 / 14 / 18, squircle where supported).
 - **Motion:** press is 1px with no overshoot. The swipe draws once. Everything else is unchanged.

@@ -4,7 +4,8 @@ import { useNowCardPip } from './hooks/useNowCardPip';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
-import AmbientLight, { festiveThemeAt } from './components/modern/AmbientLight';
+import AmbientDay from './components/ambient/AmbientDay';
+import { festiveThemeAt } from './components/ambient/day';
 import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl, normalizeBackgroundWash } from './components/modern/AppBackground';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
@@ -217,6 +218,7 @@ function App() {
     const [colorTheme, setColorTheme] = useState(() => localStorage.getItem('color_theme') || 'navy');
     const [customAccent, setCustomAccent] = useState(() => localStorage.getItem('custom_accent_color') || '#3b82f6');
     const [ambientLight, setAmbientLight] = useState(() => localStorage.getItem('ambient_light') !== 'off');
+    const ambientOn = uiLook !== 'paper' && ambientLight;
     const [background, setBackground] = useState(readBackground);
     const [showClipboardEvents, setShowClipboardEvents] = useState(() => localStorage.getItem('show_clipboard_events') !== 'false');
     const [canvasLinksEnabled, setCanvasLinksEnabled] = useState(() => localStorage.getItem('canvas_links_enabled') !== 'false');
@@ -1388,9 +1390,8 @@ function App() {
         <MotionConfig reducedMotion="user">
         <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} currentYear={completeTimetable?.yearGroup ?? user?.yearGroup} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
-            <div style={background.wash == null ? undefined : { '--main-container-strength': background.wash / 100 }} className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
+            <div style={background.wash == null ? undefined : { '--main-container-strength': background.wash / 100 }} className="app-shell relative isolate flex h-[100dvh] overflow-hidden bg-m-page text-zinc-900 dark:text-zinc-100">
             <AppBackground image={background.image} dim={background.dim} />
-            {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
 
             <main className="app-shell-main relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
@@ -1418,8 +1419,7 @@ function App() {
                         setCurrentView('admin');
                     }}
                 />
-                {ambientLight && <AmbientLight variant="panel" festive={festiveAmbient} />}
-                <div aria-hidden className="pointer-events-none absolute -z-10 inset-x-0 top-14 h-72 m-dots" />
+                {ambientOn && <AmbientDay timetable={railTimetable} festive={festiveAmbient} />}
 
                 <div className="app-scroll-container relative flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
                 {maintenance && ['Admin', 'Insider'].includes(user?.role) && (
@@ -1468,6 +1468,7 @@ function App() {
                         <AnimatePresence mode="wait" initial={false}>
                             <motion.div
                                 key={currentView}
+                                data-ambient-words
                                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
                                 animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, transition: { duration: 0.07, ease: [0.4, 0, 1, 1] } }}
@@ -1493,6 +1494,7 @@ function App() {
                                     isPipOpen={isPipOpen}
                                     canPopout={canPopout}
                                     onOpenPip={openPip}
+                                    dial={ambientOn}
                                     dayNav={timetableViewMode === 'daily' && (
                                         <>
                                         <div className="flex items-center justify-between gap-3 mb-3">
