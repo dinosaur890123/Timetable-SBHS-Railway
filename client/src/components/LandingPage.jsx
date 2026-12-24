@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { ArrowRight, AlertOctagon, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
 import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
 import {
-  angleToTime, clampTime, countSubject, CYCLE, DAY_END, DAY_START, describeTime, formatClock, formatCountdown,
-  OPENING_TIME, periodFill, PERIODS, SUBJECTS, subjectAt, timeToAngle, WEEKDAYS, WEEKS
+  angleToTime, clampTime, DAY_END, DAY_START, describeTime, formatClock, formatCountdown,
+  OPENING_TIME, periodFill, PERIODS, timeToAngle
 } from './landing/sampleDay';
 import './landing/landing.css';
 
@@ -131,11 +131,7 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
-  const [passed, setPassed] = useState(1);
   const [hasDragged, setHasDragged] = useState(false);
-  const [subject, setSubject] = useState('P');
-  const [online, setOnline] = useState(true);
-  const [canReplay, setCanReplay] = useState(false);
   // --lp-t runs 0 to 1 as the page arrives. These are only where it starts, so nothing shows early; the engine keeps
   // both up to date from its first frame. Where nothing animates the page is simply there.
   const [arrival] = useState(() => (prefersReducedMotion() ? { style: { '--lp-t': 1 } } : { style: { '--lp-t': 0 }, 'data-arriving': '' }));
@@ -150,9 +146,8 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const countRef = useRef(null);
   const labelRef = useRef(null);
   const detailRef = useRef(null);
-  const signalRef = useRef(null);
   // What the particles read every frame. Kept out of React state so a frame never costs a render.
-  const day = useRef({ minutes: OPENING_TIME, dragging: false, row: -1, string: -1, online: true, switched: false });
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, string: -1 });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -173,11 +168,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     write(countRef, formatCountdown(left));
     write(labelRef, label);
     write(detailRef, detail);
-    const done = PERIODS.filter(p => minutes >= p.end).length;
-    if (day.current.done !== done) {
-      day.current.done = done;
-      setPassed(done);
-    }
 
     const slider = sliderRef.current;
     if (slider && slider.dataset.clock !== clock) {
@@ -214,10 +204,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
         const live = fill > 0 && fill < 1;
         return { lit: live ? 1 : 0, elapsed: fill, level: live ? 1 : fill >= 1 ? 0.34 : 0.85, gone: PERIODS[i].free ? 0.24 : 0 };
       },
-      rows: (i) => (state.row === i ? { ...looks.ring(i), lit: 1, elapsed: 1.02 } : looks.ring(i)),
-      beads: () => ({ level: 0.62 }),
       strings: (i) => ({ lit: state.string === i ? 1 : 0, level: 0.8 }),
-      signal: (i) => ({ lit: i === 0 ? 1 : 0, elapsed: 1.02, level: 0.95, gone: i > 0 && !state.online ? 1 : 0 }),
       mark: (i) => ({ lit: i === 0 ? 1 : 0, elapsed: 1.02 })
     };
     const scenes = [...root.querySelectorAll('[data-scene]')].map(el => ({
@@ -247,7 +234,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
       }
     });
     fieldRef.current = field;
-    setCanReplay(field.animated);
     showTime();
 
     const ticking = reducedMotion ? setInterval(() => { if (!state.dragging) moveTo(state.minutes + 1 / 60); }, 1000) : 0;
@@ -257,31 +243,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
       fieldRef.current = null;
     };
   }, [moveTo, showTime]);
-
-  useEffect(() => {
-    fieldRef.current?.setBeads((dayIndex, period) => subjectAt(dayIndex, period) === subject);
-  }, [subject]);
-
-  useEffect(() => {
-    day.current.online = online;
-    fieldRef.current?.refresh();
-  }, [online]);
-
-  // The first time the Wi-Fi scene is on screen it drops out by itself. After that it's the visitor's switch.
-  useEffect(() => {
-    let timer;
-    const observer = new IntersectionObserver(([entry]) => {
-      clearTimeout(timer);
-      if (!entry.isIntersecting || day.current.switched) return;
-      timer = setTimeout(() => {
-        if (day.current.switched) return;
-        day.current.switched = true;
-        setOnline(false);
-      }, 1500);
-    }, { threshold: 0.8 });
-    observer.observe(signalRef.current);
-    return () => { clearTimeout(timer); observer.disconnect(); };
-  }, []);
 
   const pointerAngle = (event) => {
     const box = dialRef.current.getBoundingClientRect();
@@ -319,19 +280,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     moveTo(next);
   };
 
-  const pickFromGrid = (event) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const dayIndex = Math.floor((event.clientX - box.left) / box.width * CYCLE.length);
-    const period = Math.floor((event.clientY - box.top) / box.height * 5);
-    const found = subjectAt(dayIndex, period);
-    if (found) setSubject(found);
-  };
-
-  const replayIntro = () => {
-    if (!fieldRef.current?.replay()) return;
-    window.scrollTo(0, 0);
-  };
-
   const hoverRow = (key, i) => ({
     onPointerEnter: () => { day.current[key] = i; fieldRef.current?.strum(i, key === 'string' ? 12 : 4); fieldRef.current?.refresh(); },
     onPointerLeave: () => { day.current[key] = -1; fieldRef.current?.refresh(); }
@@ -366,12 +314,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
               <StagingBadge />
             </button>
             <div className="lp-header__action">
-              {canReplay && (
-                <button onClick={replayIntro} className="lp-in lp-replay min-h-[44px] text-[13px]" style={{ '--at': 0.78 }}>
-                  <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
-                  Replay intro
-                </button>
-              )}
               <button onClick={performLogin} className="lp-header__signin min-h-[44px] text-[15px] font-medium">Sign in</button>
             </div>
           </div>
@@ -380,9 +322,9 @@ const LandingPage = ({ authError, clearAuthError }) => {
         <main>
           <section data-scene="ring" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-7 pb-8 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-16">
             <div className="order-2 lg:order-1">
-              <h1 data-words className="lp-type lp-h1">Your school day, in sync.</h1>
+              <h1 data-words className="lp-type lp-h1">Synchron.</h1>
               <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--at': 0.4 }}>
-                Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High.
+                Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
               </p>
               <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
                 <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
@@ -411,68 +353,15 @@ const LandingPage = ({ authError, clearAuthError }) => {
                 className="lp-dial__slider"
               />
               <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
-              <div className="lp-dial__face" aria-hidden="true">
+              <div className="lp-dial__face" hidden aria-hidden="true">
                 <div className="lp-in text-[15px] font-medium lg:text-[17px]">
                   <span ref={labelRef}>Period 2</span>
                   <span className="lp-soft tabular-nums"> at <span ref={clockRef}>10:41</span></span>
                 </div>
-                <div className="lp-dial__count my-2 lg:my-3"><span ref={countRef} data-words className="lp-type">23:48</span></div>
+                <div className="lp-dial__count my-2 lg:my-3"><span ref={countRef} className="lp-type">23:48</span></div>
                 <div ref={detailRef} className="lp-in text-[15px] lg:text-[17px]">Physics, room 501</div>
                 <div className="lp-in lp-dial__hint lp-soft mt-2 text-[13px] lg:mt-3">{hasDragged ? 'Sample day' : 'Sample day. Drag the ring.'}</div>
               </div>
-            </div>
-          </section>
-
-          <section data-scene="rows" className="lp-wrap flex min-h-[100dvh] flex-col justify-center gap-10 pb-12 pt-24 lg:gap-14">
-            <div className="grid items-end gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-              <h2 className="lp-h2">Unroll it and you’ve got your timetable.</h2>
-              <p className="lp-lead">
-                Every period with its time, room and teacher. Room changes and substitutes are marked, and the class you’re in counts down to the bell.
-              </p>
-            </div>
-            <ol className="grid gap-7 lg:gap-8">
-              {PERIODS.map((period, i) => (
-                <li key={period.start} className="lp-row" data-past={i < passed ? '' : undefined} {...hoverRow('row', i)}>
-                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[15px] lg:text-[17px]">
-                    <span className="lp-soft w-[3.2rem] tabular-nums">{formatClock(period.start)}</span>
-                    <h3 className="text-xl font-medium lg:text-2xl">{period.name}</h3>
-                    {!period.free && (
-                      <span className="lp-soft ml-auto text-right">
-                        {period.note && <span className="lp-blue mr-3">{period.note}</span>}
-                        Room {period.room}<span className="hidden sm:inline">, {period.teacher}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div data-slot className="lp-row__bar" />
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section data-scene="beads" className="lp-wrap flex min-h-[100dvh] flex-col justify-center gap-8 pb-12 pt-24 lg:gap-10">
-            <div className="grid items-end gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-              <h2 className="lp-h2">Zoom out for the whole cycle.</h2>
-              <p className="lp-lead">All fifteen days across weeks A, B and C. Pick a class and every time it comes up lights up.</p>
-            </div>
-            <div className="lp-cycle">
-              <div className="lp-soft lp-cycle__periods text-[13px] tabular-nums" aria-hidden="true">
-                {PERIODS.map((_, i) => <span key={i}>{i + 1}</span>)}
-              </div>
-              <div data-slot className="lp-cycle__grid" aria-hidden="true" onPointerMove={pickFromGrid} onPointerDown={pickFromGrid} />
-              <div className="lp-soft lp-cycle__days text-[13px]" aria-hidden="true">
-                {WEEKS.map(week => WEEKDAYS.map(weekday => (
-                  <span key={week + weekday}>
-                    <span className="hidden md:inline">{weekday} {week}</span>
-                    <span className="md:hidden">{weekday[0]}</span>
-                  </span>
-                )))}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-0 lg:gap-x-8" role="group" aria-label="Classes in the sample cycle">
-              {SUBJECTS.map(({ id, name }) => (
-                <button key={id} className="lp-subject" aria-pressed={subject === id} onClick={() => setSubject(id)}>{name}</button>
-              ))}
-              <p className="lp-soft ml-auto text-[15px] tabular-nums lg:text-[17px]" aria-live="polite">{countSubject(subject)} periods a cycle</p>
             </div>
           </section>
 
@@ -487,25 +376,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section ref={signalRef} data-scene="signal" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-12 py-24 lg:grid-cols-2">
-            <div className="order-2 lg:order-1">
-              <h2 className="lp-h2">Still here when the Wi‑Fi isn’t.</h2>
-              <p className="lp-lead mt-5 lg:mt-7">
-                Your timetable is saved on your device whenever it syncs, so it opens without a signal. Install Synchron and it sits with your other apps.
-              </p>
-              <button
-                role="switch"
-                aria-checked={online}
-                onClick={() => { day.current.switched = true; setOnline(value => !value); }}
-                className="lp-switch mt-7 lg:mt-9"
-              >
-                <span className="lp-switch__track" />
-                <span>Wi‑Fi<span className="lp-soft font-normal">{online ? ' is on. Synced.' : ' is off. Showing your saved timetable.'}</span></span>
-              </button>
-            </div>
-            <div data-slot className="lp-signal order-1 justify-self-center lg:order-2 lg:justify-self-end" />
           </section>
 
           <section data-scene="mark" className="grid min-h-[100dvh] place-items-center px-5 pb-6 pt-20">
