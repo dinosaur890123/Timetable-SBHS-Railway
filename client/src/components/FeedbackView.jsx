@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Bug, Lightbulb, Mail, Send, MessageSquare, CheckCircle2, Paperclip, X } from 'lucide-react';
 import { fetchMyFeedback, submitFeedback } from '../services/feedbackApi';
+import { RING_ARCS } from './SynchronLoader';
 import './privacy-view.css';
 
 const categoryOptions = [
@@ -48,12 +49,26 @@ const buttonPrimary = 'inline-flex items-center justify-center gap-2 px-4 py-2 r
 const buttonQuiet = 'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-white/[0.03] text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-white/[0.06] transition-colors';
 
 const feedbackStatus = (status) => {
-  if (status === 'implemented' || status === 'resolved') return { label: 'Implemented', ring: 'border-emerald-500' };
-  if (status === 'rejected') return { label: 'Rejected', ring: 'border-red-500' };
-  if (status === 'considering' || status === 'open') return { label: 'Under consideration', ring: 'border-amber-400' };
-  if (status === 'archived') return { label: 'Archived', ring: 'border-zinc-400' };
-  return { label: 'Received', ring: 'border-zinc-400' };
+  if (status === 'implemented' || status === 'resolved') return { label: 'Implemented', filled: 5, stroke: 'stroke-emerald-500' };
+  if (status === 'rejected') return { label: 'Bookmarked', filled: 2, stroke: 'stroke-zinc-500 dark:stroke-zinc-400' };
+  if (status === 'considering' || status === 'open') return { label: 'Under consideration', filled: 3, stroke: 'stroke-amber-400' };
+  if (status === 'archived') return { label: 'Archived', filled: 0, stroke: 'stroke-zinc-400' };
+  return { label: 'Received', filled: 1, stroke: 'stroke-zinc-500 dark:stroke-zinc-400' };
 };
+
+const StatusRing = ({ filled, stroke, size = 18 }) => (
+  <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
+    <g fill="none" strokeLinecap="round" strokeWidth="4.6">
+      {RING_ARCS.map((d, i) => (
+        <path
+          key={i}
+          d={d}
+          className={i < filled ? stroke : 'stroke-zinc-900/15 dark:stroke-white/15'}
+        />
+      ))}
+    </g>
+  </svg>
+);
 
 const FEEDBACK_DRAFT_KEY = 'synchron_feedback_draft';
 const MAX_FEEDBACK_ATTACHMENT_FILE_BYTES = 2 * 1024 * 1024;
@@ -177,7 +192,7 @@ const FeedbackView = ({ onBack }) => {
                     <p className="mt-1 text-xs text-zinc-500">{entry.ticketNumber} | Submitted {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : 'date unavailable'}</p>
                   </div>
                   <span className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 shrink-0">
-                    <span className={`w-2.5 h-2.5 rounded-full border-2 ${status.ring}`} aria-hidden="true" />
+                    <StatusRing filled={status.filled} stroke={status.stroke} />
                     {status.label}
                   </span>
                 </div>
