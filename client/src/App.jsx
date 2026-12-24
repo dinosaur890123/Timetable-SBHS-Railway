@@ -4,6 +4,8 @@ import { useNowCardPip } from './hooks/useNowCardPip';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
+import { LoadingHold } from './components/loader/LoadingCurtain';
+import SyncMark from './components/loader/SyncMark';
 import AmbientDay from './components/ambient/AmbientDay';
 import { festiveThemeAt } from './components/ambient/day';
 import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl, normalizeBackgroundWash } from './components/modern/AppBackground';
@@ -1343,17 +1345,10 @@ function App() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-white dark:bg-zinc-950 flex items-center justify-center transition-colors">
-                <div className="flex flex-col items-center gap-4 px-6 text-center">
-                    <div className="w-10 h-10 border-4 border-accent/25 border-t-accent rounded-full animate-spin"></div>
-                    <p className="text-zinc-600 dark:text-zinc-300 text-sm">Loading Synchron...</p>
-                    {authInProgress && (
-                        <p className="max-w-sm text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                            If your browser asks for local network access, choose <span className="font-medium text-zinc-800 dark:text-zinc-200">Allow</span> so Synchron can finish signing you in.
-                        </p>
-                    )}
-                </div>
-            </div>
+            <LoadingHold
+                message={authInProgress ? 'Signing you in' : undefined}
+                hint={authInProgress ? 'If your browser asks for local network access, choose Allow so Synchron can finish signing you in.' : undefined}
+            />
         );
     }
 
@@ -1372,11 +1367,8 @@ function App() {
     if (!user) {
         return (
             <div className="transition-colors bg-m-page">
-                <Suspense fallback={
-                    <div className="min-h-screen flex items-center justify-center bg-m-page">
-                        <div className="w-6 h-6 border-2 border-accent/25 border-t-accent rounded-full animate-spin"></div>
-                    </div>
-                }>
+                {/* The page makes its own entrance, so the loading screen only steps in when the connection is slow. */}
+                <Suspense fallback={<LoadingHold wait={900} />}>
                     <LandingPage
                         authError={authError}
                         clearAuthError={() => setAuthError(null)}
@@ -1475,9 +1467,8 @@ function App() {
                                 transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
                             >
                             <Suspense fallback={
-                                <div className="flex flex-col items-center justify-center p-12 gap-4">
-                                    <div className="w-8 h-8 border-4 border-accent/25 border-t-accent rounded-full animate-spin"></div>
-                                    <p className="text-zinc-400 text-xs">Loading view...</p>
+                                <div role="status" aria-label="Loading" className="grid place-items-center p-12 text-zinc-500 dark:text-zinc-400">
+                                    <SyncMark />
                                 </div>
                             }>
                             {currentView === 'home' && (

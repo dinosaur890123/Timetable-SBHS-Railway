@@ -1,5 +1,6 @@
 import { createGrainRenderer, createPlainRenderer } from './renderer';
 import { visibleDialSlot, watchDialSlots } from './dialSlot';
+import { isCurtainUp } from '../loader/curtain';
 
 const FIVE = [0, 1, 2, 3, 4];
 const ARCS = FIVE.map(i => (36 + 72 * i) * Math.PI / 180);
@@ -103,7 +104,7 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
         let el = document.querySelector('[data-ambient-words]');
         while (el?.childElementCount === 1) el = el.firstElementChild;
         let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-        for (const child of el?.children || []) {
+        for (const child of el?.childElementCount ? el.children : [el].filter(Boolean)) {
             const r = child.getBoundingClientRect();
             if (!r.width || !r.height) continue;
             left = Math.min(left, r.left);
@@ -163,7 +164,7 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
         fairy = approach(fairy, targets.fairy, 1.2 * rate, dt || 0.016);
         targets.neutral.forEach((v, n) => { colours.neutral[n] = approach(colours.neutral[n], v, 3 * rate, dt || 0.016); });
 
-        gather = Math.min(1, gather + dt / GATHER_SECONDS);
+        if (!isCurtainUp()) gather = Math.min(1, gather + dt / GATHER_SECONDS);
         seen = Math.min(1, seen + dt / 0.9);
         quiet = approach(quiet, now < quietUntil && !still ? 1 : 0, now < quietUntil ? 4 : 0.7, dt);
         if (!still) flow += dt * 0.0035;

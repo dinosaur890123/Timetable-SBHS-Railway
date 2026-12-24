@@ -344,7 +344,7 @@ the bell pulse stop entirely, and blurs are dropped. Don't bypass this with inli
 ## Ambient mode
 
 *Settings → Interface → Ambient*, with *Day ring* on. It lives in `client/src/components/ambient/`. It shares the landing
-page's idea but none of its code: the logo is five arcs, and a school day is five periods.
+page's idea but not its engine: the logo is five arcs, and a school day is five periods.
 
 **The rule.** Nothing here is decoration. If a light, a movement or a colour doesn't tell you something about the day,
 it doesn't belong. No gradients, no blurred blobs, no glow for its own sake.
@@ -388,54 +388,67 @@ share.
 
 ---
 
+## Loading
+
+`client/src/components/loader/`. The idea is the name: five arcs, each a comet on an orbit of its own, all out of step.
+They fall into place one after another, the blue one last, and for a moment the logo is in sync. Then they drift apart
+and it goes round again.
+
+- **The loading screen** (`LoadingCurtain`, one of them, beside the app in `main.jsx`) is for when there's nothing to show
+  yet, mainly signing in. Put `<LoadingHold>` where something is loading. If that takes longer than `wait` milliseconds
+  the screen goes up. When it unmounts, the arcs come together and the ring opens, and you go through it onto whatever
+  took its place.
+- **The small mark** (`SyncMark`) is for inside a page. It takes the text colour around it, with the accent on one arc.
+  Use it instead of a spinner for a page or panel. Buttons keep their own small icons.
+
+**Keep:** it never makes anyone wait. It doesn't appear for quick loads, just fades if it was barely seen, and takes under
+two seconds to leave, with the page usable from the moment the ring starts to open. Anything that makes an entrance waits
+for it with `isCurtainUp`. Without WebGL2 it's the small mark, larger. With `prefers-reduced-motion` the ring stays put and
+a light goes round it.
+
+`orbits.js` is the choreography, as numbers, and both versions draw from it. To change the timing, change it there.
+
+---
+
 ## Landing page
 
-`client/src/components/LandingPage.jsx` is what signed-out visitors see. It's its own small world: it scrolls as an
-ordinary document, ignores the visitor's theme, and uses three colours, all from the logo: cream `#F4EBDA`, ink
-`#0A0A0C` / `#18181B` and the one blue arc `#1E8FE1`. Don't add a fourth.
+`client/src/components/LandingPage.jsx` is what signed-out visitors see. It's one screen and nothing else: a headline, a
+button and the ring. It ignores the visitor's theme and uses three colours, all from the logo: cream `#F4EBDA`, ink
+`#0A0A0C` and the one blue arc `#1E8FE1`. Don't add a fourth.
 
-**The idea.** The logo is five arcs with one lit, and a school day is five periods with one live. So the page is one
-set of particles in five groups that keep changing job as you scroll:
-
-| Scene | The five arcs become | What you can do |
-| --- | --- | --- |
-| `ring` | The day as a dial, with the live period lit up to now | Drag it (or use the arrow, Page and Home/End keys) to move through the day. Each bell sends out a ripple |
-| `rows` | The timetable, unrolled | Point at a row to light it |
-| `beads` | Five periods by the fifteen days of the cycle | Pick a class to light every time it comes up |
-| `strings` | The rules between five features | Run the pointer across them and they pluck |
-| `signal` | A Wi-Fi symbol | Switch it off. The arcs go, the saved dot stays |
-| `mark` | The logo, cream and ink swapped | Sign in |
-
-Pointing at a sign-in button lights the whole ring.
+**The idea.** The logo is five arcs with one lit, and a school day is five periods with one live. So the ring is a day as a
+dial, with the live period lit up to now. Drag it (or use the arrow, Page and Home/End keys) to move through the day. Each
+bell sends out a ripple. Pointing at the sign-in button lights the whole ring.
 
 **Arriving.** The page opens on a field of dots over the whole screen, near and far. In one movement of about two seconds
 they wind in and build the ring clockwise, each glowing as it lands. The headline and the countdown come out of the same
 dots: they land as letters, then harden into the real text from left to right. Smaller words come into focus. Nothing
-slides, and there's no black hold and no separate acts. *Replay intro*, in the header while the first screen is showing,
-runs it backwards and then again. With reduced motion everything is simply in place. A script in `index.html` keeps the
+slides, and there's no black hold and no separate acts. *Replay intro*, in the header, runs it backwards and
+then again. With reduced motion everything is simply in place. A script in `index.html` keeps the
 first paint dark until it starts, so the words don't show, vanish and come back.
 
 All of it follows one number, `--lp-t`, which the engine moves from 0 to 1. Give an element `lp-in` and a `--at` (when it
 starts) to bring it into focus, or `lp-type` and `data-words` to have dots spell it out. The real text is in the page the
 whole time.
 
+If the page itself was slow to load, the loading screen's ring opens onto the field of dots, and the page builds from there.
+
 **How it works** (`client/src/components/landing/`):
 
-- `shaders.js`: WebGL2, no library. Every group is a *capsule*: centre, length, thickness, rotation and curvature, plus
-  how far it has split into beads. Morphing only blends those numbers, which is why the ring really unrolls.
+- `shaders.js`: WebGL2, no library. Every arc is a *capsule*: centre, length, thickness, rotation and curvature.
 - `dotType.js`: finds where the dots go to spell a word, by drawing it to a scratch canvas exactly where the browser set it.
-- `renderer.js`: draws the particles as light into a high-range buffer, spreads it into a glow, then develops the two
-  together so highlights roll off instead of clipping. Devices that can't do that, or can't keep up, skip the glow.
-- `ringField.js`: the engine. A section says which shape it wants with `data-scene`, and its `data-slot` elements say
-  where that shape goes. Slots are measured with `getBoundingClientRect` every frame, so layout stays in the markup and
-  survives the `--ui-scale` zoom. To move or resize a shape, change its slot's CSS.
-- `sampleDay.js`: the made-up day and cycle. The page labels it as a sample; never pass it off as live.
+- `renderer.js`: draws the particles as light. `../dots/darkroom.js`, shared with the loading screen, spreads that into a
+  glow and develops the two together so highlights roll off instead of clipping. Devices that can't do that, or can't keep
+  up, skip the glow.
+- `ringField.js`: the engine. It measures the dial with `getBoundingClientRect` every frame, so layout stays in the markup
+  and survives the `--ui-scale` zoom. To move or resize the ring, change `.lp-dial`.
+- `sampleDay.js`: the made-up day. The page labels it as a sample; never pass it off as live.
 - Per-frame values are written through refs, not React state.
 
 **Keep:** text is plain HTML that's readable before anything loads. Devices that can't keep up draw fewer particles.
-Without WebGL2 the shapes are drawn flat. With `prefers-reduced-motion` nothing drifts, morphs or ripples, and shapes
-switch in one step. The first screen is repeated in `index.html` (`#seo-shell`) so there's no jump when the app boots, so
-change both together. Only show features the app has.
+Without WebGL2 the ring is drawn flat. With `prefers-reduced-motion` nothing drifts or ripples. The page fits one screen
+without scrolling except on very small phones. It's repeated in `index.html` (`#seo-shell`) so there's no jump when the app
+boots, so change both together. Only show features the app has.
 
 ## Voice
 
