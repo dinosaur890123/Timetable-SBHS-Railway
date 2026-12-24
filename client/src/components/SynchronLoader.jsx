@@ -25,7 +25,7 @@ const SynchronLoader = ({ size = 48, className = '', decorative = false }) => (
         <g
           key={i}
           className="synchron-loader__pulse"
-          style={{ animationDelay: `${-(5 - i) * 0.36}s` }}
+          style={{ animationDelay: `${-(5 - i) * 0.22}s` }}
         >
           <path d={d} strokeWidth="7.4" className="synchron-loader__glow" />
           <path d={d} strokeWidth="4.6" className="synchron-loader__arc" />

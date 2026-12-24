@@ -303,7 +303,7 @@ html:not([class*="theme-"]).dark .change-highlight {
 .synchron-loader__pulse {
   opacity: 0;
   will-change: opacity;
-  animation: synchron-arc-trail 1.8s linear infinite;
+  animation: synchron-arc-trail 1.1s linear infinite;
 }
 @keyframes synchron-arc-trail {
   0% {
