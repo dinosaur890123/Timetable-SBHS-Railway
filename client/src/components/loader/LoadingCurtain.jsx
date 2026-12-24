@@ -69,7 +69,13 @@ const Curtain = ({ hold, leaving, onGone }) => {
     }, [leaving, onGone]);
 
     return (
-        <div ref={rootRef} className="curtain dark" data-fading={fading ? '' : undefined} data-leaving={leaving ? '' : undefined}>
+        <div
+            ref={rootRef}
+            className="curtain dark"
+            data-instant={hold.wait === 0 ? '' : undefined}
+            data-fading={fading ? '' : undefined}
+            data-leaving={leaving ? '' : undefined}
+        >
             <div ref={hostRef} className="curtain__field" aria-hidden="true" />
             {plain && <SynchronLoader size={120} decorative className="curtain__mark" />}
             <div role="status" className="curtain__words">
@@ -97,12 +103,14 @@ const LoadingCurtain = () => {
                 // One thing often hands over to another, so make sure nobody else needs it first.
                 timer = setTimeout(() => { if (!currentHold()) setLeaving(true); }, 40);
             } else if (next) {
-                timer = setTimeout(() => {
+                const show = () => {
                     shown.current = true;
                     setCurtainUp(true);
                     setLeaving(false);
                     setHold(currentHold());
-                }, next.wait);
+                };
+                if (next.wait <= 0) show();
+                else timer = setTimeout(show, next.wait);
             }
         };
         settleRef.current = settle;

@@ -263,7 +263,8 @@ function App() {
     });
     const [loading, setLoading] = useState(() => {
         try {
-            if (isAuthenticated() && localStorage.getItem('cached_user')) {
+            const isAuthCallback = /[?&](code|error)=/.test(window.location.search);
+            if (!isAuthCallback && isAuthenticated() && localStorage.getItem('cached_user')) {
                 return false;
             }
         } catch { }
@@ -1346,6 +1347,7 @@ function App() {
     if (loading) {
         return (
             <LoadingHold
+                wait={0}
                 message={authInProgress ? 'Signing you in' : undefined}
                 hint={authInProgress ? 'If your browser asks for local network access, choose Allow so Synchron can finish signing you in.' : undefined}
             />
