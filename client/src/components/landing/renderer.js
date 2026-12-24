@@ -279,6 +279,7 @@ export const createFlatRenderer = (canvas) => {
         draw({ width, height, dpr, ground, t, from, to, state, beads, paper, tree }) {
             const e = ease(t);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.globalAlpha = 1;
             ctx.fillStyle = colour(ground, 1);
             ctx.fillRect(0, 0, width, height);
             if (tree.up > 0) {
