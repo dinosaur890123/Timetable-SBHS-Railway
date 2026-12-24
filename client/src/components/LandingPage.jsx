@@ -5,7 +5,7 @@ import { performLogin, getOauthConfig } from '../services/api';
 import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
 import {
-  angleToTime, clampTime, DAY_END, DAY_START, describeTime, formatClock, formatCountdown,
+  angleToTime, clampTime, DAY_END, DAY_START, describeTime,
   OPENING_TIME, periodFill, PERIODS, timeToAngle
 } from './landing/sampleDay';
 import './landing/landing.css';
@@ -131,7 +131,6 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
-  const [hasDragged, setHasDragged] = useState(false);
   // --lp-t runs 0 to 1 as the page arrives. These are only where it starts, so nothing shows early; the engine keeps
   // both up to date from its first frame. Where nothing animates the page is simply there.
   const [arrival] = useState(() => (prefersReducedMotion() ? { style: { '--lp-t': 1 } } : { style: { '--lp-t': 0 }, 'data-arriving': '' }));
@@ -142,10 +141,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const dialRef = useRef(null);
   const sliderRef = useRef(null);
   const knobRef = useRef(null);
-  const clockRef = useRef(null);
-  const countRef = useRef(null);
   const labelRef = useRef(null);
-  const detailRef = useRef(null);
   // What the particles read every frame. Kept out of React state so a frame never costs a render.
   const day = useRef({ minutes: OPENING_TIME, dragging: false, string: -1 });
 
@@ -162,20 +158,21 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const showTime = useCallback(() => {
     const { minutes } = day.current;
     const { label, detail, left } = describeTime(minutes);
-    const write = (ref, text) => { if (ref.current && ref.current.textContent !== text) ref.current.textContent = text; };
-    const clock = formatClock(minutes);
-    write(clockRef, clock);
-    write(countRef, formatCountdown(left));
-    write(labelRef, label);
-    write(detailRef, detail);
+    const angle = timeToAngle(minutes);
+    const periodNumber = Math.min(PERIODS.length, Math.max(1, Math.floor(angle / (360 / PERIODS.length)) + 1));
+    const periodLabel = `Period ${periodNumber}`;
+    if (labelRef.current && labelRef.current.textContent !== periodLabel) {
+      labelRef.current.textContent = periodLabel;
+    }
 
     const slider = sliderRef.current;
-    if (slider && slider.dataset.clock !== clock) {
-      slider.dataset.clock = clock;
-      slider.setAttribute('aria-valuenow', String(Math.floor(minutes)));
-      slider.setAttribute('aria-valuetext', `${clock}, ${label}. ${detail}.${left > 0 ? ` ${Math.ceil(left)} minutes to the bell.` : ''}`);
+    const valueKey = `${Math.floor(minutes)}`;
+    if (slider && slider.dataset.valueKey !== valueKey) {
+      slider.dataset.valueKey = valueKey;
+      slider.setAttribute('aria-valuenow', valueKey);
+      slider.setAttribute('aria-valuetext', `${periodLabel}, ${label}. ${detail}.${left > 0 ? ` ${Math.ceil(left)} minutes to the bell.` : ''}`);
     }
-    const point = fieldRef.current?.ringPoint(timeToAngle(minutes));
+    const point = fieldRef.current?.ringPoint(angle);
     if (point && knobRef.current) {
       knobRef.current.style.left = `${point.localX / point.width * 100}%`;
       knobRef.current.style.top = `${point.localY / point.width * 100}%`;
@@ -254,7 +251,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     Object.assign(day.current, { dragging: true, angle: pointerAngle(event) });
-    setHasDragged(true);
     moveTo(angleToTime(day.current.angle));
   };
   const drag = (event) => {
@@ -276,7 +272,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    setHasDragged(true);
     moveTo(next);
   };
 
@@ -353,20 +348,16 @@ const LandingPage = ({ authError, clearAuthError }) => {
                 className="lp-dial__slider"
               />
               <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
-              <div className="lp-dial__face" hidden aria-hidden="true">
-                <div className="lp-in text-[15px] font-medium lg:text-[17px]">
-                  <span ref={labelRef}>Period 2</span>
-                  <span className="lp-soft tabular-nums"> at <span ref={clockRef}>10:41</span></span>
+              <div className="lp-dial__face" aria-hidden="true">
+                <div className="lp-dial__period">
+                  <span ref={labelRef} data-words className="lp-type">Period 2</span>
                 </div>
-                <div className="lp-dial__count my-2 lg:my-3"><span ref={countRef} className="lp-type">23:48</span></div>
-                <div ref={detailRef} className="lp-in text-[15px] lg:text-[17px]">Physics, room 501</div>
-                <div className="lp-in lp-dial__hint lp-soft mt-2 text-[13px] lg:mt-3">{hasDragged ? 'Sample day' : 'Sample day. Drag the ring.'}</div>
               </div>
             </div>
           </section>
 
           <section data-scene="strings" className="lp-wrap flex min-h-[100dvh] flex-col justify-center gap-6 pb-12 pt-24 lg:gap-8">
-            <h2 className="lp-h2 max-w-[14ch]">And everything around it.</h2>
+            <h2 className="lp-h2 max-w-[14ch]">What else?</h2>
             <ul>
               {AROUND_SCHOOL.map((item, i) => (
                 <li key={item.name} className="lp-string" {...hoverRow('string', i)}>

@@ -113,18 +113,16 @@ html[data-ui="modern"] .lp :is(a, button, [role="slider"]):focus-visible { outli
   pointer-events: none;
 }
 .lp-dial__face { position: absolute; inset: 18%; display: grid; place-content: center; text-align: center; pointer-events: none; }
-.lp-dial__face[hidden] { display: none; }
-.lp-dial__count {
-  font-size: clamp(3.5rem, 8.4vw, 8rem);
+.lp-dial__period {
+  font-size: clamp(2.25rem, 4.8vw, 4.5rem);
   font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.06em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
 }
 @media (max-width: 1023px) {
   .lp-dial { width: min(88vw, calc(var(--lp-vh) * 0.46)); }
-  .lp-dial__count { font-size: clamp(3rem, calc(var(--lp-vh) * 0.09), 6rem); }
-  .lp-dial__hint { max-width: 7.5rem; margin-inline: auto; line-height: 1.35; }
+  .lp-dial__period { font-size: clamp(1.75rem, calc(var(--lp-vh) * 0.06), 3.25rem); }
 }
 
 /* The five strings */
