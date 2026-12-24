@@ -1345,9 +1345,10 @@ function App() {
     }, []);
 
     if (loading) {
+        const isAuthReturn = authInProgress || /[?&](code|error)=/.test(window.location.search);
         return (
             <LoadingHold
-                wait={0}
+                wait={isAuthReturn ? 0 : 150}
                 message={authInProgress ? 'Signing you in' : undefined}
                 hint={authInProgress ? 'If your browser asks for local network access, choose Allow so Synchron can finish signing you in.' : undefined}
             />
