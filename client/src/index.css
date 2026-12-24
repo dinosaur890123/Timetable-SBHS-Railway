@@ -301,6 +301,9 @@ html:not([class*="theme-"]).dark .change-highlight {
   stroke: var(--sl-ink);
   stroke-opacity: var(--sl-ink-opacity);
 }
+.synchron-loader__dot {
+  fill: var(--sl-ink);
+}
 .synchron-loader__bloom {
   stroke: var(--sl-bloom);
   stroke-opacity: var(--sl-bloom-o);
@@ -319,26 +322,26 @@ html:not([class*="theme-"]).dark .change-highlight {
 .synchron-loader__pulse {
   opacity: 0;
   will-change: opacity;
-  animation: synchron-arc-trail 0.7s linear infinite;
+  animation: synchron-arc-trail 1.2s linear infinite;
 }
 @keyframes synchron-arc-trail {
   0% {
     opacity: 0;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  5% {
+  20% {
     opacity: 1;
-    animation-timing-function: linear;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  18% {
-    opacity: 0.88;
+  38% {
+    opacity: 0.72;
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
-  32% {
-    opacity: 0.28;
+  65% {
+    opacity: 0.18;
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
-  54%, 100% {
+  88%, 100% {
     opacity: 0;
   }
 }

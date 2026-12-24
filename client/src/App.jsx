@@ -1342,12 +1342,12 @@ function App() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#f4ebda] dark:bg-[#0a0a0c] flex items-center justify-center transition-colors">
+            <div className="min-h-screen bg-white dark:bg-zinc-950 flex items-center justify-center transition-colors">
                 <div className="flex flex-col items-center gap-4 px-6 text-center">
                     <SynchronLoader size={56} />
                     {authInProgress && (
-                        <p className="max-w-sm text-xs leading-relaxed text-zinc-700 dark:text-[#f4ebda]/70">
-                            If your browser asks for local network access, choose <span className="font-medium text-zinc-900 dark:text-[#f4ebda]">Allow</span> so Synchron can finish signing you in.
+                        <p className="max-w-sm text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            If your browser asks for local network access, choose <span className="font-medium text-zinc-800 dark:text-zinc-200">Allow</span> so Synchron can finish signing you in.
                         </p>
                     )}
                 </div>

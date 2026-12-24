@@ -143,7 +143,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const knobRef = useRef(null);
   const labelRef = useRef(null);
   // What the particles read every frame. Kept out of React state so a frame never costs a render.
-  const day = useRef({ minutes: OPENING_TIME, dragging: false, string: -1 });
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, string: -1, charged: false });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -161,8 +161,9 @@ const LandingPage = ({ authError, clearAuthError }) => {
     const angle = timeToAngle(minutes);
     const periodNumber = Math.min(PERIODS.length, Math.max(1, Math.floor(angle / (360 / PERIODS.length)) + 1));
     const periodLabel = `Period ${periodNumber}`;
-    if (labelRef.current && labelRef.current.textContent !== periodLabel) {
-      labelRef.current.textContent = periodLabel;
+    const centreText = day.current.charged ? 'Welcome!' : periodLabel;
+    if (labelRef.current && labelRef.current.textContent !== centreText) {
+      labelRef.current.textContent = centreText;
     }
 
     const slider = sliderRef.current;
@@ -279,11 +280,16 @@ const LandingPage = ({ authError, clearAuthError }) => {
     onPointerEnter: () => { day.current[key] = i; fieldRef.current?.strum(i, key === 'string' ? 12 : 4); fieldRef.current?.refresh(); },
     onPointerLeave: () => { day.current[key] = -1; fieldRef.current?.refresh(); }
   });
+  const setCharge = (on) => {
+    day.current.charged = on;
+    fieldRef.current?.setCharge(on);
+    showTime();
+  };
   const chargeProps = {
-    onPointerEnter: () => fieldRef.current?.setCharge(true),
-    onPointerLeave: () => fieldRef.current?.setCharge(false),
-    onFocus: () => fieldRef.current?.setCharge(true),
-    onBlur: () => fieldRef.current?.setCharge(false)
+    onPointerEnter: () => setCharge(true),
+    onPointerLeave: () => setCharge(false),
+    onFocus: () => setCharge(true),
+    onBlur: () => setCharge(false)
   };
 
   return (

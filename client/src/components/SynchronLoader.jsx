@@ -24,7 +24,7 @@ const SynchronLoader = ({ size = 48, className = '' }) => (
         <g
           key={i}
           className="synchron-loader__pulse"
-          style={{ animationDelay: `${-(5 - i) * 0.14}s` }}
+          style={{ animationDelay: `${-(5 - i) * 0.24}s` }}
         >
           <path d={d} strokeWidth="12" className="synchron-loader__bloom" />
           <path d={d} strokeWidth="7.4" className="synchron-loader__glow" />
@@ -33,6 +33,7 @@ const SynchronLoader = ({ size = 48, className = '' }) => (
         </g>
       ))}
     </g>
+    <circle cx="24" cy="24" r="3.6" className="synchron-loader__dot" />
   </svg>
 );
 

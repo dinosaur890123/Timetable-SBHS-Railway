@@ -306,7 +306,7 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame })
             width: view.w, height: view.h, dpr, time, flow, t, intro, seen: ease(seen), light, paper, tilt: swung, state, vibration, beads, pointers, waves, share,
             swing: [0.62 * swing, -0.5 * swing], shift: intro < 1 ? words[0].getBoundingClientRect().top - spelledAt : 0,
             from: fromShape, to: toShape, grain: mix(fromShape.grain, toShape.grain, ease(t)) * (share < 0.6 ? 1.25 : 1),
-            ground: [mix(0.039, 0.957, paper), mix(0.039, 0.922, paper), mix(0.047, 0.855, paper)]
+            ground: [mix(0.090, 0.957, paper), mix(0.078, 0.922, paper), mix(0.067, 0.855, paper)]
         });
         return paper !== paperTarget;
     };

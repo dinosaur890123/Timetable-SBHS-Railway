@@ -1,11 +1,11 @@
 /* Landing page. Three colours, all from the logo: its cream, its ink and its one blue arc. The page is cream on ink
    until the last scene, where the two swap and the ring becomes the logo itself. */
 @property --lp-fg { syntax: '<color>'; inherits: true; initial-value: #f4ebda; }
-@property --lp-ground { syntax: '<color>'; inherits: true; initial-value: #0a0a0c; }
+@property --lp-ground { syntax: '<color>'; inherits: true; initial-value: #171411; }
 
 .lp {
   --lp-fg: #f4ebda;
-  --lp-ground: #0a0a0c;
+  --lp-ground: #171411;
   --lp-blue: #58b4f5;
   --lp-soft: color-mix(in oklab, var(--lp-fg) 66%, var(--lp-ground));
   --lp-line: color-mix(in oklab, var(--lp-fg) 16%, transparent);
