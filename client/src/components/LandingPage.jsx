@@ -136,8 +136,9 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const [subject, setSubject] = useState('P');
   const [online, setOnline] = useState(true);
   const [canReplay, setCanReplay] = useState(false);
-  // --lp-t runs 0 to 1 as the page arrives, and the engine keeps it up to date. Where nothing animates it's simply 1.
-  const [arrival] = useState(() => ({ '--lp-t': prefersReducedMotion() ? 1 : 0 }));
+  // --lp-t runs 0 to 1 as the page arrives. These are only where it starts, so nothing shows early; the engine keeps
+  // both up to date from its first frame. Where nothing animates the page is simply there.
+  const [arrival] = useState(() => (prefersReducedMotion() ? { style: { '--lp-t': 1 } } : { style: { '--lp-t': 0 }, 'data-arriving': '' }));
 
   const rootRef = useRef(null);
   const hostRef = useRef(null);
@@ -247,7 +248,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     });
     fieldRef.current = field;
     setCanReplay(field.animated);
-    if (!field.animated) root.style.setProperty('--lp-t', '1');
     showTime();
 
     const ticking = reducedMotion ? setInterval(() => { if (!state.dragging) moveTo(state.minutes + 1 / 60); }, 1000) : 0;
@@ -345,7 +345,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="lp" style={arrival}>
+      <div ref={rootRef} className="lp" {...arrival}>
         <div ref={hostRef} className="lp-field" aria-hidden="true" />
 
         <AnimatePresence>
