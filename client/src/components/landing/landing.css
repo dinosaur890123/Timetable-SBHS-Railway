@@ -87,13 +87,13 @@ html[data-ui="modern"] .lp :is(a, button, [role="slider"]):focus-visible { outli
 }
 .lp-dial__face { position: absolute; inset: 18%; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .lp-dial__period {
-  font-size: clamp(2.25rem, 4.8vw, 4.5rem);
+  font-size: clamp(1.5rem, 2.8vw, 2.65rem);
   font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  white-space: nowrap;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 @media (max-width: 1023px) {
   .lp-dial { width: min(88vw, calc(var(--lp-vh) * 0.46)); }
-  .lp-dial__period { font-size: clamp(1.75rem, calc(var(--lp-vh) * 0.06), 3.25rem); }
+  .lp-dial__period { font-size: clamp(1.15rem, calc(var(--lp-vh) * 0.036), 2rem); }
 }

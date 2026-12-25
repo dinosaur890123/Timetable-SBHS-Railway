@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
 import { SpinMark, useWindUp } from '../moments/WindUpMark';
+import { haptic } from '../../utils/haptics';
 
 export const VIEW_LABELS = {
     home: 'My Synchron',
@@ -153,7 +154,10 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                 return (
                                     <li key={id}>
                                         <button
-                                            onClick={() => setView(id)}
+                                            onClick={() => {
+                                haptic.light();
+                                setView(id);
+                            }}
                                             aria-current={active ? 'page' : undefined}
                                             className={`group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors ${active
                                                 ? 'bg-zinc-900/[0.05] dark:bg-white/[0.06] text-zinc-900 dark:text-white'
@@ -317,7 +321,10 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                     return (
                         <button
                             key={id}
-                            onClick={() => setView(id)}
+                            onClick={() => {
+                                haptic.light();
+                                setView(id);
+                            }}
                             aria-label={id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}
                             aria-current={active ? 'page' : undefined}
                             className={`${itemClass} ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}`}
@@ -334,7 +341,7 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                         </button>
                     );
                 })}
-                <button onClick={onOpenPalette} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
+                <button onClick={() => { haptic.light(); onOpenPalette(); }} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
                     <Menu size={19} strokeWidth={1.8} />
                     <span className="text-[12px] font-medium leading-none whitespace-nowrap">More</span>
                 </button>
@@ -390,6 +397,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
 
     const executeCommand = (command) => {
         if (!command) return;
+        haptic.light();
         if (!command.keepOpen) {
             onClose();
         } else {
@@ -430,7 +438,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.15 }}
                 >
-                    <div className="absolute inset-0 bg-zinc-950/30 dark:bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
+                    <div className="absolute inset-0 bg-zinc-950/30 dark:bg-black/60 backdrop-blur-[2px]" onClick={() => { haptic.light(); onClose(); }} />
                     <motion.div
                         role="dialog"
                         aria-label="Command palette"
@@ -458,7 +466,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                 </>
                             )}
                             {isMobile ? (
-                                <button type="button" onClick={onClose} className="text-xs text-zinc-500">Close</button>
+                                <button type="button" onClick={() => { haptic.light(); onClose(); }} className="text-xs text-zinc-500">Close</button>
                             ) : (
                                 <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">Esc</kbd>
                             )}
@@ -469,6 +477,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                     <button
                                         key={action.id}
                                         onClick={() => {
+                                            haptic.light();
                                             onClose();
                                             action.run();
                                         }}

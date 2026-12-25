@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, Suspense, useMemo, useCallback } from 'react';
 import Home, { NowCardPipHost } from './components/Home';
 import { useNowCardPip } from './hooks/useNowCardPip';
+import { haptic } from './utils/haptics';
 import ErrorBoundary from './components/ErrorBoundary';
 import SynchronLoader from './components/SynchronLoader';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
@@ -1494,11 +1495,11 @@ function App() {
                                         <>
                                         <div className="flex items-center justify-between gap-3 mb-3">
                                             <div className="flex items-center gap-1">
-                                                <button onClick={prevDay} aria-label="Previous day" className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 grid place-items-center rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors">
+                                                <button onClick={() => { haptic.tick(); prevDay(); }} aria-label="Previous day" className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 grid place-items-center rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors">
                                                     <ChevronLeft size={15} sm:size={17} />
                                                 </button>
                                                 <button
-                                                    onClick={() => setShowDatePicker(!showDatePicker)}
+                                                    onClick={() => { haptic.tick(); setShowDatePicker(!showDatePicker); }}
                                                     aria-label="Choose date"
                                                     className="flex items-center justify-center gap-1 sm:gap-2 px-2 h-8 sm:h-10 rounded-lg hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors w-[176px] sm:w-[250px]"
                                                 >
@@ -1506,7 +1507,7 @@ function App() {
                                                     <span className="text-[15px] sm:text-[17px] font-semibold tracking-tight text-zinc-900 dark:text-white sm:hidden leading-none">{format(viewDate, 'EEE')}</span>
                                                     <span className="text-[12px] sm:text-[13px] text-zinc-500 whitespace-nowrap leading-none">{format(viewDate, 'd MMMM')}{weekLabel ? `, Wk ${weekLabel}` : ''}</span>
                                                 </button>
-                                                <button onClick={nextDay} aria-label="Next day" className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 grid place-items-center rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors">
+                                                <button onClick={() => { haptic.tick(); nextDay(); }} aria-label="Next day" className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 grid place-items-center rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors">
                                                     <ChevronRight size={15} sm:size={17} />
                                                 </button>
                                             </div>

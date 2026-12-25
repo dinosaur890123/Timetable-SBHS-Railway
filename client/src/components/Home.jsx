@@ -8,6 +8,7 @@ import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments, peekDayTimetable } from '../services/api';
 import { termsPage, monthEventsPage, isNearTermEnd, isLastSchoolDayBeforeHolidays } from '../services/pageData';
+import { haptic } from '../utils/haptics';
 import { useCachedLoad } from '../utils/pageCache';
 import { useDialSlot } from './ambient/dialSlot';
 import MidnightMoon from './moments/MidnightMoon';
@@ -168,7 +169,7 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
                 <button
                     key={mode}
                     ref={el => { if (el) tabsRef.current[mode] = el; }}
-                    onClick={() => onViewModeChange?.(mode)}
+                    onClick={() => { haptic.tick(); onViewModeChange?.(mode); }}
                     className={`relative z-10 px-2.5 py-1 text-xs font-medium capitalize rounded-md transition-colors ${viewMode === mode ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                 >
                     {mode}

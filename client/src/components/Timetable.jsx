@@ -11,6 +11,7 @@ import { SessionLine, SessionSheet, dayKeyOf, endOf, startOf } from './clipboard
 import { termsPage, closureLabel } from '../services/pageData';
 import { fetchDayTimetable, peekDayTimetable } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
+import { haptic } from '../utils/haptics';
 
 const SessionRow = ({ session, isPast, onOpen }) => {
     const startTime = startOf(session);
@@ -35,7 +36,7 @@ const CycleCell = ({ classInfo, onSelect }) => {
     };
     return (
         <div
-            onClick={onSelect}
+            onClick={() => { haptic.tick(); onSelect?.(); }}
             title={name}
             {...(colour ? subjectInk(colour) : {})}
             className={`press press-soft relative flex min-h-[3rem] flex-col items-start justify-center rounded-xl border px-1.5 py-1 md:flex-row md:items-center md:py-2 ${colour ? 'subject-bar cycle-cell-subject-bar pl-[18px] md:pl-5 md:pr-2.5' : 'md:px-2.5'} text-left cursor-pointer transition-all duration-200 ${

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ArrowLeft, AlertTriangle, Link as LinkIcon, Info, ExternalLink, CheckCircle2, Edit2, Save, X, Users, Trash2, Flag, Check, WifiOff } from 'lucide-react';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { describeClass, indexSubjects, subjectInk } from '../utils/timetable';
+import { haptic } from '../utils/haptics';
 import './privacy-view.css';
 
 const SAVED_MESSAGES = {
@@ -124,6 +125,7 @@ const CanvasLinksView = ({ onBack, timetableData, completeTimetable }) => {
     const result = await action();
     setBusy(null);
     if (!result.ok) {
+      haptic.error();
       setErrors(prev => ({ ...prev, [key]: result.error }));
       return;
     }
@@ -131,12 +133,16 @@ const CanvasLinksView = ({ onBack, timetableData, completeTimetable }) => {
   };
 
   const handleSave = (row, value) => run(row.key, () => saveLink(row.title, value, row.year), (result) => {
+    haptic.success();
     setEditing(null);
     setFix(null);
     showToast(SAVED_MESSAGES[result.shared] || 'Saved');
   });
 
-  const handleRemove = (row) => run(row.key, () => removeLink(row.title), () => showToast('Link removed'));
+  const handleRemove = (row) => {
+    haptic.warning();
+    return run(row.key, () => removeLink(row.title), () => showToast('Link removed'));
+  };
 
   const savedCount = Object.keys(links).length;
   const handleClearAll = () => {
