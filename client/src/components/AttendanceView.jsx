@@ -140,7 +140,7 @@ const AttendanceView = ({ user }) => {
     if (loading) {
         return (
             <div className="nf nf-cb nf-cb-state" aria-busy="true" aria-label="Loading attendance">
-                <SynchronLoader size={32} decorative />
+                <SynchronLoader size={32} className="mx-auto" decorative />
             </div>
         );
     }

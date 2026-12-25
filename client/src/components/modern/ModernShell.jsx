@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
     Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus, GraduationCap,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
-    CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode
+    CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode, Loader2
 } from 'lucide-react';
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
 import { SpinMark, useWindUp } from '../moments/WindUpMark';
