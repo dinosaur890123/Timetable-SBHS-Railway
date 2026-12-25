@@ -273,3 +273,62 @@ html:not([class*="theme-"]).dark .change-highlight {
   }
 }
 
+/* Synchron 5-arc loader: stationary ring with a single light circling it, matching the login curtain. */
+.synchron-loader {
+  --sl-ink: #18181b;
+  --sl-ink-opacity: 0.22;
+  --sl-blue: #1e8fe1;
+  --sl-glow-o: 0.16;
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.dark .synchron-loader {
+  --sl-ink: #f4ebda;
+  --sl-ink-opacity: 0.38;
+  --sl-blue: #58b4f5;
+  --sl-glow-o: 0.22;
+}
+.synchron-loader__base {
+  stroke: var(--sl-ink);
+  stroke-opacity: var(--sl-ink-opacity);
+}
+.synchron-loader__glow {
+  stroke: var(--sl-blue);
+  stroke-opacity: var(--sl-glow-o);
+}
+.synchron-loader__arc {
+  stroke: var(--sl-blue);
+}
+.synchron-loader__pulse {
+  opacity: 0;
+  will-change: opacity;
+  animation: synchron-arc-trail 1.1s linear infinite;
+}
+@keyframes synchron-arc-trail {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  12% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  42% {
+    opacity: 0.48;
+    animation-timing-function: ease-out;
+  }
+  78%, 100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .synchron-loader__pulse {
+    animation: none;
+    will-change: auto;
+  }
+  .synchron-loader__pulse:first-of-type {
+    opacity: 1;
+  }
+}
+

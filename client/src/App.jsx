@@ -2,9 +2,12 @@ import React, { useEffect, useState, useRef, Suspense, useMemo, useCallback } fr
 import Home, { NowCardPipHost } from './components/Home';
 import { useNowCardPip } from './hooks/useNowCardPip';
 import ErrorBoundary from './components/ErrorBoundary';
+import SynchronLoader from './components/SynchronLoader';
 import { ModernSidebar, ModernTopbar, ModernDock, CommandPalette, buildCommands, useModernShellEffects } from './components/modern/ModernShell';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
-import AmbientLight, { festiveThemeAt } from './components/modern/AmbientLight';
+import { LoadingHold } from './components/loader/LoadingCurtain';
+import AmbientDay from './components/ambient/AmbientDay';
+import { festiveThemeAt } from './components/ambient/day';
 import AppBackground, { readBackground, saveBackground, isValidBackgroundUrl, normalizeBackgroundWash } from './components/modern/AppBackground';
 import CanvasLinkSuggestions from './components/CanvasLinkSuggestions';
 import { getCustomSubjectColours, setCustomSubjectColoursMap } from './utils/timetable';
@@ -217,6 +220,7 @@ function App() {
     const [colorTheme, setColorTheme] = useState(() => localStorage.getItem('color_theme') || 'navy');
     const [customAccent, setCustomAccent] = useState(() => localStorage.getItem('custom_accent_color') || '#3b82f6');
     const [ambientLight, setAmbientLight] = useState(() => localStorage.getItem('ambient_light') !== 'off');
+    const ambientOn = uiLook !== 'paper' && ambientLight;
     const [background, setBackground] = useState(readBackground);
     const [showClipboardEvents, setShowClipboardEvents] = useState(() => localStorage.getItem('show_clipboard_events') !== 'false');
     const [canvasLinksEnabled, setCanvasLinksEnabled] = useState(() => localStorage.getItem('canvas_links_enabled') !== 'false');
@@ -259,7 +263,8 @@ function App() {
     });
     const [loading, setLoading] = useState(() => {
         try {
-            if (isAuthenticated() && localStorage.getItem('cached_user')) {
+            const isAuthCallback = /[?&](code|error)=/.test(window.location.search);
+            if (!isAuthCallback && isAuthenticated() && localStorage.getItem('cached_user')) {
                 return false;
             }
         } catch { }
@@ -1340,18 +1345,13 @@ function App() {
     }, []);
 
     if (loading) {
+        const isAuthReturn = authInProgress || /[?&](code|error)=/.test(window.location.search);
         return (
-            <div className="min-h-screen bg-white dark:bg-zinc-950 flex items-center justify-center transition-colors">
-                <div className="flex flex-col items-center gap-4 px-6 text-center">
-                    <div className="w-10 h-10 border-4 border-accent/25 border-t-accent rounded-full animate-spin"></div>
-                    <p className="text-zinc-600 dark:text-zinc-300 text-sm">Loading Synchron...</p>
-                    {authInProgress && (
-                        <p className="max-w-sm text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                            If your browser asks for local network access, choose <span className="font-medium text-zinc-800 dark:text-zinc-200">Allow</span> so Synchron can finish signing you in.
-                        </p>
-                    )}
-                </div>
-            </div>
+            <LoadingHold
+                wait={isAuthReturn ? 0 : 150}
+                message={authInProgress ? 'Signing you in' : undefined}
+                hint={authInProgress ? 'If your browser asks for local network access, choose Allow so Synchron can finish signing you in.' : undefined}
+            />
         );
     }
 
@@ -1370,11 +1370,8 @@ function App() {
     if (!user) {
         return (
             <div className="transition-colors bg-m-page">
-                <Suspense fallback={
-                    <div className="min-h-screen flex items-center justify-center bg-m-page">
-                        <div className="w-6 h-6 border-2 border-accent/25 border-t-accent rounded-full animate-spin"></div>
-                    </div>
-                }>
+                {/* The page makes its own entrance, so the loading screen only steps in when the connection is slow. */}
+                <Suspense fallback={<LoadingHold wait={900} />}>
                     <LandingPage
                         authError={authError}
                         clearAuthError={() => setAuthError(null)}
@@ -1388,9 +1385,8 @@ function App() {
         <MotionConfig reducedMotion="user">
         <CanvasLinksProvider completeTimetable={completeTimetable} timetableData={timetable} currentYear={completeTimetable?.yearGroup ?? user?.yearGroup} linksEnabled={canvasLinksEnabled}>
         <NotificationsContext.Provider value={notificationsValue}>
-            <div style={background.wash == null ? undefined : { '--main-container-strength': background.wash / 100 }} className="relative isolate flex h-[100dvh] overflow-hidden bg-m-page m-ambient text-zinc-900 dark:text-zinc-100">
+            <div style={background.wash == null ? undefined : { '--main-container-strength': background.wash / 100 }} className="app-shell relative isolate flex h-[100dvh] overflow-hidden bg-m-page text-zinc-900 dark:text-zinc-100">
             <AppBackground image={background.image} dim={background.dim} />
-            {ambientLight && <AmbientLight variant="page" festive={festiveAmbient} />}
             <ModernSidebar currentView={currentView} setView={setCurrentView} user={user} hiddenPages={hiddenPages} />
 
             <main className="app-shell-main relative isolate flex-1 min-w-0 flex flex-col overflow-hidden bg-m-panel md:my-2 md:mr-2 md:rounded-2xl md:border border-m-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
@@ -1418,8 +1414,7 @@ function App() {
                         setCurrentView('admin');
                     }}
                 />
-                {ambientLight && <AmbientLight variant="panel" festive={festiveAmbient} />}
-                <div aria-hidden className="pointer-events-none absolute -z-10 inset-x-0 top-14 h-72 m-dots" />
+                {ambientOn && <AmbientDay timetable={railTimetable} festive={festiveAmbient} />}
 
                 <div className="app-scroll-container relative flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto">
                 {maintenance && ['Admin', 'Insider'].includes(user?.role) && (
@@ -1468,15 +1463,15 @@ function App() {
                         <AnimatePresence mode="wait" initial={false}>
                             <motion.div
                                 key={currentView}
+                                data-ambient-words
                                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
                                 animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, transition: { duration: 0.07, ease: [0.4, 0, 1, 1] } }}
                                 transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
                             >
                             <Suspense fallback={
-                                <div className="flex flex-col items-center justify-center p-12 gap-4">
-                                    <div className="w-8 h-8 border-4 border-accent/25 border-t-accent rounded-full animate-spin"></div>
-                                    <p className="text-zinc-400 text-xs">Loading view...</p>
+                                <div className="flex flex-col items-center justify-center p-12">
+                                    <SynchronLoader size={40} />
                                 </div>
                             }>
                             {currentView === 'home' && (
@@ -1493,6 +1488,7 @@ function App() {
                                     isPipOpen={isPipOpen}
                                     canPopout={canPopout}
                                     onOpenPip={openPip}
+                                    dial={ambientOn}
                                     dayNav={timetableViewMode === 'daily' && (
                                         <>
                                         <div className="flex items-center justify-between gap-3 mb-3">

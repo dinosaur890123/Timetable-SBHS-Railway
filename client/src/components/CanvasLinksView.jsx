@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ArrowLeft, AlertTriangle, Link as LinkIcon, Info, ExternalLink, CheckCircle2, Edit2, Save, X, Users, Trash2, Flag, Check, WifiOff } from 'lucide-react';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { describeClass, indexSubjects, subjectInk } from '../utils/timetable';
+import './privacy-view.css';
 
 const SAVED_MESSAGES = {
   shared: 'Saved, and shared with your class',
@@ -13,12 +14,12 @@ const buttonQuiet = 'inline-flex items-center gap-1.5 text-[12px] font-semibold 
 const buttonFix = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-semibold transition-colors disabled:opacity-50';
 
 const Section = ({ icon: Icon, title, children }) => (
-    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
+    <section className="privacy-section rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
+        <div className="privacy-section-heading px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
             <Icon size={15} strokeWidth={1.8} className="shrink-0 text-accent" />
             <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-white">{title}</h2>
         </div>
-        <div className="px-5 py-4">
+        <div className="privacy-section-body px-5 py-4">
             {children}
         </div>
     </section>
@@ -155,10 +156,10 @@ const CanvasLinksView = ({ onBack, timetableData, completeTimetable }) => {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <button
         onClick={onBack}
-        className="flex items-center gap-2 text-xs font-semibold normal-case tracking-normal text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+        className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
       >
         <ArrowLeft size={14} /> Back to Settings
       </button>

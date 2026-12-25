@@ -1,27 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Shield, Database, Eye, Trash2, Lock, Server, Smartphone } from 'lucide-react';
 import { fetchDeletionRequest, requestDataDeletion, logout } from '../services/api';
+import './privacy-view.css';
 
 const Section = ({ icon: Icon, title, children }) => (
-    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
+    <section className="privacy-section rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
+        <div className="privacy-section-heading px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
             <Icon size={15} strokeWidth={1.8} className="shrink-0 text-accent" />
             <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-white">{title}</h2>
         </div>
-        <div className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
+        <div className="privacy-section-body divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
             {children}
         </div>
     </section>
 );
 
 const Item = ({ label, children }) => (
-    <div className="px-5 py-3.5">
+    <div className="privacy-item px-5 py-3.5">
         {label && (
-            <div className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+            <div className="privacy-label text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
                 {label}
             </div>
         )}
-        <div className="text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+        <div className="privacy-copy text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">
             {children}
         </div>
     </div>
@@ -67,8 +68,8 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
     const handleRequestDeletion = async () => {
         const confirmation = window.prompt(
             isAdmin
-                ? 'Type CONFIRM to request deletion of your admin account. An admin will review the request. The word is case-sensitive.'
-                : 'Type CONFIRM to permanently delete your account and all server-side data. This cannot be undone. The word is case-sensitive.'
+                ? 'To request deletion of your admin account, type CONFIRM. An admin will review your request. Use uppercase letters.'
+                : 'To permanently delete your account and its data, type CONFIRM. This cannot be undone. Use uppercase letters.'
         );
         if (confirmation !== 'CONFIRM') return;
         setRequestState('sending');
@@ -82,7 +83,7 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
             setDeletionRequest(data.request || null);
             setRequestState('idle');
         } catch (e) {
-            setRequestError(e.message || 'Failed to send the request. Please try again.');
+            setRequestError(e.message || 'Could not send the request. Please try again.');
             setRequestState('error');
         }
     };
@@ -90,16 +91,9 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
     const pendingRequest = isAdmin && deletionRequest?.status === 'pending' ? deletionRequest : null;
 
     return (
-    <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
-        {publicOnly ? (
-            <a
-                href="/"
-                className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
-            >
-                <ArrowLeft size={14} /> Back to Synchron
-            </a>
-        ) : (
+        {!publicOnly && (
             <button
                 onClick={onBack}
                 className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
@@ -115,65 +109,53 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">Privacy</h1>
         </div>
 
-        <Section icon={Server} title="SBHS API data — timetable, notices, awards &amp; attendance">
-            <Item label="Who fetches it">
-                Your browser fetches timetable, notice, award, and attendance data directly from{' '}
+        <Section icon={Server} title="Data from SBHS">
+            <Item label="Timetable, notices, awards and attendance">
+                Your browser gets this data directly from{' '}
                 <strong className="font-medium text-zinc-800 dark:text-zinc-200">student.sbhs.net.au</strong>{' '}
-                using your own access token. The Synchron server never sees or touches this data.
+                with your SBHS access token. Synchron does not receive or store it on its server.
             </Item>
-            <Item label="Where it's stored">
-                Only on your device — in <strong className="font-medium text-zinc-800 dark:text-zinc-200">localStorage</strong> and
-                the browser's Service Worker cache — so the app works offline and loads instantly. It is never sent to or
-                stored on the Synchron server.
+            <Item label="Where we store it">
+                This data stays on your device, in <strong className="font-medium text-zinc-800 dark:text-zinc-200">localStorage</strong> and
+                your browser's Service Worker cache. Synchron does not send it to its server. The local copy lets the app work offline.
             </Item>
-            <Item label="SBHS terms compliance">
-                Storing SBHS API results on a central server is{' '}
-                <strong className="font-medium text-zinc-800 dark:text-zinc-200">prohibited by SBHS developer terms.</strong>{' '}
-                Synchron complies: all SBHS data lives only in your browser.
+            <Item label="SBHS data rules">
+                SBHS developer terms do not allow us to store this data on a central server. All timetable and school data stays in your browser.
             </Item>
-            <Item label="When it's cleared">
-                Signing out wipes localStorage and the Service Worker cache. Signing in as a different student also clears the previous student's data before anything new is loaded.
+            <Item label="When we clear it">
+                Signing out clears localStorage and the Service Worker cache. If another student signs in, we clear the previous student's data first.
             </Item>
         </Section>
 
-        <Section icon={Lock} title="Authentication tokens">
-            <Item label="Access token">
-                Your SBHS access token is stored only in <strong className="font-medium text-zinc-800 dark:text-zinc-200">localStorage</strong>.
-                It is sent to the Synchron server only to validate your identity on each API request — the server reads it,
-                verifies it with SBHS, and immediately discards it. It is never written to any database.
+        <Section icon={Lock} title="Sign-in tokens">
+            <Item label="Your SBHS access token">
+                Your browser stores the token in <strong className="font-medium text-zinc-800 dark:text-zinc-200">localStorage</strong>.
+                When your browser makes a request to Synchron, it sends the token so we can check your identity with SBHS. We discard it after that check and never save it to a database.
             </Item>
-            <Item label="Token exchange">
-                SBHS uses an OAuth 2 flow. Your browser sends an authorisation code to the Synchron server, which adds the
-                client secret and exchanges it for a token with SBHS. This keeps the client secret out of the browser.
-                The resulting tokens are sent back to your device; the server holds nothing after the exchange.
+            <Item label="How sign-in works">
+                After you sign in with SBHS, your browser sends an authorisation code to Synchron. Our server adds a private client secret and exchanges the code with SBHS for tokens. The secret never goes to your browser. The server sends the tokens to your device and does not keep them.
             </Item>
-            <Item label="Clearing tokens">
-                Signing out removes all tokens from localStorage immediately. The server has nothing to clear.
+            <Item label="When we clear them">
+                Signing out removes the tokens from localStorage. Synchron does not keep a copy.
             </Item>
         </Section>
 
-        <Section icon={Database} title="What the Synchron server stores">
+        <Section icon={Database} title="Data stored by Synchron">
             <Item label="Your account record">
-                When you first sign in, Synchron creates an account row containing your{' '}
-                <strong className="font-medium text-zinc-800 dark:text-zinc-200">student ID, name, email, and year group</strong> — sourced
-                from the SBHS identity token (not from timetable or notice data). This is used to show your name in the admin panel,
-                track your role, and sync preferences across devices.
+                When you first sign in, we save your{' '}
+                <strong className="font-medium text-zinc-800 dark:text-zinc-200">student ID, name, email and year group</strong> from your SBHS identity token. We use these details to identify your account, manage your role and sync your preferences between devices.
             </Item>
             <Item label="Preferences">
-                Theme, accent colour, ambient light, and similar UI settings are synced server-side so they carry across devices.
-                These are your own choices, not SBHS API data.
+                We save your theme, accent colour, ambient light and other display settings so they follow you between devices. These are your settings, not data from SBHS.
             </Item>
             <Item label="Canvas links">
-                Class-to-Canvas URL mappings you create are stored server-side so they sync across your devices and (optionally)
-                contribute to community suggestions for your class. Only you can read or modify your own links.
+                We save the Canvas links you add so they are available on your other devices. They may also be used to suggest links for your class. Only you can view or change your links.
             </Item>
             <Item label="Feedback tickets">
-                Feedback you submit (category, severity, description) is stored so the dev team can review and respond.
-                Archived tickets are automatically deleted after 90 days.
+                We save the category, urgency and description you send so the team can review and respond. Archived feedback is deleted after 90 days.
             </Item>
             <Item label="Activity logs">
-                Server-side events (sign-ins, preference changes, Canvas link updates) are logged for security auditing.
-                Logs older than 30 days are pruned on demand by administrators.
+                We log events such as sign-ins, preference changes and Canvas link updates for security. An administrator can remove logs older than 30 days.
             </Item>
         </Section>
 
@@ -201,7 +183,7 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
                 canDelete={<Tag colour="green">Sign out</Tag>}
             />
             <GlanceRow
-                what="Account (ID, name, email, year)"
+                what="Account details"
                 where={<Tag colour="amber">Synchron server</Tag>}
                 when={<Tag colour="zinc">Until deleted</Tag>}
                 canDelete={<Tag colour="green">{publicOnly ? 'Privacy settings' : 'Request below'}</Tag>}
@@ -216,13 +198,13 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
                 what="Canvas links"
                 where={<Tag colour="amber">Synchron server</Tag>}
                 when={<Tag colour="zinc">Until deleted</Tag>}
-                canDelete={<Tag colour="green">From Canvas Links page</Tag>}
+                canDelete={<Tag colour="green">Canvas Links page</Tag>}
             />
             <GlanceRow
                 what="Feedback submissions"
                 where={<Tag colour="amber">Synchron server</Tag>}
                 when={<Tag colour="zinc">90 days after archival</Tag>}
-                canDelete={<Tag colour="zinc">Auto-purged</Tag>}
+                canDelete={<Tag colour="zinc">Deleted after archival</Tag>}
             />
                     </tbody>
                 </table>
@@ -231,15 +213,14 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
 
         <Section icon={Trash2} title="Deleting your data">
             <Item label="Signing out">
-                Signs you out and immediately wipes your tokens, timetable cache, and all offline data from this device.
-                Your account record and Canvas links remain on the server so they're ready when you sign back in.
+                Signing out removes your tokens and clears timetable data and offline files from this device. Your account and Canvas links stay on Synchron so they are there when you sign in again.
             </Item>
-            <Item label="Full account deletion">
+            <Item label="Deleting your account">
                 {publicOnly
-                    ? 'To permanently delete your account and associated server-side data, sign in to Synchron and open Settings → Privacy.'
+                    ? 'To delete your account and the data Synchron stores, sign in and go to Settings, then Privacy.'
                     : isAdmin
-                        ? 'Admin account deletion requests appear in the admin panel for review. Regular student accounts are deleted immediately after confirmation.'
-                        : 'Your account and associated server-side data are deleted immediately after confirmation. You will be signed out; SBHS data stored on this device is cleared separately when you sign out. You can remake your account at any time by signing in again.'}
+                        ? 'An administrator will review account deletion requests from admin accounts. Student accounts are deleted as soon as they are confirmed.'
+                        : 'After you confirm, we delete your account and the data Synchron stores, then sign you out. Signing out also clears SBHS data from this device. You can create a new account by signing in again.'}
             </Item>
         </Section>
 
@@ -251,17 +232,17 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
                     <h2 className="text-[15px] font-semibold text-zinc-900 dark:text-white">{isAdmin ? 'Request admin account deletion' : 'Delete account'}</h2>
                     <p className="mt-1 text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">
                         {isAdmin
-                            ? 'Your request will appear in the admin deletion requests page for review.'
-                            : 'Permanently deletes your account and associated data from Synchron, then signs you out. Type CONFIRM to proceed; it is case-sensitive.'}
+                            ? 'An administrator will review your request.'
+                            : 'This deletes your account and the data Synchron stores, then signs you out. Type CONFIRM to continue. Use uppercase letters.'}
                     </p>
                     {pendingRequest ? (
                         <div className="mt-4 inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-amber-700 dark:text-amber-300 text-[13px] font-medium">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                            Deletion requested{pendingRequest.createdAt ? ` on ${new Date(pendingRequest.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''} — pending admin review
+                            Request sent{pendingRequest.createdAt ? ` on ${new Date(pendingRequest.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''}. Waiting for review.
                         </div>
                     ) : isAdmin && deletionRequest?.status === 'completed' ? (
                         <div className="mt-4 inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[13px] font-medium">
-                            Your server-side data has been deleted.
+                            Your data has been deleted from Synchron.
                         </div>
                     ) : (
                         <button
@@ -270,7 +251,7 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
                             className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-colors"
                         >
                             <Trash2 size={15} />
-                            {requestState === 'sending' ? (isAdmin ? 'Sending request…' : 'Deleting account…') : (isAdmin ? 'Request account deletion' : 'Delete account')}
+                            {requestState === 'sending' ? (isAdmin ? 'Sending request...' : 'Deleting account...') : (isAdmin ? 'Request account deletion' : 'Delete account')}
                         </button>
                     )}
                     {requestError && (
@@ -281,11 +262,9 @@ const PrivacyView = ({ onBack, publicOnly = false, isAdmin = false }) => {
         </div>
         )}
 
-        <Section icon={Smartphone} title="Offline &amp; PWA usage">
+        <Section icon={Smartphone} title="Offline use">
             <Item>
-                If you install Synchron as a PWA, your timetable and other SBHS data are cached on your device so the app
-                works without a network. This cache is stored by your browser's Service Worker — it never leaves your device.
-                Signing out clears it.
+                If you install Synchron on your device, your browser keeps a local copy of your timetable and other SBHS data so the app can work offline. This copy stays on your device and is cleared when you sign out.
             </Item>
         </Section>
 

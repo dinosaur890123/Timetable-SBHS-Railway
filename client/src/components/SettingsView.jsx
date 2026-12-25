@@ -4,7 +4,7 @@ import { ChevronRight, LogOut, Sun, Moon, BookOpen, MessageSquare, FileCode, Sha
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
-import { festiveThemeAt } from './modern/AmbientLight';
+import { festiveThemeAt } from './ambient/day';
 import { isValidBackgroundUrl, normalizeBackgroundUrl, normalizeBackgroundWash } from './modern/AppBackground';
 
 const ACCENTS = [
@@ -222,8 +222,8 @@ const SettingsView = ({
                     />
                 </Row>
                 {!isPaperLook && (
-                    <Row title="Ambient glow">
-                        <Switch checked={ambientLight} onChange={setAmbientLight} label="Ambient glow" />
+                    <Row title="Day ring" description="Your school day, in five arcs. It fills with light as the day goes, and loosens at recess and lunch.">
+                        <Switch checked={ambientLight} onChange={setAmbientLight} label="Day ring" />
                     </Row>
                 )}
                 <Row title={isPaperLook ? (

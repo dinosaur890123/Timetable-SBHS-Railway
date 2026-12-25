@@ -1,36 +1,28 @@
-/* Landing page. Three colours, all from the logo: its cream, its ink and its one blue arc. The page is cream on ink
-   until the last scene, where the two swap and the ring becomes the logo itself. */
-@property --lp-fg { syntax: '<color>'; inherits: true; initial-value: #f4ebda; }
-@property --lp-ground { syntax: '<color>'; inherits: true; initial-value: #0a0a0c; }
-
+/* Landing page: one screen. Three colours, all from the logo: its cream, its ink and its one blue arc. */
 .lp {
   --lp-fg: #f4ebda;
-  --lp-ground: #0a0a0c;
+  --lp-ground: #171411;
   --lp-blue: #58b4f5;
   --lp-soft: color-mix(in oklab, var(--lp-fg) 66%, var(--lp-ground));
-  --lp-line: color-mix(in oklab, var(--lp-fg) 16%, transparent);
   --lp-vh: calc(100dvh / var(--ui-scale, 1));
   --color-accent: 206 76% 50%;
   --color-accent-contrast: 0 0% 100%;
   position: relative;
   isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: var(--lp-vh);
   background: var(--lp-ground);
   color: var(--lp-fg);
   font-family: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
-  transition: --lp-fg 420ms ease, --lp-ground 420ms ease;
 }
-.lp[data-paper] { --lp-fg: #18181b; --lp-ground: #f4ebda; --lp-blue: #0f6fb8; }
-
 .lp-field { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 .lp-field canvas { display: block; width: 100%; height: 100%; }
 
 .lp-soft { color: var(--lp-soft); }
-.lp-blue { color: var(--lp-blue); }
 .lp-wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: clamp(20px, 4vw, 48px); }
 
-.lp .lp-h1, .lp .lp-h2 { font-weight: 600; letter-spacing: -0.045em; line-height: 0.98; text-wrap: balance; }
-.lp .lp-h1 { font-size: clamp(2.75rem, 6vw, 5.5rem); }
-.lp .lp-h2 { font-size: clamp(2.25rem, min(5vw, calc(var(--lp-vh) * 0.078)), 4.5rem); }
+.lp .lp-h1 { font-size: clamp(2.75rem, 6vw, 5.5rem); font-weight: 600; letter-spacing: -0.045em; line-height: 0.98; text-wrap: balance; }
 .lp-lead { max-width: 34rem; font-size: clamp(1rem, 1.25vw, 1.125rem); line-height: 1.5; color: var(--lp-soft); text-wrap: pretty; }
 
 .lp-button {
@@ -51,35 +43,10 @@
 .lp-button:hover svg { transform: translateX(4px); }
 html[data-ui="modern"] .lp :is(a, button, [role="slider"]):focus-visible { outline: 2px solid var(--lp-blue); outline-offset: 4px; }
 
-.lp-header {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 20;
-  padding-bottom: 20px;
-  pointer-events: none;
-}
-.lp-header::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(var(--lp-ground) 72%, transparent);
-  opacity: 0;
-  transition: opacity 300ms ease;
-}
-.lp[data-scrolled] .lp-header::before { opacity: 1; }
-.lp-header button { pointer-events: auto; }
-.lp-header__action { display: grid; justify-items: end; align-items: center; }
-.lp-header__action > * { grid-area: 1 / 1; }
-.lp-header__signin { opacity: 0; visibility: hidden; }
-.lp[data-deep] .lp-header__signin { opacity: 1; visibility: visible; }
-.lp-replay { display: inline-flex; align-items: center; gap: 7px; color: var(--lp-soft); }
-.lp-replay svg { transition: transform 700ms cubic-bezier(.16, 1, .3, 1); }
-.lp-replay:hover { color: var(--lp-fg); }
-.lp-replay:hover svg { transform: rotate(-360deg); }
-.lp:is([data-deep], [data-paper]) .lp-replay { opacity: 0; visibility: hidden; }
+/* It leaves with the page if a small screen has to scroll. The dots stay put behind. */
+.lp-header { position: absolute; inset: 0 0 auto; z-index: 20; }
 
-/* The page arrives while the dots assemble. Everything here follows --lp-t, so a replay simply runs it backwards first.
+/* The page arrives while the dots assemble. Everything here follows --lp-t, from 0 to 1.
    Big words are spelled out by dots and harden from left to right; small ones come into focus. */
 /* Tight tracking and tails reach outside the text's own box, so the box is let out for them. */
 .lp-type { display: block; padding: .14em .1em; margin: -.14em -.1em; }
@@ -95,7 +62,8 @@ html[data-ui="modern"] .lp :is(a, button, [role="slider"]):focus-visible { outli
 .lp[data-arriving] .lp-in { filter: blur(calc((1 - var(--p)) * (1 - var(--p)) * 14px)); }
 
 /* The dial */
-.lp-dial { position: relative; width: min(100%, calc(var(--lp-vh) * 0.86)); aspect-ratio: 1; }
+/* As tall as fits between the header and the footer, so the page never needs to scroll for it. */
+.lp-dial { position: relative; width: min(100%, calc(var(--lp-vh) - 136px)); aspect-ratio: 1; }
 .lp-dial__track { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .lp-dial__track circle {
   fill: none;
@@ -118,73 +86,14 @@ html[data-ui="modern"] .lp :is(a, button, [role="slider"]):focus-visible { outli
   pointer-events: none;
 }
 .lp-dial__face { position: absolute; inset: 18%; display: grid; place-content: center; text-align: center; pointer-events: none; }
-.lp-dial__count {
-  font-size: clamp(3.5rem, 8.4vw, 8rem);
+.lp-dial__period {
+  font-size: clamp(2.25rem, 4.8vw, 4.5rem);
   font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.06em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
 }
 @media (max-width: 1023px) {
   .lp-dial { width: min(88vw, calc(var(--lp-vh) * 0.46)); }
-  .lp-dial__count { font-size: clamp(3rem, calc(var(--lp-vh) * 0.09), 6rem); }
-  .lp-dial__hint { max-width: 7.5rem; margin-inline: auto; line-height: 1.35; }
-}
-
-/* The five periods */
-.lp-row { display: grid; gap: 12px; transition: opacity 500ms ease; }
-.lp-row[data-past] { opacity: 0.45; }
-.lp-row:hover { opacity: 1; }
-.lp-row__bar { height: clamp(18px, 2.2vw, 28px); }
-
-/* The fifteen days */
-.lp-cycle { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: 10px 8px; }
-.lp-cycle__grid { height: clamp(210px, min(34vw, calc(var(--lp-vh) * 0.42)), 420px); cursor: crosshair; touch-action: pan-y; }
-.lp-cycle__periods { display: grid; grid-template-rows: repeat(5, 1fr); align-items: center; }
-.lp-cycle__days { grid-column: 2; display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); text-align: center; }
-.lp-subject {
-  min-height: 44px;
-  padding-inline: 2px;
-  font-size: clamp(1.125rem, 2vw, 1.625rem);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--lp-soft);
-}
-.lp-subject:hover { color: var(--lp-fg); }
-.lp-subject[aria-pressed="true"] { color: var(--lp-blue); }
-
-/* The five strings */
-.lp-string { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 4px 32px; padding-block: clamp(16px, min(2.6vw, calc(var(--lp-vh) * 0.027)), 32px); }
-.lp-string h3 { font-size: clamp(1.75rem, min(3.6vw, calc(var(--lp-vh) * 0.056)), 3.25rem); font-weight: 500; letter-spacing: -0.04em; line-height: 1.05; transition: transform 500ms cubic-bezier(.2, .8, .2, 1); }
-.lp-string:hover h3 { transform: translateX(14px); }
-.lp-string__slot { position: absolute; inset: auto 0 0; height: 2px; }
-@media (max-width: 640px) { .lp-string { grid-template-columns: minmax(0, 1fr); } }
-
-/* Wi-Fi */
-.lp-signal { width: min(100%, calc(var(--lp-vh) * 0.62), 540px); aspect-ratio: 1.12; }
-.lp-switch { display: inline-flex; text-align: left; align-items: center; gap: 14px; min-height: 44px; font-size: 16px; font-weight: 500; }
-.lp-switch__track { position: relative; flex: none; width: 60px; height: 34px; border-radius: 999px; background: color-mix(in oklab, var(--lp-fg) 22%, transparent); transition: background-color 250ms; }
-.lp-switch__track::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--lp-fg);
-  transition: transform 350ms cubic-bezier(.34, 1.4, .64, 1);
-}
-.lp-switch[aria-checked="true"] .lp-switch__track { background: #1e8fe1; }
-.lp-switch[aria-checked="true"] .lp-switch__track::after { transform: translateX(26px); }
-
-/* The logo */
-.lp-mark { position: relative; width: min(calc(100vw / var(--ui-scale, 1) - 40px), calc(var(--lp-vh) * 0.74)); aspect-ratio: 1; }
-.lp-mark__face { position: absolute; inset: 19%; display: grid; place-content: center; justify-items: center; gap: clamp(16px, 2.6vw, 28px); text-align: center; }
-.lp-mark__face h2 { font-size: clamp(1.6rem, min(4vw, calc(var(--lp-vh) * 0.062)), 3.5rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1; text-wrap: balance; }
-@media (max-width: 480px) { .lp-mark .lp-button { height: 46px; padding-inline: 18px; font-size: 15px; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .lp { transition: none; }
-  .lp-string:hover h3 { transform: none; }
+  .lp-dial__period { font-size: clamp(1.75rem, calc(var(--lp-vh) * 0.06), 3.25rem); }
 }

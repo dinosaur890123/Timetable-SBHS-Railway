@@ -115,14 +115,14 @@
       } catch (e) {}
     </script>
     <style>
-      html[data-intro]::after { content: ""; position: fixed; inset: 0; z-index: 9999; background: #0a0a0c; animation: intro-hold 4s step-end forwards; }
+      html[data-intro]::after { content: ""; position: fixed; inset: 0; z-index: 9999; background: #171411; animation: intro-hold 4s step-end forwards; }
       @keyframes intro-hold { to { visibility: hidden; } }
     </style>
   </head>
   <body class="bg-m-page text-zinc-900 dark:text-zinc-100">
-    <!-- The landing page's first screen, before the app loads. Keep its layout and words in step with LandingPage.jsx. -->
-    <div id="seo-shell" class="min-h-[100dvh] bg-[#0a0a0c] text-[#f4ebda]">
-      <header class="fixed inset-x-0 top-0 z-20">
+    <!-- The landing page before the app loads. Keep its layout and words in step with LandingPage.jsx. -->
+    <div id="seo-shell" class="flex min-h-[100dvh] flex-col bg-[#171411] text-[#f4ebda]">
+      <header class="absolute inset-x-0 top-0 z-20">
         <div class="mx-auto flex h-16 w-full max-w-[1240px] items-center px-[clamp(20px,4vw,48px)]">
           <a href="/" class="flex min-w-0 items-center gap-2.5" aria-label="Synchron home">
             <img src="/synchron-ring-warm-vector.svg" alt="" class="h-7 w-7 shrink-0 rounded-lg" />
@@ -131,50 +131,25 @@
         </div>
       </header>
 
-      <main class="mx-auto w-full max-w-[1240px] px-[clamp(20px,4vw,48px)]">
-        <section class="grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-7 pb-8 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-16">
-          <div class="order-2 lg:order-1">
-            <h1 class="text-[clamp(2.75rem,6vw,5.5rem)] font-semibold leading-[0.98] tracking-[-0.045em]">Your school day, in sync.</h1>
-            <p class="mt-5 max-w-[34rem] text-[clamp(1rem,1.25vw,1.125rem)] leading-normal opacity-70 lg:mt-7">
-              Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High.
-            </p>
-            <a href="/" class="mt-7 inline-flex h-[52px] items-center rounded-full bg-[#f4ebda] px-6 text-[16px] font-semibold text-[#0a0a0c] lg:mt-9">Sign in with SBHS</a>
-            <p class="mt-4 max-w-[34rem] text-[13px] leading-relaxed opacity-70">
-              If your browser asks for local network access, allow it so Synchron can sync.
-            </p>
-          </div>
-          <div aria-hidden="true" class="order-1 aspect-square w-[min(88vw,calc(46dvh/var(--ui-scale,1)))] justify-self-center lg:order-2 lg:w-[min(100%,calc(86dvh/var(--ui-scale,1)))] lg:justify-self-end"></div>
-        </section>
-
-        <section class="py-12">
-          <h2 class="text-3xl font-semibold">Unroll it and you’ve got your timetable.</h2>
-          <p class="mt-3 max-w-[34rem] opacity-70">Every period with its time, room and teacher. Room changes and substitutes are marked, and the class you’re in counts down to the bell.</p>
-        </section>
-        <section class="py-12">
-          <h2 class="text-3xl font-semibold">Zoom out for the whole cycle.</h2>
-          <p class="mt-3 max-w-[34rem] opacity-70">All fifteen days across weeks A, B and C. Pick a class and every time it comes up lights up.</p>
-        </section>
-        <section class="py-12">
-          <h2 class="text-3xl font-semibold">And everything around it.</h2>
-          <ul class="mt-3 max-w-[34rem] space-y-2 opacity-70">
-            <li>Notices: the daily notices, filtered to your year group.</li>
-            <li>Calendar: term dates, events and which cycle week it is.</li>
-            <li>Clipboard: your sport sessions, with their times and venues.</li>
-            <li>Awards: how far along the award scheme you are.</li>
-            <li>Canvas links: the Canvas page for each of your classes.</li>
-          </ul>
-        </section>
-        <section class="py-12">
-          <h2 class="text-3xl font-semibold">Still here when the Wi‑Fi isn’t.</h2>
-          <p class="mt-3 max-w-[34rem] opacity-70">Your timetable is saved on your device whenever it syncs, so it opens without a signal. Install Synchron and it sits with your other apps.</p>
-        </section>
+      <main class="mx-auto grid w-full max-w-[1240px] flex-1 content-center items-center gap-x-12 gap-y-7 px-[clamp(20px,4vw,48px)] pb-2 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-0 lg:pt-16">
+        <div class="order-2 lg:order-1">
+          <h1 class="text-[clamp(2.75rem,6vw,5.5rem)] font-semibold leading-[0.98] tracking-[-0.045em]">Synchron.</h1>
+          <p class="mt-5 max-w-[34rem] text-[clamp(1rem,1.25vw,1.125rem)] leading-normal opacity-70 lg:mt-7">
+            Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
+          </p>
+          <a href="/" class="mt-7 inline-flex h-[52px] items-center rounded-full bg-[#f4ebda] px-6 text-[16px] font-semibold text-[#171411] lg:mt-9">Sign in with SBHS</a>
+          <p class="mt-4 max-w-[34rem] text-[13px] leading-relaxed opacity-70">
+            If your browser asks for local network access, allow it so Synchron can sync.
+          </p>
+        </div>
+        <div aria-hidden="true" class="order-1 aspect-square w-[min(88vw,calc(46dvh/var(--ui-scale,1)))] justify-self-center lg:order-2 lg:w-[min(100%,calc(100dvh/var(--ui-scale,1)-136px))] lg:justify-self-end"></div>
       </main>
 
-      <footer class="mx-auto flex w-full max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-[clamp(20px,4vw,48px)] pb-5 text-[14px] opacity-70">
+      <footer class="mx-auto flex w-full max-w-[1240px] min-h-16 flex-wrap items-center justify-between gap-x-6 px-[clamp(20px,4vw,48px)] text-[13px] opacity-70">
         <span>© Synchron 2026</span>
         <nav class="flex items-center gap-6" aria-label="Footer">
-          <a href="/privacy">Privacy</a>
-          <a href="https://student.sbhs.net.au" target="_blank" rel="noopener noreferrer">SBHS portal</a>
+          <a href="/privacy" class="inline-flex min-h-[44px] items-center">Privacy</a>
+          <a href="https://student.sbhs.net.au" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[44px] items-center">SBHS portal</a>
         </nav>
       </footer>
     </div>

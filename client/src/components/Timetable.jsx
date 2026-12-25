@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CalendarDays, AlertCircle, Coffee, Umbrella, Calendar } from 'lucide-react';
 import PeriodCard from './PeriodCard';
+import SynchronLoader from './SynchronLoader';
 import { MotionConfig, motion } from 'framer-motion';
 import { format, getDay } from 'date-fns';
 import { buildCycleWeeks, buildDaySlots, describeClass, getMinutes, indexSubjects, isV2Complete, subjectInk, formatTime12Hour } from '../utils/timetable';
@@ -56,7 +57,7 @@ const CycleCell = ({ classInfo, onSelect }) => {
 
 const DayLoader = () => (
     <div className="flex min-h-48 items-center justify-center" role="status" aria-label="Loading timetable">
-        <span className="h-7 w-7 rounded-full border-[3px] border-accent/25 border-t-accent animate-spin" />
+        <SynchronLoader size={36} decorative />
     </div>
 );
 
