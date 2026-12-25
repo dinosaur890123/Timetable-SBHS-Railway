@@ -1,7 +1,7 @@
 import React from 'react';
 
 // Exact 5-arc geometry from synchron-ring-warm-vector.svg, ordered clockwise from top-right.
-const RING_ARCS = [
+export const RING_ARCS = [
   'M28.203 8.562A16 16 0 0 1 37.384 15.232',
   'M39.981 23.227A16 16 0 0 1 36.475 34.019',
   'M29.674 38.96A16 16 0 0 1 18.326 38.96',
