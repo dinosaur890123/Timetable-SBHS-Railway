@@ -1490,6 +1490,7 @@ function App() {
                                     canPopout={canPopout}
                                     onOpenPip={openPip}
                                     dial={ambientOn}
+                                    healthy={!isOffline && !reauthRequired && !usingCachedData}
                                     dayNav={timetableViewMode === 'daily' && (
                                         <>
                                         <div className="flex items-center justify-between gap-3 mb-3">
