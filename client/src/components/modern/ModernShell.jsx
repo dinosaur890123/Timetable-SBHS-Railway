@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
     Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus, GraduationCap,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
-    CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode, RefreshCw
+    CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
 import { SpinMark, useWindUp } from '../moments/WindUpMark';
@@ -295,7 +295,6 @@ export const ModernTopbar = ({
                             ? <status.icon size={14} className="shrink-0" />
                             : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />}
                         <span aria-live="polite" className="hidden text-xs font-medium lg:inline">{statusLabel}</span>
-                        <RefreshCw size={12} className={`shrink-0 transition-opacity ${checking ? 'animate-spin opacity-70' : 'opacity-60 lg:opacity-0 lg:group-hover:opacity-70 lg:group-focus-visible:opacity-70'}`} />
                     </button>
                 )}
 

@@ -334,14 +334,16 @@ const widenRange = (fromKey, toKey) => {
     return fromKey >= monday && toKey <= last ? [monday, last] : [fromKey, toKey];
 };
 
-export const fetchDayTimetableRange = (from, to, { studentId, fresh = false } = {}) => {
+export const fetchDayTimetableRange = (from, to, { studentId, fresh = false, widen = true } = {}) => {
     const id = resolveStudentId(studentId);
     if (!id) return Promise.reject(new Error('No student ID available'));
     const wanted = enumerateDayKeys(dayKey(from), dayKey(to));
     if (!fresh && wanted.length && wanted.every(key => isDayFresh(key))) {
         return Promise.resolve(new Map(wanted.map(key => [key, dayCache.get(key).data])));
     }
-    const [fromKey, toKey] = widenRange(dayKey(from), dayKey(to));
+    const [fromKey, toKey] = widen
+        ? widenRange(dayKey(from), dayKey(to))
+        : [dayKey(from), dayKey(to)];
     const keys = enumerateDayKeys(fromKey, toKey);
     const rangeKey = `${id}:${fromKey}:${toKey}`;
     if (rangeInFlight.has(rangeKey)) return rangeInFlight.get(rangeKey);

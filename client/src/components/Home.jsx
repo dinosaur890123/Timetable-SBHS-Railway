@@ -773,7 +773,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const night = isNight && {
         word: firstToday ? 'Go to bed' : 'Still up',
         mark: firstToday ? '' : '?',
-        detail: firstToday ? `${subjectName(firstToday.period)} starts in ${formatDuration(firstToday.startMin - nowMin)}.` : null
+        detail: firstToday ? `${subjectName(firstToday.period)} starts in ${formatDuration(firstToday.startMin - nowMin)}.` : 'No school today, so carry on.'
     };
     const greeting = night ? night.word : weekday === 5 && afterSchool ? 'Enjoy the weekend' : getGreeting(now.getHours());
 
@@ -802,7 +802,6 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                                     ? <>Have a great break, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span><span className="relative z-[1]">!</span></>
                                     : <>{greeting}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>{night?.mark && <span className="relative z-[1]">{night.mark}</span>}</>}
                         </h1>
-                        {night && !isBirthday && <p className="mt-1.5 text-[15px] text-zinc-500 dark:text-zinc-400 tabular-nums">{night.detail}</p>}
                         {showScanPill && (
                             <p className={`mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold leading-tight md:px-2.5 md:py-1 ${scanPillTone}`}>
                                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${scanDotTone}`} />

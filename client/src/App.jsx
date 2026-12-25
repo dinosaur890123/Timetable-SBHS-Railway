@@ -66,6 +66,8 @@ const SettingsView = lazyPage(pageLoaders.settings);
 
 const ARCHIVED_NOTICE_LIMIT = 100;
 const CHECK_UPDATES_EVERY = 20 * 60 * 1000;
+const TIMETABLE_REFRESH_EVERY = 20 * 60 * 1000;
+const TIMETABLE_OFF_HOURS_REFRESH_EVERY = 60 * 60 * 1000;
 const ADMIN_RETURN_GAP = 2 * 60 * 1000;
 // Saved data is cleared at every sign-in and sign-out, so this can only ever be the current student's.
 const UPDATES_KEY = 'updates:v1';
@@ -139,6 +141,7 @@ const cachedStudentId = () => {
 
 import {
     fetchDayTimetable,
+    fetchDayTimetableRange,
     peekDayTimetable,
     fetchDailyNews,
     fetchUserInfo,
@@ -162,7 +165,7 @@ import {
 } from './services/api';
 import { clipboardSessionsKey, loadMonthEvents, calendarPage, termsPage, closureLabel, loadClipboardSessions as loadCachedClipboardSessions, peekClipboardSessions } from './services/pageData';
 import { amendSaved, isSaved, loadCached, loadSaved, onCheckAgain, peekCached, useCachedLoad } from './utils/pageCache';
-import { FEW_HOURS, UPDATES } from './utils/freshness';
+import { FEW_HOURS, SCHOOL_HOURS, UPDATES, timetableAge } from './utils/freshness';
 import { registerUser, fetchDeletionRequests, fetchAdminCanvasLinks, fetchAdminFeedback } from './services/adminApi';
 import { format, addDays, isSameDay } from 'date-fns';
 import { ChevronLeft, ChevronRight, Info, AlertTriangle, XCircle, AlertOctagon, AlertCircle } from 'lucide-react';
@@ -1044,6 +1047,7 @@ function App() {
 
     // Goes up when the app is come back to and the timetable is old enough to look at again.
     const [timetableChecks, setTimetableChecks] = useState(0);
+    const lastWeekRefreshAt = useRef(Date.now());
     useEffect(() => {
         if (!sessionFor) return;
         return onCheckAgain(() => { if (!isTimetableFresh()) setTimetableChecks(n => n + 1); });
@@ -1127,6 +1131,49 @@ function App() {
             })
             .catch(err => console.error("Failed to fetch timetable", err));
     }, [viewDate, sessionFor, timetableChecks]);
+
+    useEffect(() => {
+        if (!sessionFor || reauthRequired || currentView !== 'home') return;
+
+        let refreshing = false;
+        const refreshUpcomingWeek = () => {
+            if (document.hidden || !navigator.onLine || refreshing) return;
+            const now = Date.now();
+            const refreshAfter = timetableAge(now) === SCHOOL_HOURS
+                ? TIMETABLE_REFRESH_EVERY
+                : TIMETABLE_OFF_HOURS_REFRESH_EVERY;
+            if (now - lastWeekRefreshAt.current < refreshAfter) return;
+            lastWeekRefreshAt.current = now;
+            refreshing = true;
+
+            const today = new Date(now);
+            const from = format(today, 'yyyy-MM-dd');
+            const to = format(addDays(today, 6), 'yyyy-MM-dd');
+            fetchDayTimetableRange(from, to, { studentId: sessionFor, fresh: true, widen: false })
+                .then(days => {
+                    const viewedKey = format(viewDate, 'yyyy-MM-dd');
+                    const viewed = days.get(viewedKey);
+                    if (viewed && viewedDayKey.current === viewedKey) {
+                        setTimetable(viewed);
+                        setTimetableKey(viewedKey);
+                    }
+                    const railDay = days.get(railTimetable?.date);
+                    if (railDay) setRailTimetable(railDay);
+                })
+                .catch(error => console.warn('Failed to refresh the upcoming timetable week', error))
+                .finally(() => { refreshing = false; });
+        };
+
+        const timer = setInterval(refreshUpcomingWeek, TIMETABLE_REFRESH_EVERY);
+        document.addEventListener('visibilitychange', refreshUpcomingWeek);
+        window.addEventListener('online', refreshUpcomingWeek);
+        refreshUpcomingWeek();
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', refreshUpcomingWeek);
+            window.removeEventListener('online', refreshUpcomingWeek);
+        };
+    }, [currentView, reauthRequired, sessionFor, viewDate, railTimetable]);
 
     useEffect(() => {
         if (!sessionFor) return;
