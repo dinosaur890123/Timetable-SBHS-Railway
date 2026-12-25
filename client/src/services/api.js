@@ -172,7 +172,6 @@ const runRefresh = async (forced) => {
                     await sleep(500);
                 }
                 if (localStorage.getItem('sbhs_refresh_token') === refreshToken) {
-                    clearTokens();
                     notifyReauthRequired();
                 } else return getAccessToken();
             }
