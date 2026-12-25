@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { subjectInk, isBreakBell, formatTime12Hour } from '../utils/timetable';
 import { isLinklessTitle, isWellioUrl } from '../utils/canvasLinks';
+import { haptic } from '../utils/haptics';
 
 const ChangeTag = ({ children, className = '' }) => (
     <span className={`shrink-0 px-1.5 py-px rounded-md border border-zinc-900/10 dark:border-white/10 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 ${className}`}>
@@ -120,6 +121,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
                     href={canvasLink}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => haptic.medium()}
                     className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     aria-label={`${name}, open in ${linkProvider}`}
                 >

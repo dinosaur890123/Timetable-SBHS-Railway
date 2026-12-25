@@ -1,0 +1,31 @@
+.privacy-view {
+  --privacy-ink: rgb(var(--m-line));
+  --privacy-muted: rgb(var(--zinc-600));
+  --privacy-rule: rgb(var(--m-line) / 0.08);
+}
+
+.privacy-section {
+  border-color: var(--privacy-rule);
+  background: rgb(var(--m-card));
+}
+.privacy-section-heading {
+  border-color: var(--privacy-rule);
+}
+.privacy-section-heading h2 { color: var(--privacy-ink); }
+.privacy-section-body > * + * { border-color: var(--privacy-rule); }
+.privacy-copy { color: var(--privacy-muted); }
+.privacy-label { color: var(--privacy-muted); }
+.privacy-copy strong { color: var(--privacy-ink); }
+
+.privacy-view h1 {
+  color: var(--privacy-ink);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.privacy-view :is(a, button):focus-visible {
+  outline: 2px solid hsl(var(--color-accent));
+  outline-offset: 4px;
+}

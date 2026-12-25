@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Bug, Lightbulb, Mail, Send, MessageSquare, CheckCircle2, Paperclip, X } from 'lucide-react';
 import { fetchMyFeedback, submitFeedback } from '../services/feedbackApi';
+import { RING_ARCS } from './SynchronLoader';
+import './privacy-view.css';
 
 const categoryOptions = [
   {
@@ -26,19 +28,19 @@ const severityLabels = {
 };
 
 const Section = ({ icon: Icon, title, children }) => (
-    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
+    <section className="privacy-section rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
+        <div className="privacy-section-heading px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center gap-2.5">
             <Icon size={15} strokeWidth={1.8} className="shrink-0 text-accent" />
             <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-white">{title}</h2>
         </div>
-        <div className="px-5 py-4 space-y-4">
+        <div className="privacy-section-body px-5 py-4 space-y-4">
             {children}
         </div>
     </section>
 );
 
 const FieldLabel = ({ children }) => (
-    <div className="text-[13px] font-medium normal-case tracking-normal text-zinc-500 dark:text-zinc-400 mb-1.5">
+    <div className="privacy-label text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
         {children}
     </div>
 );
@@ -47,12 +49,26 @@ const buttonPrimary = 'inline-flex items-center justify-center gap-2 px-4 py-2 r
 const buttonQuiet = 'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-white/[0.03] text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-white/[0.06] transition-colors';
 
 const feedbackStatus = (status) => {
-  if (status === 'implemented' || status === 'resolved') return { label: 'Implemented', colour: 'bg-emerald-500' };
-  if (status === 'rejected') return { label: 'Rejected', colour: 'bg-red-500' };
-  if (status === 'considering' || status === 'open') return { label: 'Under consideration', colour: 'bg-amber-400' };
-  if (status === 'archived') return { label: 'Archived', colour: 'bg-zinc-400' };
-  return { label: 'Received', colour: 'bg-zinc-400' };
+  if (status === 'implemented' || status === 'resolved') return { label: 'Implemented', filled: 5, stroke: 'stroke-emerald-500' };
+  if (status === 'rejected') return { label: 'Bookmarked', filled: 2, stroke: 'stroke-zinc-500 dark:stroke-zinc-400' };
+  if (status === 'considering' || status === 'open') return { label: 'Under consideration', filled: 3, stroke: 'stroke-amber-400' };
+  if (status === 'archived') return { label: 'Archived', filled: 0, stroke: 'stroke-zinc-400' };
+  return { label: 'Received', filled: 1, stroke: 'stroke-zinc-500 dark:stroke-zinc-400' };
 };
+
+const StatusRing = ({ filled, stroke, size = 18 }) => (
+  <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
+    <g fill="none" strokeLinecap="round" strokeWidth="4.6">
+      {RING_ARCS.map((d, i) => (
+        <path
+          key={i}
+          d={d}
+          className={i < filled ? stroke : 'stroke-zinc-900/15 dark:stroke-white/15'}
+        />
+      ))}
+    </g>
+  </svg>
+);
 
 const FEEDBACK_DRAFT_KEY = 'synchron_feedback_draft';
 const MAX_FEEDBACK_ATTACHMENT_FILE_BYTES = 2 * 1024 * 1024;
@@ -160,19 +176,27 @@ const FeedbackView = ({ onBack }) => {
 
   if (activeTab === 'mine') {
     return (
-      <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <button onClick={onBack} className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"><ArrowLeft size={14} /> Back to Settings</button>
+      <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <button onClick={onBack} className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"><ArrowLeft size={14} /> Back to Settings</button>
         <div className="space-y-1"><h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">My feedback</h1></div>
         {tabs}
         {feedbackError && <div className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-4 py-3 text-[13px] text-red-700 dark:text-red-300">{feedbackError}</div>}
         {feedbackLoading ? <p className="text-sm text-zinc-500">Loading your feedback...</p> : myFeedback.length ? (
           <div className="space-y-4">{myFeedback.map(entry => {
             const status = feedbackStatus(entry.status);
-            return <article key={entry.id} className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-white/[0.02]">
-              <div className={`h-1.5 ${status.colour}`} />
+            return <article key={entry.id} className="privacy-section overflow-hidden rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card">
               <div className="p-5 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold text-zinc-900 dark:text-white capitalize">{entry.category}</h2><p className="mt-1 text-xs text-zinc-500">{entry.ticketNumber} | Submitted {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : 'date unavailable'}</p></div><span className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">{status.label}</span></div>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{entry.details}</p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-white capitalize">{entry.category}</h2>
+                    <p className="mt-1 text-xs text-zinc-500">{entry.ticketNumber} | Submitted {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : 'date unavailable'}</p>
+                  </div>
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 shrink-0">
+                    <StatusRing filled={status.filled} stroke={status.stroke} />
+                    {status.label}
+                  </span>
+                </div>
+                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">{entry.details}</p>
                 {entry.updatedAt && entry.updatedAt !== entry.createdAt && <p className="text-xs text-zinc-500">Updated {new Date(entry.updatedAt).toLocaleDateString()}</p>}
               </div>
             </article>;
@@ -229,10 +253,10 @@ const FeedbackView = ({ onBack }) => {
 
   if (submittedTicket) {
     return (
-      <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+          className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
         >
           <ArrowLeft size={14} /> Back to Settings
         </button>
@@ -276,10 +300,10 @@ const FeedbackView = ({ onBack }) => {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <button
         onClick={onBack}
-        className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+        className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
       >
         <ArrowLeft size={14} /> Back to Settings
       </button>

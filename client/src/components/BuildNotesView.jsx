@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, FileCode, RefreshCw, Calendar, User, Sparkles } from 'lucide-react';
 import { fetchBuildNotes } from '../services/api';
+import SynchronLoader from './SynchronLoader';
+import './privacy-view.css';
 
 const Section = ({ icon: Icon, title, children, action }) => (
-    <section className="rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
+    <section className="privacy-section rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card overflow-hidden">
+        <div className="privacy-section-heading px-5 py-4 border-b border-zinc-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
                 <Icon size={15} strokeWidth={1.8} className="shrink-0 text-accent" />
                 <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-white">{title}</h2>
             </div>
             {action}
         </div>
-        <div className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
+        <div className="privacy-section-body divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
             {children}
         </div>
     </section>
@@ -130,11 +132,11 @@ const BuildNotesView = ({ onBack }) => {
     };
 
     return (
-        <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
             <button
                 onClick={onBack}
-                className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
             >
                 <ArrowLeft size={14} /> Back to Settings
             </button>
@@ -165,7 +167,7 @@ const BuildNotesView = ({ onBack }) => {
                 <Section icon={FileCode} title="Build notes">
                     <NoteBody>
                         <div className="py-8 text-center space-y-3">
-                            <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto" />
+                            <SynchronLoader size={32} className="mx-auto" decorative />
                             <p className="text-xs text-zinc-400">Fetching latest build notes…</p>
                         </div>
                     </NoteBody>

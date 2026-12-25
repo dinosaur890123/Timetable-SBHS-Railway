@@ -3,6 +3,8 @@ import { ArrowUpDown, ChevronLeft, ChevronRight, Star, X } from 'lucide-react';
 import { planTransitTrip } from '../services/api';
 import { StopSearch } from './transit/TransitStopSearch';
 import { JourneyRow, JourneySheet } from './transit/TransitJourney';
+import SynchronLoader from './SynchronLoader';
+import { haptic } from '../utils/haptics';
 import {
     ALL_SERVICES,
     isAllServices,
@@ -26,9 +28,7 @@ const PAGE_SPAN = 30 * 60000;
 
 const BUTTON_QUIET = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-m-line bg-m-card px-3 text-[13px] font-medium text-zinc-600 transition-colors hover:bg-zinc-900/[0.03] hover:text-zinc-900 disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-white/[0.04] dark:hover:text-white';
 
-const Spinner = () => (
-    <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current/30 border-t-current" />
-);
+const Spinner = () => <SynchronLoader size={14} decorative />;
 
 const Segmented = ({ label, options, value, onChange }) => (
     <div role="group" aria-label={label} className="paper-toggle-track inline-flex flex-wrap gap-0.5 rounded-lg bg-zinc-900/[0.05] p-0.5 dark:bg-white/[0.06]">
@@ -38,7 +38,7 @@ const Segmented = ({ label, options, value, onChange }) => (
                 key={option.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onChange(option.id)}
+                onClick={() => { haptic.light(); onChange(option.id); }}
                 className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${active ? 'bg-white text-zinc-900 shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:bg-white/[0.12] dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
             >
                 {option.label}
@@ -56,7 +56,7 @@ const ServiceToggles = ({ services, onToggle }) => (
                 key={type.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onToggle(type.id)}
+                onClick={() => { haptic.light(); onToggle(type.id); }}
                 className={`h-7 rounded-md px-2.5 text-[12px] font-medium transition-colors ${active ? 'bg-white text-zinc-900 shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:bg-white/[0.12] dark:text-white' : 'text-zinc-400 line-through hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300'}`}
             >
                 {type.label}
@@ -203,7 +203,7 @@ const TransitView = () => {
                 <div className="-my-2 flex justify-center lg:my-0 lg:pb-0.5">
                     <button
                         type="button"
-                        onClick={swapStops}
+                        onClick={() => { haptic.light(); swapStops(); }}
                         disabled={!origin && !destination}
                         aria-label="Swap origin and destination"
                         title="Swap origin and destination"
@@ -249,7 +249,7 @@ const TransitView = () => {
                 {savedTrips.map(trip => <div key={trip.id} className="inline-flex h-8 max-w-full items-center rounded-lg border border-m-line bg-m-card pl-1 pr-1">
                     <button
                         type="button"
-                        onClick={() => togglePinTrip(trip.id)}
+                        onClick={() => { haptic.light(); togglePinTrip(trip.id); }}
                         aria-label={trip.pinned ? `Unpin ${trip.origin.name} to ${trip.destination.name}` : `Pin ${trip.origin.name} to ${trip.destination.name}`}
                         title={trip.pinned ? 'Unpin trip' : 'Pin trip'}
                         className={`grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors ${trip.pinned ? 'text-accent' : 'text-zinc-300 hover:text-zinc-500 dark:text-zinc-600 dark:hover:text-zinc-400'}`}
@@ -265,7 +265,7 @@ const TransitView = () => {
                     </button>
                     <button
                         type="button"
-                        onClick={() => removeSavedTrip(trip.id)}
+                        onClick={() => { haptic.warning(); removeSavedTrip(trip.id); }}
                         aria-label={`Remove ${trip.origin.name} to ${trip.destination.name}`}
                         className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-900/[0.05] hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
                     >

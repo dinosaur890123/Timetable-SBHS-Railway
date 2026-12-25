@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CalendarDays, AlertCircle, Coffee, Umbrella, Calendar } from 'lucide-react';
 import PeriodCard from './PeriodCard';
+import SynchronLoader from './SynchronLoader';
 import { MotionConfig, motion } from 'framer-motion';
 import { format, getDay } from 'date-fns';
 import { buildCycleWeeks, buildDaySlots, describeClass, getMinutes, indexSubjects, isV2Complete, subjectInk, formatTime12Hour } from '../utils/timetable';
@@ -10,6 +11,7 @@ import { SessionLine, SessionSheet, dayKeyOf, endOf, startOf } from './clipboard
 import { termsPage, closureLabel } from '../services/pageData';
 import { fetchDayTimetable, peekDayTimetable } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
+import { haptic } from '../utils/haptics';
 
 const SessionRow = ({ session, isPast, onOpen }) => {
     const startTime = startOf(session);
@@ -34,7 +36,7 @@ const CycleCell = ({ classInfo, onSelect }) => {
     };
     return (
         <div
-            onClick={onSelect}
+            onClick={() => { haptic.tick(); onSelect?.(); }}
             title={name}
             {...(colour ? subjectInk(colour) : {})}
             className={`press press-soft relative flex min-h-[3rem] flex-col items-start justify-center rounded-xl border px-1.5 py-1 md:flex-row md:items-center md:py-2 ${colour ? 'subject-bar cycle-cell-subject-bar pl-[18px] md:pl-5 md:pr-2.5' : 'md:px-2.5'} text-left cursor-pointer transition-all duration-200 ${
@@ -56,7 +58,7 @@ const CycleCell = ({ classInfo, onSelect }) => {
 
 const DayLoader = () => (
     <div className="flex min-h-48 items-center justify-center" role="status" aria-label="Loading timetable">
-        <span className="h-7 w-7 rounded-full border-[3px] border-accent/25 border-t-accent animate-spin" />
+        <SynchronLoader size={36} decorative />
     </div>
 );
 

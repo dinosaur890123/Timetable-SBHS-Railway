@@ -33,7 +33,7 @@ selection. It is never decoration on its own.
 ![Settings with the blue accent: only the active nav icon, the selected swatch, the switch and the avatar pick it up](docs/design/02-one-accent.png)
 
 *With the blue accent, colour appears only on the active Settings icon, the selected swatch, the "on" switch, the
-avatar initials and the brand-mark dot. Everything else stays neutral, apart from a faint ambient wash.*
+avatar initials and the brand-mark dot. Everything else stays neutral.*
 
 ### 3. Depth through layers, not lines
 
@@ -89,7 +89,7 @@ component classes. Sources of truth:
 | --- | --- |
 | `client/src/index.css` | Base neutral scale, accent variables, fonts |
 | `client/src/theme/modern.css` | Modern surfaces, typography/radius retuning, focus, scrollbars, tile spotlight |
-| `client/src/theme/colorThemes.css` | Per-accent tinting of neutrals and surfaces (generated), ambient glow |
+| `client/src/theme/colorThemes.css` | Per-accent tinting of neutrals and surfaces (generated) |
 | `client/tailwind.config.js` | Maps the variables to Tailwind (`zinc-*`, `m-*`, `accent`) |
 
 ### Surfaces
@@ -134,7 +134,8 @@ Use the accent for:
 - the current or live item (current period, today)
 - text selection (`bg-accent text-accent-contrast`)
 - primary buttons (`bg-accent text-accent-contrast`)
-- ambient glows (`.m-ambient`, `.m-dots`, tile spotlight), always at ≤ 10% alpha
+- the lit arcs of the [day ring](#ambient-mode)
+- the tile spotlight, at ≤ 10% alpha
 
 Don't use it for large filled regions, body text, or more than one call-to-action per view.
 
@@ -225,7 +226,7 @@ Defined in `client/src/components/modern/ModernShell.jsx`.
 ┌──────────┬─────────────────────────────────────────────┐
 │ Sidebar  │  Topbar (sticky, h-14, panel/80 + blur)     │
 │ w-60     ├─────────────────────────────────────────────┤
-│ on       │  .m-dots header glow                        │
+│ on       │  day ring (Ambient)                         │
 │ m-page   │  Content  (p-4 md:p-8, max-w-7xl)           │
 │          │                                             │
 │ Profile  │  main panel: bg-m-panel, rounded-2xl,       │
@@ -332,31 +333,137 @@ Skeletons use `bg-zinc-900/[0.05] dark:bg-white/[0.06]` with `animate-pulse-subt
 (`.period-start`) and its colour stripe swells (`.period-stripe`), the finished one fades back over 700ms, and the Now
 card's sheen sweeps across as the new class rises in. Opening the app or browsing days never counts as a bell.
 
-**Ambient light** (`components/modern/AmbientLight.jsx`) is the one deliberate exception to "glows stay at 10%
-or less". Three drifting glows follow the time of day, from dawn pinks to midday sky to sunset violets and night
-blues, blending between keyframes. It's noticeable on purpose, at 62% opacity in light mode and 38% in dark, and
-students can turn it off in Settings. The live class's card is likewise washed in its subject colour
-(`.subject-wash`).
+The live class's card is washed in its subject colour (`.subject-wash`). For the ring of grains behind the app, see
+[Ambient mode](#ambient-mode).
 
-Under `prefers-reduced-motion: reduce`, animations and transitions are cut to near zero globally, ambient drift and
+Under `prefers-reduced-motion: reduce`, animations and transitions are cut to near zero globally, the day ring and
 the bell pulse stop entirely, and blurs are dropped. Don't bypass this with inline styles.
+
+---
+
+## Ambient mode
+
+*Settings → Interface → Ambient*, with *Day ring* on. It lives in `client/src/components/ambient/`. It shares the landing
+page's idea but not its engine: the logo is five arcs, and a school day is five periods.
+
+**The rule.** Nothing here is decoration. If a light, a movement or a colour doesn't tell you something about the day,
+it doesn't belong. No gradients, no blurred blobs, no glow for its own sake.
+
+**What it says, without being read:**
+
+| You see | It means |
+| --- | --- |
+| Accent light creeping along one arc | This period, up to now |
+| Arcs that keep some of that light | Periods done. The ring fills over the day |
+| Grains loosening and drifting | Recess, lunch or a free period |
+| One ripple out of an arc | The bell, and only if you were here for it |
+| The whole ring lit for a few seconds | The last bell |
+| A loose, unlit ring | No school today |
+| Warmer or cooler ground and grains | The time of day |
+| Fairy lights in the ring | December, New Year, or the admin's *Festive ambient light* switch |
+
+**Two places to be.** On the home page during school the ring gathers round the countdown (`NowDial` in `Home.jsx`
+marks the spot with `useDialSlot`; size and position are plain CSS in `ambient.css`). Everywhere else it opens out into
+one large fine orbit behind the page. It's the same grains, so changing page is one movement.
+
+**Why it feels calm.**
+
+- It breathes five and a half times a minute, the pace of someone at rest, and only by a few per cent.
+- It steps back while you scroll or type, and is only a trace behind the column you're reading (`data-ambient-words`).
+- The countdown's seconds are quiet and don't roll. A large ticking number is a stressful thing to sit next to.
+- Nothing turns red or speeds up as time runs out.
+- The grains gather with a flourish the first time each day. After that they're just there.
+- The pointer parts them, and pressing empty ground sends a ripple. Neither does anything else.
+
+**It just works.** The words are plain HTML that never waits for the ring. The engine loads on its own after the app. It
+draws at 30 frames a second at rest, 12 when the window isn't focused and none in a hidden tab. A device that can't keep
+up gets fewer grains, then no glow, then a still picture. Without hardware WebGL2 the ring is five plain strokes. With
+`prefers-reduced-motion` nothing moves by itself. In light mode the hour's tint darkens the quiet greys along with the
+ground, so small text on it stays above 4.5:1.
+
+**Files:** `day.js` turns a timetable into five stretches and says how each arc should look; `AmbientDay.jsx` feeds it
+the time, the accent and the hour's light; `dayField.js` places and paces the ring; `renderer.js` and `shaders.js` draw
+it. The ring always has five arcs: a day with fewer classes halves its longest, and one with more lets short neighbours
+share.
+
+---
+
+## Little surprises
+
+Small things for people to find, in `client/src/components/moments/`. They're the exception to "nothing is decoration", so
+they have rules of their own: **they never block the timetable, never make a sound, never nag, and don't play with
+reduced motion.** Each one happens because of something real, not at random.
+
+| Surprise | When | Where |
+| --- | --- | --- |
+| **The Friday bell.** The countdown's digits shake, fall off the page, bounce and burst, as the ring lights up. The greeting becomes "Enjoy the weekend" | The last bell of the week or the term, if you're on the home page to see it | `dropDigits.js`, `Home.jsx` |
+| **Go to bed.** The greeting has a word with you, with how long until your first class. If there's no school, "Still up?" | Midnight to 5 am | `Home.jsx` |
+| **The moon.** Dots gather into a moon and the light comes round it. About six seconds, and any press, key or scroll sends it away | Once a night: the first time the app is open after twelve | `MidnightMoon.jsx`, `moonField.js` |
+| **Still Physics.** A dry remark at the bottom of the screen | Three or more reloads in a row, 12 seconds apart at most. Only if today's timetable really is the same, and never when offline, signed out or on saved data | `StillSame.jsx`, `reloads.js` |
+| **Wind up the ring.** Hold the logo and the day ring pulls back; let go and it whips round, and every arc returns to its place | Any time. A tap on the logo still goes home | `WindUpMark.jsx`, `ambient/ringSpin.js` |
+
+Don't make jokes about attendance, substitutes or results.
+
+---
+
+## Loading
+
+One idea at two sizes: the logo's five arcs stay still and a light goes round them, clockwise.
+
+- **Inside the app**, use `SynchronLoader` (`client/src/components/SynchronLoader.jsx`) instead of a spinner. It's an SVG that
+  only animates opacity. Add `decorative` when something next to it already says what's loading. Refresh buttons keep
+  their own icons.
+- **The loading screen** (`client/src/components/loader/`) is the same thing full size and made of dots, for when there's
+  nothing to show yet, mainly signing in. `LoadingCurtain` sits beside the app in `main.jsx`. Put `<LoadingHold>` where
+  something is loading: if that takes longer than `wait` milliseconds the screen goes up. When it unmounts, the whole
+  ring lights and opens, and whatever took its place is on the other side.
+
+**Keep:** it never makes anyone wait. It doesn't appear for quick loads, just fades if it was barely seen, and is gone about
+a second after loading ends, with the page usable from the moment the ring starts to open. Anything that makes an entrance
+waits for it with `isCurtainUp`. Without WebGL2, or with `prefers-reduced-motion`, it shows `SynchronLoader` instead.
 
 ---
 
 ## Landing page
 
-`client/src/components/LandingPage.jsx` is what signed-out visitors see. It is always dark and, unlike the app,
-scrolls as an ordinary document (no inset panel, no inner scroll area).
+`client/src/components/LandingPage.jsx` is what signed-out visitors see. It's one screen and nothing else: a headline, a
+button and the ring. It ignores the visitor's theme and uses three colours, all from the logo: cream `#F4EBDA`, a
+warm ink `#171411` (Paper's dark desk) and the one blue arc `#1E8FE1`. Don't add a fourth. The ground colour is also in
+`ringField.js`, the loading screen and `index.html`.
 
-- **Hero:** the headline, one primary "Sign in with SBHS" button, and a miniature of the real home page. The miniature
-  eases back slightly as you scroll away.
-- **The day:** a Tuesday told as five chapters (before school, a substitute and room change, the countdown, Clipboard at
-  lunch, tomorrow saved offline). A sticky clock rolls from 8:00 to 15:20 as you scroll, the day's rail beside it dims
-  what's past and marks what's on like the timetable does, and the ambient light follows that clock instead of the real
-  one. Each chapter's time is reached when its middle crosses a reading line at 60% of the viewport. This is measured
-  with `getBoundingClientRect`, not framer's `useScroll({ target })`, because `offsetTop` ignores the `--ui-scale` zoom.
-- **What's inside:** the rest of the sidebar as a numbered index, not a grid of icon cards.
-- Every UI fragment is drawn with the same classes as the real component it mirrors. Only show features the app has.
+**The idea.** The logo is five arcs with one lit, and a school day is five periods with one live. So the ring is a day as a
+dial, with the live period lit up to now. Drag it (or use the arrow, Page and Home/End keys) to move through the day. Each
+bell sends out a ripple. The middle names the period, and pointing at the sign-in button lights the whole ring and says
+*Welcome!*
+
+**Arriving.** The page opens on a field of dots over the whole screen, near and far. In one movement of about two seconds
+they wind in and build the ring clockwise, each glowing as it lands. The headline and the period come out of the same
+dots: they land as letters, then harden into the real text from left to right. Smaller words come into focus. Nothing
+slides, and there's no black hold and no separate acts. With reduced motion everything is simply in place. A script in
+`index.html` keeps the first paint dark until it starts, so the words don't show, vanish and come back.
+
+All of it follows one number, `--lp-t`, which the engine moves from 0 to 1. Give an element `lp-in` and a `--at` (when it
+starts) to bring it into focus, or `lp-type` and `data-words` to have dots spell it out. The real text is in the page the
+whole time.
+
+If the page itself was slow to load, the loading screen's ring opens onto the field of dots, and the page builds from there.
+
+**How it works** (`client/src/components/landing/`):
+
+- `shaders.js`: WebGL2, no library. Every arc is a *capsule*: centre, length, thickness, rotation and curvature.
+- `dotType.js`: finds where the dots go to spell a word, by drawing it to a scratch canvas exactly where the browser set it.
+- `renderer.js`: draws the particles as light. `../dots/darkroom.js`, shared with the loading screen, spreads that into a
+  glow and develops the two together so highlights roll off instead of clipping. Devices that can't do that, or can't keep
+  up, skip the glow.
+- `ringField.js`: the engine. It measures the dial with `getBoundingClientRect` every frame, so layout stays in the markup
+  and survives the `--ui-scale` zoom. To move or resize the ring, change `.lp-dial`.
+- `sampleDay.js`: the made-up day. The page labels it as a sample; never pass it off as live.
+- Per-frame values are written through refs, not React state.
+
+**Keep:** text is plain HTML that's readable before anything loads. Devices that can't keep up draw fewer particles.
+Without WebGL2 the ring is drawn flat. With `prefers-reduced-motion` nothing drifts or ripples. The page fits one screen
+without scrolling except on very small phones. It's repeated in `index.html` (`#seo-shell`) so there's no jump when the app
+boots, so change both together. Only show features the app has.
 
 ## Voice
 
@@ -402,6 +509,6 @@ preferences. `?look=paper` / `?look=synchron` also sets the choice anywhere else
   to navigation icons, timetable bars, change highlights, controls, and the logo dot. Related accents can share the
   same paper surface tint; the soft light stays on the ground only (fixed, low contrast, never on a sheet or control).
   The primary button keeps its 2px ink-key edge and travel. Text selection uses the paper highlighter.
-- **Depth:** paper on paper. Ambient light, header dots, tile spotlight and the live card's gradient are off. Radii
+- **Depth:** paper on paper. The day ring, tile spotlight and the live card's gradient are off. Radii
   are NoteFlow's (10 / 14 / 18, squircle where supported).
 - **Motion:** press is 1px with no overshoot. The swipe draws once. Everything else is unchanged.

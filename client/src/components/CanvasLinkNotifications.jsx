@@ -4,6 +4,7 @@ import { AlertTriangle, Bell, Check, CheckCircle2, ExternalLink, FileCode, Flag,
 import { formatDistanceToNow } from 'date-fns';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { useNotifications } from '../context/NotificationsContext';
+import { haptic } from '../utils/haptics';
 
 const SEEN_KEY = 'canvas_link_seen';
 const NOTICE_SEEN_KEY = 'archived_notice_seen';
@@ -116,6 +117,7 @@ const CanvasLinkNotifications = ({
     };
 
     const dismissAdminNotice = (id) => {
+        haptic.light();
         setDismissedAdminNotices(prev => {
             const next = new Set(prev);
             next.add(id);
@@ -125,6 +127,7 @@ const CanvasLinkNotifications = ({
     };
 
     const dismissLinkNotice = (id) => {
+        haptic.light();
         setDismissedLinkNotices(prev => {
             const next = new Set(prev);
             next.add(id);
@@ -144,6 +147,7 @@ const CanvasLinkNotifications = ({
     };
 
     const dismissBuildNote = (id) => {
+        haptic.light();
         setDismissedBuildNotes(prev => {
             const next = new Set(prev);
             next.add(id);

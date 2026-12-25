@@ -8,7 +8,12 @@ import { openPipWindow, renderPipTimer } from '../utils/pipTimer';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments, peekDayTimetable } from '../services/api';
 import { termsPage, monthEventsPage, isNearTermEnd, isLastSchoolDayBeforeHolidays } from '../services/pageData';
+import { haptic } from '../utils/haptics';
 import { useCachedLoad } from '../utils/pageCache';
+import { useDialSlot } from './ambient/dialSlot';
+import MidnightMoon from './moments/MidnightMoon';
+import StillSame from './moments/StillSame';
+import { dropDigits, measureCountdown } from './moments/dropDigits';
 import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
 
 const getMinutes = (timeStr) => {
@@ -164,7 +169,7 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
                 <button
                     key={mode}
                     ref={el => { if (el) tabsRef.current[mode] = el; }}
-                    onClick={() => onViewModeChange?.(mode)}
+                    onClick={() => { haptic.tick(); onViewModeChange?.(mode); }}
                     className={`relative z-10 px-2.5 py-1 text-xs font-medium capitalize rounded-md transition-colors ${viewMode === mode ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                 >
                     {mode}
@@ -207,7 +212,7 @@ const SubjectDot = ({ colour }) => colour
     ? <span aria-hidden className="inline-block w-2 h-2 shrink-0 rounded-full subject-fill" {...subjectInk(colour)} />
     : null;
 
-const ClassTitle = ({ period, className, inPip = false }) => {
+const ClassTitle = ({ period, className, inPip = false, dot = true }) => {
     const { getLink, linksEnabled } = useCanvasLinks();
     const link = linksEnabled ? getLink(period.title, period.year) : null;
     const name = period.fullTitle || period.title;
@@ -220,7 +225,7 @@ const ClassTitle = ({ period, className, inPip = false }) => {
     );
     return (
         <div className="flex items-center gap-2 min-w-0">
-            <SubjectDot colour={period.colour} />
+            {dot && <SubjectDot colour={period.colour} />}
             {link ? (
                 <a href={link} target="_blank" rel="noopener noreferrer" className={`${className} block hover:underline decoration-zinc-400/50 underline-offset-4`}>
                     {label}
@@ -279,7 +284,7 @@ const RollingText = ({ text }) => (
 
 const Countdown = ({ mins, caption, inPip = false }) => (
     <div className={`flex items-baseline ${inPip ? 'gap-2' : 'gap-1.5 sm:gap-2'}`}>
-        <span className={`${inPip ? 'text-[30px]' : 'text-[24px] sm:text-[30px]'} leading-none font-medium tracking-tight tabular-nums text-zinc-900 dark:text-white`}>
+        <span data-countdown={inPip ? undefined : ''} className={`${inPip ? 'text-[30px]' : 'text-[24px] sm:text-[30px]'} leading-none font-medium tracking-tight tabular-nums text-zinc-900 dark:text-white`}>
             <span className="sr-only">{formatCountdown(mins)}</span>
             <span aria-hidden><RollingText text={formatCountdown(mins)} /></span>
         </span>
@@ -312,44 +317,39 @@ const PipPopoutButton = ({ onClick }) => (
     </button>
 );
 
-const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey, canPopout = false, onOpenPip, inPip = false }) => {
-    const clipboardSlots = buildClipboardSlots(clipboardSessions, dayKey);
-    const allSlots = [...slots, ...clipboardSlots].sort((a, b) => a.startMin - b.startMin);
+const slotTitle = (p) => {
+    const raw = p?.fullTitle || p?.title || '';
+    return /^sp[\s-]?\d*$/i.test(raw.trim()) ? 'Sport' : raw.replace(/\s*\d+$/, '');
+};
+/** Just the subject, for when the app is talking: "Mathematics", not "12 Mathematics". */
+const subjectName = (p) => slotTitle(p).replace(/^\d{1,2}\s+/, '');
+const countdownCaption = (slot, inTransition = false) => {
+    if (!slot) return null;
+    if (slot.isEndOfDay) return 'until end of day';
+    return isClass(slot) && !inTransition ? 'until transition' : `until ${slotTitle(slot.period)}`;
+};
 
+/** What's on right now, how long it has left and what follows. Null when there's nothing to count down to. */
+const describeNow = ({ slots, nowMin, isLive, clipboardSessions, dayKey }) => {
+    const allSlots = [...slots, ...buildClipboardSlots(clipboardSessions, dayKey)].sort((a, b) => a.startMin - b.startMin);
     if (allSlots.length === 0) return null;
 
     const dayStart = allSlots[0].startMin;
     const dayEnd = allSlots[allSlots.length - 1].endMin;
-
     if (!isLive || nowMin >= dayEnd) return null;
-
-    const popoutButton = canPopout && !inPip && onOpenPip ? <PipPopoutButton onClick={onOpenPip} /> : null;
-
-    const slotTitle = (p) => {
-        const raw = p?.fullTitle || p?.title || '';
-        return /^sp[\s-]?\d*$/i.test(raw.trim()) ? 'Sport' : raw.replace(/\s*\d+$/, '');
-    };
-    const countdownCaption = (slot, inTransition = false) => {
-        if (!slot) return null;
-        if (slot.isEndOfDay) return 'until end of day';
-        return isClass(slot) && !inTransition ? 'until transition' : `until ${slotTitle(slot.period)}`;
-    };
 
     if (nowMin < dayStart) {
         const first = allSlots[0];
-        return (
-            <RailCard phase="before-school" inPip={inPip}>
-                <RailLabel aside={popoutButton} inPip={inPip}>Before school</RailLabel>
-                <Countdown
-                    mins={first.startMin - nowMin}
-                    caption={first.isBreak
-                        ? `until ${slotTitle(first.period)}`
-                        : first.isExtracurricular ? 'until first session' : 'until first class'}
-                    inPip={inPip}
-                />
-                <ThenLine slot={first} prefix="First" inPip={inPip} />
-            </RailCard>
-        );
+        return {
+            phase: 'before-school',
+            label: 'Before school',
+            left: first.startMin - nowMin,
+            caption: first.isBreak
+                ? `until ${slotTitle(first.period)}`
+                : first.isExtracurricular ? 'until first session' : 'until first class',
+            next: first,
+            prefix: 'First'
+        };
     }
 
     const current = allSlots.find(s => nowMin >= s.startMin && nowMin < s.endMin);
@@ -362,43 +362,114 @@ const NowCard = ({ slots, nowMin, isLive, clipboardSessions, dayKey, canPopout =
         bell: { time: endOfDayTime },
         period: { title: 'End of day', fullTitle: 'End of day' }
     };
-    const schoolLeft = <span className="text-[12px] text-zinc-400 tabular-nums">{formatDuration(dayEnd - nowMin)} left today</span>;
 
     if (!current || (!isClass(current) && !current.isExtracurricular)) {
         const end = current ? current.endMin : (next?.startMin ?? dayEnd);
         const start = current ? current.startMin : nowMin;
-        const aside = popoutButton ? (
-            <div className="flex items-center gap-1.5">
-                {schoolLeft}
-                {popoutButton}
-            </div>
-        ) : schoolLeft;
+        return {
+            phase: current ? `break-${current.bellId}` : 'between',
+            label: current ? slotTitle(current.period) : 'Between classes',
+            left: end - nowMin,
+            caption: countdownCaption(next, !current),
+            progress: ((nowMin - start) / Math.max(1, end - start)) * 100,
+            dayLeft: dayEnd - nowMin,
+            next,
+            prefix: 'Next'
+        };
+    }
+
+    return {
+        phase: current.isExtracurricular ? `extracurricular-${current.bellId}` : `class-${current.bellId}`,
+        period: current.period,
+        left: current.endMin - nowMin,
+        caption: countdownCaption(next),
+        progress: ((nowMin - current.startMin) / (current.endMin - current.startMin)) * 100,
+        next,
+        prefix: 'Next'
+    };
+};
+
+const NowCard = ({ canPopout = false, onOpenPip, inPip = false, ...day }) => {
+    const now = describeNow(day);
+    if (!now) return null;
+
+    const popoutButton = canPopout && !inPip && onOpenPip ? <PipPopoutButton onClick={onOpenPip} /> : null;
+    const thenLine = <ThenLine slot={now.next} prefix={now.prefix} inPip={inPip} />;
+
+    if (now.period) {
         return (
-            <RailCard phase={current ? `break-${current.bellId}` : 'between'} inPip={inPip}>
-                <RailLabel aside={aside} inPip={inPip}>{current ? slotTitle(current.period) : 'Between classes'}</RailLabel>
-                <Countdown mins={end - nowMin} caption={countdownCaption(next, !current)} inPip={inPip} />
-                <Progress value={((nowMin - start) / Math.max(1, end - start)) * 100} inPip={inPip} />
-                <ThenLine slot={next} prefix="Next" inPip={inPip} />
+            <RailCard phase={now.phase} colour={now.period.colour} inPip={inPip}>
+                <div className="flex items-start justify-between gap-2">
+                    <ClassTitle
+                        period={now.period}
+                        inPip={inPip}
+                        className={`min-w-0 whitespace-normal break-words ${inPip ? 'text-lg' : 'text-base sm:text-lg'} font-semibold tracking-tight text-zinc-900 dark:text-white`}
+                    />
+                    {popoutButton}
+                </div>
+                <div className="mt-2"><Countdown mins={now.left} caption={now.caption} inPip={inPip} /></div>
+                <Progress value={now.progress} colour={now.period.colour} inPip={inPip} />
+                {thenLine}
             </RailCard>
         );
     }
 
-    const isExtracurricular = current.isExtracurricular;
+    const schoolLeft = now.dayLeft != null && (
+        <span className="text-[12px] text-zinc-400 tabular-nums">{formatDuration(now.dayLeft)} left today</span>
+    );
+    const aside = schoolLeft && popoutButton ? (
+        <div className="flex items-center gap-1.5">
+            {schoolLeft}
+            {popoutButton}
+        </div>
+    ) : schoolLeft || popoutButton;
 
     return (
-        <RailCard phase={isExtracurricular ? `extracurricular-${current.bellId}` : `class-${current.bellId}`} colour={current.period.colour} inPip={inPip}>
-            <div className="flex items-start justify-between gap-2">
-                <ClassTitle
-                    period={current.period}
-                    inPip={inPip}
-                    className={`min-w-0 whitespace-normal break-words ${inPip ? 'text-lg' : 'text-base sm:text-lg'} font-semibold tracking-tight text-zinc-900 dark:text-white`}
-                />
-                {popoutButton}
-            </div>
-            <div className="mt-2"><Countdown mins={current.endMin - nowMin} caption={countdownCaption(next)} inPip={inPip} /></div>
-            <Progress value={((nowMin - current.startMin) / (current.endMin - current.startMin)) * 100} colour={current.period.colour} inPip={inPip} />
-            <ThenLine slot={next} prefix="Next" inPip={inPip} />
+        <RailCard phase={now.phase} inPip={inPip}>
+            <RailLabel aside={aside} inPip={inPip}>{now.label}</RailLabel>
+            <Countdown mins={now.left} caption={now.caption} inPip={inPip} />
+            {now.progress != null && <Progress value={now.progress} inPip={inPip} />}
+            {thenLine}
         </RailCard>
+    );
+};
+
+/**
+ * The Now card in ambient mode: the same words, with the ring of grains (AmbientDay) in place of the card and its
+ * progress bar. The ring only decorates the slot, so this reads the same if it never loads.
+ */
+const NowDial = ({ canPopout = false, onOpenPip, ...day }) => {
+    const slotRef = useDialSlot();
+    const now = describeNow(day);
+    // The seconds are there if you want them, but they're quiet, and nothing here rolls. Only the ring moves.
+    const [, minutes, seconds] = now ? formatCountdown(now.left).match(/^(.*)(:\d\d)$/) : [];
+
+    return (
+        <section className="now-dial">
+            <div className="now-dial__face">
+                <div ref={slotRef} className="now-dial__ring" />
+                {now && (
+                    <div className="now-dial__words">
+                        {now.period ? (
+                            <ClassTitle
+                                period={now.period}
+                                dot={false}
+                                className="now-dial__title min-w-0 break-words text-[15px] font-medium leading-snug text-zinc-900 dark:text-white"
+                            />
+                        ) : (
+                            <div className="now-dial__title text-[15px] font-medium leading-snug text-zinc-900 dark:text-white">{now.label}</div>
+                        )}
+                        <div data-countdown className="now-dial__count font-semibold leading-none tabular-nums text-zinc-900 dark:text-white">
+                            <span className="sr-only">{formatCountdown(now.left)}</span>
+                            <span aria-hidden>{minutes}<span className="now-dial__seconds">{seconds}</span></span>
+                        </div>
+                        {now.caption && <div className="text-[13px] leading-snug text-zinc-500 dark:text-zinc-400">{now.caption}</div>}
+                    </div>
+                )}
+                {canPopout && onOpenPip && <div className="now-dial__popout"><PipPopoutButton onClick={onOpenPip} /></div>}
+            </div>
+            {now && <ThenLine slot={now.next} prefix={now.prefix} />}
+        </section>
     );
 };
 
@@ -446,7 +517,7 @@ export const NowCardPipHost = ({ pipWindow, railTimetable, timetableData, clipbo
     );
 };
 
-const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode = 'daily', onViewModeChange, clipboardSessions = [], currentWeek, dayNav, isPipOpen = false, canPopout = false, onOpenPip, children }) => {
+const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode = 'daily', onViewModeChange, clipboardSessions = [], currentWeek, dayNav, isPipOpen = false, canPopout = false, onOpenPip, dial = false, healthy = true, children }) => {
     const [animateGreeting] = useState(() => !hasNoteFlowHighlightAnimationPlayed());
     useEffect(() => { if (animateGreeting) markNoteFlowHighlightAnimationPlayed(); }, [animateGreeting]);
     const [now, setNow] = useState(new Date());
@@ -633,8 +704,9 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             }
         })();
 
+    const NowPanel = dial ? NowDial : NowCard;
     const rail = showRail && (
-        <NowCard
+        <NowPanel
             slots={slots}
             nowMin={nowMin}
             isLive={isLive}
@@ -665,11 +737,43 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         nearTermEnd && isLastSchoolDayBeforeHolidays(todayDate, terms, todayEvents)
     ), [nearTermEnd, todayDate, terms, todayEvents]);
 
+    // The Friday bell: the last bell of the week, or of the term, if you're here to see it go.
+    const isWeekEnding = isLive && classCount > 0 && (weekday === 5 || isLastDayOfTerm);
+    const bellWatch = useRef({ minute: null, at: null });
+    useEffect(() => {
+        const watch = bellWatch.current;
+        const rung = watch.minute !== null && watch.minute < dayEnd && nowMin >= dayEnd && nowMin - watch.minute < 0.1;
+        watch.minute = nowMin;
+        if (!isWeekEnding) return;
+        // The countdown leaves the page as the bell goes, so keep note of where it was.
+        if (!rung) watch.at = dayEnd - nowMin < 0.2 && nowMin < dayEnd ? measureCountdown() || watch.at : null;
+        else if (watch.at && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) dropDigits(watch.at);
+    }, [nowMin, dayEnd, isWeekEnding]);
+
+    // Past midnight the greeting has a word with you.
+    const isNight = clock.hour < 5 && todayMatches;
+    const firstToday = todaySlots.find(isClass);
+    const night = isNight && {
+        word: firstToday ? 'Go to bed' : 'Still up',
+        mark: firstToday ? '' : '?',
+        detail: firstToday ? `${subjectName(firstToday.period)} starts in ${formatDuration(firstToday.startMin - nowMin)}.` : 'No school today, so carry on.'
+    };
+    const greeting = night ? night.word : weekday === 5 && afterSchool ? 'Enjoy the weekend' : getGreeting(now.getHours());
+
+    const onNow = describeNow({ slots, nowMin, isLive, clipboardSessions, dayKey });
+    const dayAsSeen = todayMatches ? JSON.stringify(todaySlots.map(({ period, startMin }) => [startMin, period.title, period.room, period.fullTeacher])) : null;
+
     const headerWidth = showRail ? 'max-w-5xl' : 'max-w-3xl';
     const contentWidth = isCycle ? 'max-w-6xl' : headerWidth;
 
     return (
         <div>
+            <MidnightMoon
+                night={night ? todayKey : null}
+                headline={night && `${isBirthday ? 'Happy birthday' : night.word}, ${user?.givenName || 'there'}${isBirthday ? '!' : night.mark || '.'}`}
+                detail={night && !isBirthday ? night.detail : null}
+            />
+            <StillSame day={dayAsSeen} on={onNow ? subjectName(onNow.period) || onNow.label.toLowerCase() : 'nothing on'} healthy={healthy} />
             <div className={`mx-auto ${headerWidth}`}>
             <header className={showScanPill ? 'mb-1 md:mb-3' : 'mb-3 md:mb-8'}>
                 <div className="md:flex md:items-center md:justify-between md:gap-4">
@@ -679,8 +783,9 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                                 ? <>Happy birthday <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span><span className="relative z-[1]">!</span></>
                                 : isLastDayOfTerm
                                     ? <>Have a great break, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span><span className="relative z-[1]">!</span></>
-                                    : <>{getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span></>}
+                                    : <>{greeting}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>{night?.mark && <span className="relative z-[1]">{night.mark}</span>}</>}
                         </h1>
+                        {night && !isBirthday && <p className="mt-1.5 text-[15px] text-zinc-500 dark:text-zinc-400 tabular-nums">{night.detail}</p>}
                         {showScanPill && (
                             <p className={`mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold leading-tight md:px-2.5 md:py-1 ${scanPillTone}`}>
                                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${scanDotTone}`} />

@@ -129,52 +129,6 @@ html[data-ui="modern"] .relative-tile-wrapper:hover::after {
   box-shadow: var(--m-shadow-lg);
 }
 
-.m-dots {
-  background-image:
-    radial-gradient(600px circle at 50% -120px, hsl(var(--color-accent) / 0.07), transparent 70%),
-    radial-gradient(rgb(var(--m-line) / 0.09) 1px, transparent 1px);
-  background-size: 100% 100%, 18px 18px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 10%, transparent 70%);
-  mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 10%, transparent 70%);
-}
-
-@property --ambient-a { syntax: '<color>'; inherits: false; initial-value: transparent; }
-@property --ambient-b { syntax: '<color>'; inherits: false; initial-value: transparent; }
-@property --ambient-c { syntax: '<color>'; inherits: false; initial-value: transparent; }
-
-.ambient {
-  position: absolute;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: .35;
-  transition: opacity 900ms ease;
-}
-.dark .ambient { opacity: .22; }
-.ambient--panel {
-  inset: 0 0 auto 0;
-  height: 640px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent);
-  mask-image: linear-gradient(to bottom, #000 25%, transparent);
-}
-.ambient--page { inset: 0; }
-.ambient__blob {
-  position: absolute;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  will-change: transform;
-  transition: --ambient-a 4s linear, --ambient-b 4s linear, --ambient-c 4s linear;
-}
-.ambient__blob--a { width: 62%; top: -38%; left: -14%; background: radial-gradient(closest-side, var(--ambient-a), transparent); animation: ambient-drift-a 34s ease-in-out infinite alternate; }
-.ambient__blob--b { width: 58%; top: -44%; right: -16%; background: radial-gradient(closest-side, var(--ambient-b), transparent); animation: ambient-drift-b 42s ease-in-out infinite alternate; }
-.ambient__blob--c { width: 46%; top: -22%; left: 30%; background: radial-gradient(closest-side, var(--ambient-c), transparent); animation: ambient-drift-c 50s ease-in-out infinite alternate; }
-.ambient--festive .ambient__blob--a { width: 56%; top: -18%; left: -7%; }
-.ambient--festive .ambient__blob--b { width: 56%; top: -18%; right: -7%; }
-.ambient--festive .ambient__blob--c { width: 44%; top: 0; left: 28%; }
-@keyframes ambient-drift-a { to { transform: translate3d(10%, 8%, 0) scale(1.1); } }
-@keyframes ambient-drift-b { to { transform: translate3d(-12%, 10%, 0) scale(1.06); } }
-@keyframes ambient-drift-c { to { transform: translate3d(6%, 14%, 0) scale(1.14); } }
-
 html[data-ui="modern"] :is(button, [role="button"], a[href], summary, .press):not(:disabled):not([data-no-press]) {
   --press-scale: .96;
   transition-property: scale, transform, translate, color, background-color, border-color, opacity, box-shadow, fill, stroke, text-decoration-color;
@@ -201,7 +155,6 @@ html[data-ui="modern"] :is(button, [role="button"], a[href], summary, .press):no
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
-  html[data-ui="modern"] .ambient__blob { animation: none !important; }
 }
 
 @media (min-width: 1280px) and (min-height: 760px) { html[data-ui="modern"] { --ui-scale: 1.04; } }
@@ -219,24 +172,6 @@ html[data-ui="modern"] .min-h-screen { min-height: calc(100vh / var(--ui-scale))
 }
 
 .tabular-nums { white-space: nowrap; }
-
-@media (max-width: 767px) {
-  .ambient { opacity: .5; }
-  .dark .ambient { opacity: .32; }
-  .ambient--festive { opacity: .42; }
-  .dark .ambient--festive { opacity: .28; }
-  .ambient--panel {
-    height: 100%;
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
-    mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
-  }
-  .ambient__blob--a { width: 85%; top: -14%; left: -22%; }
-  .ambient__blob--b { width: 80%; top: -20%; right: -24%; }
-  .ambient__blob--c { width: 65%; top: -4%; left: 24%; }
-  .ambient--festive .ambient__blob--a { width: 66%; top: 4%; }
-  .ambient--festive .ambient__blob--b { width: 66%; top: 4%; }
-    .ambient--festive .ambient__blob--c { width: 54%; top: 9%; }
-}
 
 /* Custom background: one fixed photo behind the shell. The photo is softened and veiled, and the main panel becomes a
    frosted sheet, so the picture reads as mood while text keeps its contrast. Set by AppBackground.jsx. */

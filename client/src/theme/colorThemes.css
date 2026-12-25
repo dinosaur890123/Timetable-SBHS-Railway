@@ -395,24 +395,6 @@ html.dark.theme-navy {
 
 }
 
-html[class*="theme-"] .m-ambient {
-  background-image:
-    radial-gradient(900px circle at 0% 0%, hsl(var(--color-accent) / 0.10), transparent 60%),
-    radial-gradient(800px circle at 100% 100%, hsl(var(--color-accent) / 0.06), transparent 60%);
-  background-attachment: fixed;
-}
-html.dark[class*="theme-"] .m-ambient {
-  background-image:
-    radial-gradient(900px circle at 0% 0%, hsl(var(--color-accent) / 0.08), transparent 60%),
-    radial-gradient(800px circle at 100% 100%, hsl(var(--color-accent) / 0.05), transparent 60%);
-}
-
-html[class*="theme-"] .m-dots {
-  background-image:
-    radial-gradient(700px circle at 50% -120px, hsl(var(--color-accent) / 0.07), transparent 70%),
-    radial-gradient(rgb(var(--m-line) / 0.09) 1px, transparent 1px);
-}
-
 html[data-ui="modern"][class*="theme-"] * {
   scrollbar-color: hsl(var(--color-accent) / 0.35) transparent;
 }

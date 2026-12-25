@@ -6,6 +6,8 @@ import {
     CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
+import { SpinMark, useWindUp } from '../moments/WindUpMark';
+import { haptic } from '../../utils/haptics';
 
 export const VIEW_LABELS = {
     home: 'My Synchron',
@@ -91,18 +93,21 @@ export const StagingBadge = ({ className = '' }) => IS_STAGING_HOST ? (
     </span>
 ) : null;
 
-export const BrandMark = ({ className = '' }) => (
+export const BrandMark = ({ className = '', children }) => (
     <div className={`relative w-7 h-7 ${className}`}>
         <img
             src="/synchron-ring-warm-vector.svg"
             alt="Synchron logo"
             className="block w-full h-full rounded-lg"
+            draggable={false}
         />
+        {children}
         <span className="absolute -right-0.5 -bottom-0.5 w-2 h-2 rounded-full bg-accent ring-2 ring-m-page" />
     </div>
 );
 
 export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) => {
+    const windUp = useWindUp(() => setView('home'));
     const canViewAdmin = ['Admin', 'Insider'].includes(user?.role);
     const groups = buildNavGroups(canViewAdmin, hiddenPages).filter(group => group.items.length > 0);
     const plan = [user?.yearGroup ? `Year ${user.yearGroup}` : null, user?.role === 'Admin' ? 'Admin' : user?.role === 'Insider' ? 'Insider' : null]
@@ -117,8 +122,8 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
 
     return (
         <aside className="app-shell-sidebar hidden md:flex w-60 shrink-0 flex-col h-[100dvh] sticky top-0 px-3 pt-4 pb-3 select-none">
-            <button onClick={() => setView('home')} className="flex items-center gap-2.5 px-2.5 py-1.5 mb-5 text-left">
-                <BrandMark />
+            <button {...windUp} className="wind-up flex items-center gap-2.5 px-2.5 py-1.5 mb-5 text-left">
+                <BrandMark><SpinMark /></BrandMark>
                 <span className="text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-white">Synchron</span>
                 <StagingBadge className="hidden md:inline-flex" />
             </button>
@@ -149,7 +154,10 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                 return (
                                     <li key={id}>
                                         <button
-                                            onClick={() => setView(id)}
+                                            onClick={() => {
+                                haptic.light();
+                                setView(id);
+                            }}
                                             aria-current={active ? 'page' : undefined}
                                             className={`group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors ${active
                                                 ? 'bg-zinc-900/[0.05] dark:bg-white/[0.06] text-zinc-900 dark:text-white'
@@ -209,6 +217,7 @@ export const ModernTopbar = ({
     isOffline, usingCachedData, reauthRequired, onLogin,
     buildNotes = [], adminNotices = [], onOpenBuildNotes, onOpenCanvasLinks, onOpenAdmin
 }) => {
+    const windUp = useWindUp(() => setView('home'));
     const status = isOffline
         ? { label: 'Offline', dot: 'bg-amber-500', icon: WifiOff }
         : usingCachedData
@@ -218,8 +227,8 @@ export const ModernTopbar = ({
     return (
         <header className="sticky top-0 z-30 h-14 shrink-0 flex items-center justify-between gap-3 px-4 md:px-6 bg-m-panel/75 backdrop-blur-xl border-b border-m-line">
             <div className="flex items-center gap-3 min-w-0">
-                <button onClick={() => setView('home')} className="md:hidden" aria-label="Home">
-                    <BrandMark />
+                <button {...windUp} className="wind-up md:hidden" aria-label="Home">
+                    <BrandMark><SpinMark /></BrandMark>
                 </button>
                 <h1 className="text-[15px] font-medium tracking-tight text-zinc-900 dark:text-white truncate">
                     <AnimatePresence mode="wait" initial={false}>
@@ -312,7 +321,10 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                     return (
                         <button
                             key={id}
-                            onClick={() => setView(id)}
+                            onClick={() => {
+                                haptic.light();
+                                setView(id);
+                            }}
                             aria-label={id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}
                             aria-current={active ? 'page' : undefined}
                             className={`${itemClass} ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}`}
@@ -329,7 +341,7 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                         </button>
                     );
                 })}
-                <button onClick={onOpenPalette} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
+                <button onClick={() => { haptic.light(); onOpenPalette(); }} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
                     <Menu size={19} strokeWidth={1.8} />
                     <span className="text-[12px] font-medium leading-none whitespace-nowrap">More</span>
                 </button>
@@ -385,6 +397,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
 
     const executeCommand = (command) => {
         if (!command) return;
+        haptic.light();
         if (!command.keepOpen) {
             onClose();
         } else {
@@ -425,7 +438,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.15 }}
                 >
-                    <div className="absolute inset-0 bg-zinc-950/30 dark:bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
+                    <div className="absolute inset-0 bg-zinc-950/30 dark:bg-black/60 backdrop-blur-[2px]" onClick={() => { haptic.light(); onClose(); }} />
                     <motion.div
                         role="dialog"
                         aria-label="Command palette"
@@ -453,7 +466,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                 </>
                             )}
                             {isMobile ? (
-                                <button type="button" onClick={onClose} className="text-xs text-zinc-500">Close</button>
+                                <button type="button" onClick={() => { haptic.light(); onClose(); }} className="text-xs text-zinc-500">Close</button>
                             ) : (
                                 <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">Esc</kbd>
                             )}
@@ -464,6 +477,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                     <button
                                         key={action.id}
                                         onClick={() => {
+                                            haptic.light();
                                             onClose();
                                             action.run();
                                         }}

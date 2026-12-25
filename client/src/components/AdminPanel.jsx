@@ -3,6 +3,7 @@ import { Link as LinkIcon, Lock, ShieldCheck, AlertCircle, Users, Activity, Sett
 import { fetchUsers, fetchAdminStats, deleteUser, clearServerCache, updateUser, fetchLogs, setBroadcast, setMaintenanceMode, promoteUserToAdmin, pruneOldLogs, setFestiveAmbient, fetchAdminFeedback, updateFeedbackStatus, deleteFeedback, bulkUpdateFeedbackStatus, bulkDeleteFeedback, toggleUserBlacklist, updateHiddenPages, fetchAdminBuildNotes, saveAdminBuildNote, deleteAdminBuildNote, fetchDeletionRequests, updateDeletionRequest, fetchAdminCanvasLinks, setAdminCanvasLinkStatus, deleteAdminCanvasLink, resetAdminCanvasLinkReports, fetchBroadcastHistory, deleteBroadcastNotification } from '../services/adminApi';
 import { fetchSystemStatus, isAuthenticated as isSignedIn, performLogin } from '../services/api';
 import AdminCanvasLinks from './AdminCanvasLinks';
+import SynchronLoader from './SynchronLoader';
 
 const YEAR_GROUPS = ['7', '8', '9', '10', '11', '12', 'Staff', 'Unknown'];
 
@@ -1423,7 +1424,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                             <tr>
                                 <td colSpan="6" className="px-6 py-8 text-center text-zinc-550">
                                     <div className="flex items-center justify-center gap-2">
-                                        <RefreshCw className="animate-spin w-4 h-4" />
+                                        <SynchronLoader size={18} decorative />
                                         Loading users...
                                     </div>
                                 </td>
@@ -1551,8 +1552,8 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                         </h4>
                         <p className="text-xs text-zinc-550 mt-1">
                             {stats?.festiveAmbient
-                                ? 'Forced on — the ambient glow uses the festive palettes right now (Christmas red & green, or NYE gold, hot pink, silver and electric blue in season).'
-                                : 'Automatic — the glow turns Christmas red & green Dec 1–26, then New Year\'s Eve gold, hot pink, silver and electric blue through Jan 6. Enable to force it on any time.'}
+                                ? 'Forced on. The ambient ring has fairy lights right now (red, green and gold, or New Year\'s gold, pink and blue in season).'
+                                : 'Automatic. The ambient ring gets red, green and gold fairy lights Dec 1–26, then gold, pink and blue ones through Jan 6. Enable to force them on any time.'}
                         </p>
                     </div>
                     <button
@@ -1730,7 +1731,7 @@ const AdminPanel = ({ user, setView, hiddenPages: propHiddenPages, setHiddenPage
                             <tr>
                                 <td colSpan="5" className="px-6 py-8 text-center text-zinc-550">
                                     <div className="flex items-center justify-center gap-2">
-                                        <RefreshCw className="animate-spin w-4 h-4" />
+                                        <SynchronLoader size={18} decorative />
                                         Loading feedback...
                                     </div>
                                 </td>

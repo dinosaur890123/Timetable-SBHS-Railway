@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { format, addMonths, startOfMonth, endOfMonth, isToday, isSameDay, isSameMonth } from 'date-fns';
+import { haptic } from '../utils/haptics';
 import { ChevronLeft, ChevronRight, Calendar as CalIcon, Clock, X, RotateCcw } from 'lucide-react';
 import { calendarPage, termsPage, closureLabel } from '../services/pageData';
 import { useCachedLoad } from '../utils/pageCache';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { motion, AnimatePresence, LayoutGroup, MotionConfig } from 'framer-motion';
+import SynchronLoader from './SynchronLoader';
 
 const SPRING = { type: 'spring', stiffness: 500, damping: 40 };
 const PANEL_SPRING = { type: 'spring', stiffness: 380, damping: 38 };
@@ -266,6 +268,7 @@ const CalendarView = ({ user }) => {
       return;
     }
     if (selectedDate) setDayDirection(date > selectedDate ? 1 : -1);
+    haptic.light();
     setSelectedDate(date);
     setShowFlyout(true);
   };
@@ -298,7 +301,7 @@ const CalendarView = ({ user }) => {
 
           <div className="flex items-center gap-1">
             <motion.button
-              onClick={() => goToMonth(addMonths(currentDate, -1))}
+              onClick={() => { haptic.light(); goToMonth(addMonths(currentDate, -1)); }}
               className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 grid place-items-center rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-900/[0.05] dark:hover:text-white dark:hover:bg-white/[0.06] transition-colors"
               aria-label="Previous month"
             >
@@ -306,12 +309,12 @@ const CalendarView = ({ user }) => {
             </motion.button>
 
             <motion.button
-              onClick={handleReset}
+              onClick={() => { haptic.light(); handleReset(); }}
               className="relative px-3 py-2 font-medium bg-zinc-100 dark:bg-zinc-900 rounded-lg dark:text-zinc-100 text-zinc-900 text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors flex items-center gap-2 min-w-[10.5rem] justify-center overflow-hidden"
               title="Back to this month"
             >
               {loading
-                ? <span className="w-3.5 h-3.5 shrink-0 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-zinc-900 dark:border-t-white animate-spin" />
+                ? <SynchronLoader size={16} decorative />
                 : <RotateCcw size={14} className="shrink-0" />}
               <span className="relative inline-grid">
                 <AnimatePresence mode="popLayout" initial={false} custom={direction}>
@@ -332,7 +335,7 @@ const CalendarView = ({ user }) => {
             </motion.button>
 
             <motion.button
-              onClick={() => goToMonth(addMonths(currentDate, 1))}
+              onClick={() => { haptic.light(); goToMonth(addMonths(currentDate, 1)); }}
               className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 grid place-items-center rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-900/[0.05] dark:hover:text-white dark:hover:bg-white/[0.06] transition-colors"
               aria-label="Next month"
             >

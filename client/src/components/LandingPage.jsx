@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
-import { BrandMark, StagingBadge } from './modern/ModernShell';
-
-const FEATURES = [
-  { title: 'Timetable', description: 'Daily periods, bell countdown, room moves, and substitute teachers.' },
-  { title: 'Notices & Calendar', description: 'Daily notices filtered by year group, term dates, and cycle weeks.' },
-  { title: 'Clipboard & Awards', description: 'Sport sessions, venues, and award scheme progress.' },
-  { title: 'Offline support', description: 'Caches your schedule on this device and installs as an app.' }
-];
+import { haptic } from '../utils/haptics';
+import { StagingBadge } from './modern/ModernShell';
+import { createRingField } from './landing/ringField';
+import { isCurtainUp } from './loader/curtain';
+import {
+  angleToTime, clampTime, DAY_END, DAY_START, describeTime, OPENING_TIME, periodFill, PERIODS, timeToAngle
+} from './landing/sampleDay';
+import './landing/landing.css';
 
 const AuthErrorDialog = ({ authError, onDismiss }) => {
   const config = getOauthConfig();
@@ -119,9 +119,32 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
   );
 };
 
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const RING_PHRASES = [
+  'ready when you are',
+  'planning for you, far',
+  'running late, you are?',
+  'indexed for you, on-par',
+  'even when you are offline.'
+];
+
 const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
+  // --lp-t runs 0 to 1 as the page arrives. These are only where it starts, so nothing shows early; the engine keeps
+  // both up to date from its first frame. Where nothing animates the page is simply there.
+  const [arrival] = useState(() => (prefersReducedMotion() ? { style: { '--lp-t': 1 } } : { style: { '--lp-t': 0 }, 'data-arriving': '' }));
+
+  const rootRef = useRef(null);
+  const hostRef = useRef(null);
+  const fieldRef = useRef(null);
+  const dialRef = useRef(null);
+  const sliderRef = useRef(null);
+  const knobRef = useRef(null);
+  const labelRef = useRef(null);
+  // What the particles read every frame. Kept out of React state so a frame never costs a render.
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, charged: false });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -133,84 +156,205 @@ const LandingPage = ({ authError, clearAuthError }) => {
     });
   };
 
+  const showTime = useCallback(() => {
+    const { minutes } = day.current;
+    const { label, detail, left } = describeTime(minutes);
+    const angle = timeToAngle(minutes);
+    const periodNumber = Math.min(PERIODS.length, Math.max(1, Math.floor(angle / (360 / PERIODS.length)) + 1));
+    const periodLabel = RING_PHRASES[periodNumber - 1];
+    const centreText = day.current.charged ? 'Welcome!' : periodLabel;
+    if (labelRef.current && labelRef.current.textContent !== centreText) {
+      labelRef.current.textContent = centreText;
+    }
+
+    const slider = sliderRef.current;
+    const valueKey = `${Math.floor(minutes)}`;
+    if (slider && slider.dataset.valueKey !== valueKey) {
+      slider.dataset.valueKey = valueKey;
+      slider.setAttribute('aria-valuenow', valueKey);
+      slider.setAttribute('aria-valuetext', `${periodLabel}, ${label}. ${detail}.${left > 0 ? ` ${Math.ceil(left)} minutes to the bell.` : ''}`);
+    }
+    const point = fieldRef.current?.ringPoint(angle);
+    if (point && knobRef.current) {
+      knobRef.current.style.left = `${point.localX / point.width * 100}%`;
+      knobRef.current.style.top = `${point.localY / point.width * 100}%`;
+    }
+  }, []);
+
+  /** Move the sample day. Passing the start or end of a period rings the bell. */
+  const moveTo = useCallback((minutes) => {
+    const before = describeTime(day.current.minutes).live;
+    day.current.minutes = clampTime(minutes);
+    if (describeTime(day.current.minutes).live !== before) {
+      fieldRef.current?.ring(timeToAngle(day.current.minutes));
+      if (day.current.dragging) haptic.tick();
+    }
+    fieldRef.current?.refresh();
+    showTime();
+  }, [showTime]);
+
+  useLayoutEffect(() => document.documentElement.removeAttribute('data-intro'), []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const reducedMotion = prefersReducedMotion();
+    const state = day.current;
+
+    const look = (i) => {
+      const elapsed = periodFill(state.minutes)[i];
+      const live = elapsed > 0 && elapsed < 1;
+      return { lit: live ? 1 : 0, elapsed, level: live ? 1 : elapsed >= 1 ? 0.34 : 0.85, gone: PERIODS[i].free ? 0.24 : 0 };
+    };
+
+    const field = createRingField({
+      host: hostRef.current,
+      slot: dialRef.current,
+      look,
+      words: [...root.querySelectorAll('[data-words]')],
+      reducedMotion,
+      waiting: isCurtainUp,
+      onFrame: ({ dt, intro }) => {
+        if (state.intro !== intro) {
+          state.intro = intro;
+          root.style.setProperty('--lp-t', intro.toFixed(4));
+          root.toggleAttribute('data-arriving', intro < 1);
+        }
+        if (reducedMotion || intro < 1) return showTime();
+        if (state.dragging) return showTime();
+        return moveTo(state.minutes + dt / 60);
+      }
+    });
+    fieldRef.current = field;
+    showTime();
+
+    const ticking = reducedMotion ? setInterval(() => { if (!state.dragging) moveTo(state.minutes + 1 / 60); }, 1000) : 0;
+    return () => {
+      clearInterval(ticking);
+      field.destroy();
+      fieldRef.current = null;
+    };
+  }, [moveTo, showTime]);
+
+  const pointerAngle = (event) => {
+    const box = dialRef.current.getBoundingClientRect();
+    const degrees = Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY) * 180 / Math.PI;
+    return (degrees + 360) % 360;
+  };
+  const startDrag = (event) => {
+    if (event.button) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    haptic.tick();
+    Object.assign(day.current, { dragging: true, angle: pointerAngle(event) });
+    moveTo(angleToTime(day.current.angle));
+  };
+  const drag = (event) => {
+    if (!day.current.dragging) return;
+    // Follow the turn rather than the angle, so going past midnight stops at the end of the day instead of jumping.
+    const turn = (pointerAngle(event) - day.current.angle + 540) % 360 - 180;
+    day.current.angle += turn;
+    moveTo(angleToTime(day.current.angle));
+  };
+  const endDrag = () => { day.current.dragging = false; };
+  const nudge = (event) => {
+    const { minutes } = day.current;
+    const bells = PERIODS.flatMap(p => [p.start, p.end]);
+    const next = {
+      ArrowRight: minutes + 5, ArrowUp: minutes + 5, ArrowLeft: minutes - 5, ArrowDown: minutes - 5,
+      PageUp: bells.find(b => b > minutes + 0.01) ?? DAY_END,
+      PageDown: bells.findLast(b => b < minutes - 0.5) ?? DAY_START,
+      Home: DAY_START, End: DAY_END
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    moveTo(next);
+  };
+
+  const setCharge = (on) => {
+    day.current.charged = on;
+    fieldRef.current?.setCharge(on);
+    showTime();
+  };
+  const chargeProps = {
+    onPointerEnter: () => setCharge(true),
+    onPointerLeave: () => setCharge(false),
+    onFocus: () => setCharge(true),
+    onBlur: () => setCharge(false)
+  };
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-m-page md:p-2 text-zinc-100">
-        <div className="relative isolate flex min-h-[100dvh] md:min-h-[calc(100dvh-1rem)] flex-col overflow-hidden bg-m-panel md:rounded-2xl md:border border-m-line">
-          <AnimatePresence>
-            {authError && <AuthErrorDialog authError={authError} onDismiss={clearAuthError} />}
-          </AnimatePresence>
+      <div ref={rootRef} className="lp" {...arrival}>
+        <div ref={hostRef} className="lp-field" aria-hidden="true" />
 
-          <header className="relative z-30 border-b border-m-line bg-m-panel/75 backdrop-blur-xl">
-            <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-5 sm:px-8">
-              <button onClick={handleLogoClick} className="flex min-w-0 items-center gap-2.5" aria-label="Synchron">
-                {useOriginalMark ? (
-                  <span className="grid shrink-0 grid-cols-2 gap-0.5 p-1.5 rounded-lg bg-white">
-                    {[0, 1, 2, 3].map(i => <span key={i} className="w-1.5 h-1.5 rounded-[2px] bg-zinc-900" />)}
-                  </span>
-                ) : (
-                  <BrandMark />
-                )}
-                <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight text-white">Synchron</span>
-                <StagingBadge />
+        <AnimatePresence>
+          {authError && <AuthErrorDialog authError={authError} onDismiss={clearAuthError} />}
+        </AnimatePresence>
+
+        <header className="lp-header">
+          <div className="lp-wrap flex h-16 items-center justify-between gap-4">
+            <button onClick={handleLogoClick} className="flex min-h-[44px] min-w-0 items-center gap-2.5" aria-label="Synchron">
+              {useOriginalMark ? (
+                <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-lg bg-white p-1.5">
+                  {[0, 1, 2, 3].map(i => <span key={i} className="h-1.5 w-1.5 rounded-[2px] bg-zinc-900" />)}
+                </span>
+              ) : (
+                <img src="/synchron-ring-warm-vector.svg" alt="" className="h-7 w-7 shrink-0 rounded-lg" />
+              )}
+              <span className="whitespace-nowrap text-[17px] font-semibold tracking-tight">Synchron</span>
+              <StagingBadge />
+            </button>
+          </div>
+        </header>
+
+        <main className="lp-wrap grid flex-1 content-center items-center gap-x-12 gap-y-7 pb-2 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pb-0 lg:pt-16">
+          <div className="order-2 lg:order-1">
+            <h1 data-words className="lp-type lp-h1">Synchron.</h1>
+            <p className="lp-in lp-lead mt-5 lg:mt-7" style={{ '--at': 0.4 }}>
+              Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
+            </p>
+            <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
+              <button onClick={() => { haptic.medium(); performLogin(); }} className="lp-button rounded-full" {...chargeProps}>
+                Sign in with SBHS
+                <ArrowRight size={18} />
               </button>
-              <a
-                href="/privacy"
-                className="text-[13px] font-medium text-zinc-400 hover:text-white transition-colors"
-              >
-                Privacy
-              </a>
             </div>
-          </header>
+            <p style={{ '--at': 0.54 }} className="lp-in lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
+              If your browser asks for local network access, allow it so Synchron can sync.
+            </p>
+          </div>
 
-          <main className="flex-1 flex items-center">
-            <div className="mx-auto w-full max-w-xl px-5 py-12 sm:px-8">
-              <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                Sydney Boys High School
+          <div ref={dialRef} className="lp-dial order-1 justify-self-center lg:order-2 lg:justify-self-end">
+            <svg className="lp-dial__track" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="43.7" onPointerDown={startDrag} onPointerMove={drag} onPointerUp={endDrag} onPointerCancel={endDrag} />
+            </svg>
+            <div
+              ref={sliderRef}
+              role="slider"
+              tabIndex={0}
+              aria-label="Time of the sample school day"
+              aria-valuemin={DAY_START}
+              aria-valuemax={DAY_END}
+              aria-valuenow={Math.floor(OPENING_TIME)}
+              onKeyDown={nudge}
+              className="lp-dial__slider"
+            />
+            <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
+            <div className="lp-dial__face" aria-hidden="true">
+              <div className="lp-dial__period">
+                <span ref={labelRef} data-words className="lp-type">{RING_PHRASES[0]}</span>
               </div>
-              <h1 className="mt-3 text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-white">
-                Synchron
-              </h1>
-              <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-zinc-400">
-                Your timetable, daily notices, calendar, Clipboard sessions, awards, and Canvas links in one place.
-              </p>
-
-              <div className="mt-7 flex flex-wrap items-center gap-4">
-                <button
-                  onClick={performLogin}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-medium text-zinc-950 hover:bg-zinc-200 transition-colors"
-                >
-                  Sign in with SBHS
-                  <ArrowRight size={15} />
-                </button>
-              </div>
-              <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-                If your browser prompts for local network access on sign-in, allow it so Synchron can sync.
-              </p>
-
-              <ul className="mt-10 grid gap-x-8 gap-y-5 border-t border-m-line pt-7 sm:grid-cols-2">
-                {FEATURES.map(item => (
-                  <li key={item.title}>
-                    <div className="text-[13px] font-medium text-zinc-200">{item.title}</div>
-                    <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">{item.description}</p>
-                  </li>
-                ))}
-              </ul>
             </div>
-          </main>
+          </div>
+        </main>
 
-          <footer className="border-t border-m-line">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500">
-                © Synchron {new Date().getFullYear()}
-              </span>
-              <nav className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500" aria-label="Footer">
-                <a href="/privacy" className="hover:text-white transition-colors">Privacy</a>
-                <a href="https://student.sbhs.net.au" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">SBHS portal</a>
-              </nav>
-            </div>
-          </footer>
-        </div>
+        <footer className="lp-in lp-wrap lp-soft flex min-h-16 flex-wrap items-center justify-between gap-x-6 text-[13px]" style={{ '--at': 0.62 }}>
+          <span>© Synchron {new Date().getFullYear()}</span>
+          <nav className="flex items-center gap-6" aria-label="Footer">
+            <a href="/privacy" className="inline-flex min-h-[44px] items-center">Privacy</a>
+            <a href="https://student.sbhs.net.au" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center">SBHS portal</a>
+          </nav>
+        </footer>
       </div>
     </MotionConfig>
   );
