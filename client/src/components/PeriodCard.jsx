@@ -121,7 +121,7 @@ const PeriodCard = ({ period, bell, label, isCurrent, justStarted, isNext, curre
                     href={canvasLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => haptic.medium()}
+                    onPointerDown={() => haptic.medium()}
                     className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     aria-label={`${name}, open in ${linkProvider}`}
                 >

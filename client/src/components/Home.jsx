@@ -176,7 +176,8 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
                     className="relative inline-flex"
                 >
                     <button
-                        onClick={() => { haptic.tick(); onViewModeChange?.(mode); }}
+                        onPointerDown={() => haptic.selectionTick()}
+                        onClick={() => onViewModeChange?.(mode)}
                         className={`relative z-10 px-2.5 py-1 text-xs font-medium capitalize rounded-md transition-colors ${viewMode === mode ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                     >
                         {mode}

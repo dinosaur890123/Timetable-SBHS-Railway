@@ -316,7 +316,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
             </p>
             <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
               <div className="relative inline-flex">
-                <button onClick={() => { haptic.medium(); performLogin(); }} className="lp-button rounded-full" {...chargeProps}>
+                <button onPointerDown={() => haptic.medium()} onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
                   Sign in with SBHS
                   <ArrowRight size={18} />
                 </button>

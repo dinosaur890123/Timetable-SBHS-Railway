@@ -82,7 +82,8 @@ const Segmented = ({ id, options, value, onChange }) => (
                     <button
                         role="radio"
                         aria-checked={active}
-                        onClick={() => { haptic.light(); onChange(opt.value); }}
+                        onPointerDown={() => haptic.selectionTick()}
+                        onClick={() => onChange(opt.value)}
                         className={`relative px-3 h-8 flex items-center gap-1.5 rounded-md text-[13px] font-medium transition-colors ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                     >
                         {active && (
@@ -109,7 +110,8 @@ const Switch = ({ checked, onChange, label }) => (
             role="switch"
             aria-checked={checked}
             aria-label={label}
-            onClick={() => { haptic.light(); onChange(!checked); }}
+            onPointerDown={() => haptic.selectionTick()}
+            onClick={() => onChange(!checked)}
             className={`relative block w-10 h-6 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-zinc-900/15 dark:bg-white/15'}`}
         >
             <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />

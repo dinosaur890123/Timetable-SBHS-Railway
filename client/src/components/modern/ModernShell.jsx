@@ -322,10 +322,8 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                     return (
                         <div key={id} className="relative flex-1 min-w-0 flex">
                             <button
-                                onClick={() => {
-                                    haptic.light();
-                                    setView(id);
-                                }}
+                                onPointerDown={() => haptic.lightTap()}
+                                onClick={() => setView(id)}
                                 aria-label={id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}
                                 aria-current={active ? 'page' : undefined}
                                 className={`${itemClass} ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}`}
@@ -345,7 +343,7 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                     );
                 })}
                 <div className="relative flex-1 min-w-0 flex">
-                    <button onClick={() => { haptic.light(); onOpenPalette(); }} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
+                    <button onPointerDown={() => haptic.lightTap()} onClick={onOpenPalette} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
                         <Menu size={19} strokeWidth={1.8} />
                         <span className="text-[12px] font-medium leading-none whitespace-nowrap">More</span>
                     </button>
