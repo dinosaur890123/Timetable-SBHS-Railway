@@ -3,11 +3,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
     Home, CalendarDays, Newspaper, Award, Clipboard, UserCheck, Settings, Mail, Bus, GraduationCap,
     MessageSquare, ShieldCheck, Search, Sun, Moon, Menu, ArrowRight, LogOut,
-    CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode
+    CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode, RefreshCw
 } from 'lucide-react';
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
 import { SpinMark, useWindUp } from '../moments/WindUpMark';
 import { haptic } from '../../utils/haptics';
+import { checkEverythingNow } from '../../utils/pageCache';
 import HapticOverlay from '../HapticOverlay';
 
 export const VIEW_LABELS = {
@@ -219,11 +220,32 @@ export const ModernTopbar = ({
     buildNotes = [], adminNotices = [], onOpenBuildNotes, onOpenCanvasLinks, onOpenAdmin
 }) => {
     const windUp = useWindUp(() => setView('home'));
+    const [checkState, setCheckState] = useState('idle');
+    const checkReset = useRef(null);
     const status = isOffline
         ? { label: 'Offline', dot: 'bg-amber-500', icon: WifiOff }
         : usingCachedData
             ? { label: 'Cached', dot: 'bg-sky-500', icon: Database }
             : { label: 'Synced', dot: 'bg-emerald-500', icon: null };
+    const checking = checkState === 'checking';
+    const statusLabel = checking ? 'Checking…'
+        : checkState === 'done' ? 'Up to date'
+            : checkState === 'failed' ? 'Couldn’t check' : status.label;
+
+    useEffect(() => () => clearTimeout(checkReset.current), []);
+
+    const checkNow = async () => {
+        if (checking) return;
+        clearTimeout(checkReset.current);
+        haptic.light();
+        setCheckState('checking');
+        try {
+            setCheckState(await checkEverythingNow() ? 'done' : 'failed');
+        } catch {
+            setCheckState('failed');
+        }
+        checkReset.current = setTimeout(() => setCheckState('idle'), 1800);
+    };
 
     return (
         <header className="sticky top-0 z-30 h-14 shrink-0 flex items-center justify-between gap-3 px-4 md:px-6 bg-m-panel/75 backdrop-blur-xl border-b border-m-line">
@@ -261,15 +283,20 @@ export const ModernTopbar = ({
                         <span className="text-xs font-medium leading-none">Re-Login</span>
                     </button>
                 ) : (
-                    <>
-                        <span className="hidden lg:flex items-center gap-1.5 px-2 text-xs text-zinc-400" title={status.label}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                            {status.label}
-                        </span>
-                        {status.icon && (
-                            <span className="lg:hidden text-amber-500 px-1" title={status.label}><status.icon size={14} /></span>
-                        )}
-                    </>
+                    <button
+                        type="button"
+                        onClick={checkNow}
+                        disabled={checking}
+                        aria-label={checking ? 'Checking for changes' : checkState === 'done' ? 'Up to date' : checkState === 'failed' ? 'Could not check for changes' : `${status.label}. Check for changes now`}
+                        title={checking ? 'Checking for changes…' : checkState === 'done' ? 'Up to date' : checkState === 'failed' ? 'Couldn’t check for changes' : 'Check for changes now'}
+                        className="group inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-zinc-400 transition-colors hover:bg-zinc-900/[0.05] hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-wait dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+                    >
+                        {status.icon
+                            ? <status.icon size={14} className="shrink-0" />
+                            : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />}
+                        <span aria-live="polite" className="hidden text-xs font-medium lg:inline">{statusLabel}</span>
+                        <RefreshCw size={12} className={`shrink-0 transition-opacity ${checking ? 'animate-spin opacity-70' : 'opacity-60 lg:opacity-0 lg:group-hover:opacity-70 lg:group-focus-visible:opacity-70'}`} />
+                    </button>
                 )}
 
                 <CanvasLinkNotifications

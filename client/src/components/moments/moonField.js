@@ -10,7 +10,7 @@ precision highp float;
 layout(location = 0) in vec4 a; // four randoms
 layout(location = 1) in vec4 b; // what it is, then three randoms
 uniform vec2 uView, uCentre;
-uniform float uDpr, uTime, uR;
+uniform float uDpr, uTime, uR, uExit;
 out vec3 vCol;
 out float vA;
 out float vSoft;
@@ -56,6 +56,11 @@ void main() {
     bright = mix(loose, face * (set * 1.05 + .022), smoothstep(.55, 1., in1)) * smoothstep(0., .5, uTime);
     vCol = mix(vec3(.45, .58, .9), vCol, smoothstep(0., .12, sun + away));
     size = mix(1.5, 1.15 + 1.1 * b.w * b.w, in1);
+
+    // The rise gathers points from these seeded positions; the close sends them back into the sky.
+    float exit = uExit * uExit * (3. - 2. * uExit);
+    at = mix(at, start, exit);
+    bright *= 1. - exit;
   } else if (b.x < 1.5) {
     at = a.xy * uView;
     // stars don't show through the moon
@@ -114,6 +119,7 @@ export const createMoonField = (host) => {
     let raf = 0;
     let last = performance.now();
     let time = 0;
+    let leaveAt = null;
     const loop = (now) => {
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
@@ -140,14 +146,17 @@ export const createMoonField = (host) => {
         gl.uniform1f(program.at('uR'), Math.min(w * 0.26, h * 0.185));
         gl.uniform1f(program.at('uDpr'), dpr);
         gl.uniform1f(program.at('uTime'), time);
+        const leaving = leaveAt === null ? 0 : Math.min(1, (now - leaveAt) / 900);
+        gl.uniform1f(program.at('uExit'), leaving);
         gl.drawArrays(gl.POINTS, 0, count);
         const flying = 1 - Math.min(1, time / 1.9);
-        darkroom?.develop({ ground: NIGHT, paper: 0, time, light: { bloom: 0.3, trail: 0.3 * flying, keep: Math.exp(-dt * 9) } });
+        darkroom?.develop({ ground: NIGHT, paper: 0, time, light: { bloom: 0.3, trail: 0.3 * Math.max(flying, leaving), keep: Math.exp(-dt * 9) } });
         raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
 
     return {
+        leave: () => { if (leaveAt === null) leaveAt = performance.now(); },
         destroy: () => {
             cancelAnimationFrame(raf);
             gl.getExtension('WEBGL_lose_context')?.loseContext();

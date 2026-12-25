@@ -134,7 +134,7 @@ const CheckNow = () => {
             title="Saved on this device"
             description={state === 'failed'
                 ? 'Couldn’t check everything. You’re still seeing what was saved earlier.'
-                : 'Checked for changes when you open Synchron, and kept for the day.'}
+                : null}
         >
             <button
                 onClick={check}

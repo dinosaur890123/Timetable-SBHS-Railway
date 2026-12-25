@@ -773,7 +773,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
     const night = isNight && {
         word: firstToday ? 'Go to bed' : 'Still up',
         mark: firstToday ? '' : '?',
-        detail: firstToday ? `${subjectName(firstToday.period)} starts in ${formatDuration(firstToday.startMin - nowMin)}.` : 'No school today, so carry on.'
+        detail: firstToday ? `${subjectName(firstToday.period)} starts in ${formatDuration(firstToday.startMin - nowMin)}.` : null
     };
     const greeting = night ? night.word : weekday === 5 && afterSchool ? 'Enjoy the weekend' : getGreeting(now.getHours());
 

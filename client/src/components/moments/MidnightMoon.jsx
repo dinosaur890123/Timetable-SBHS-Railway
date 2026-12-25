@@ -5,7 +5,7 @@ import './moments.css';
 
 const SEEN = 'moon_seen';
 const LENGTH = 5600;
-const LEAVING = 800;
+const LEAVING = 1050;
 
 const seenTonight = (night) => { try { return localStorage.getItem(SEEN) === night; } catch { return true; } };
 
@@ -33,7 +33,13 @@ const MidnightMoon = ({ night, headline, detail }) => {
         if (stage !== 'up') return undefined;
         let field = null;
         let cancelled = false;
-        const leave = () => setStage('leaving');
+        let leaving = false;
+        const leave = () => {
+            if (leaving) return;
+            leaving = true;
+            field?.leave();
+            setStage('leaving');
+        };
         import('./moonField')
             .then(({ createMoonField }) => {
                 if (cancelled) return;
