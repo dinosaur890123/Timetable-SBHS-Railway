@@ -291,9 +291,11 @@ export const ModernTopbar = ({
                         title={checking ? 'Checking for changes…' : checkState === 'done' ? 'Up to date' : checkState === 'failed' ? 'Couldn’t check for changes' : 'Check for changes now'}
                         className="group inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-zinc-400 transition-colors hover:bg-zinc-900/[0.05] hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-wait dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
                     >
-                        {status.icon
-                            ? <status.icon size={14} className="shrink-0 text-amber-500" />
-                            : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />}
+                        {checking
+                            ? <Loader2 size={14} className="shrink-0 animate-spin" />
+                            : status.icon
+                                ? <status.icon size={14} className="shrink-0 text-amber-500" />
+                                : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />}
                         <span aria-live="polite" className="hidden md:inline text-[11px] font-medium lg:text-xs">{statusLabel}</span>
                     </button>
                 )}

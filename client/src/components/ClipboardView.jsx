@@ -7,6 +7,7 @@ import { Tick, useNoteFlowFonts } from './study/noteflow';
 import { SessionSheet } from './clipboard/sessions';
 import ClipboardCalendar from './clipboard/ClipboardCalendar';
 import AttendanceTab from './clipboard/AttendanceTab';
+import SynchronLoader from './SynchronLoader';
 
 const TABS = [
     { id: 'calendar', label: 'Calendar' },
@@ -75,7 +76,11 @@ const ClipboardView = ({ user }) => {
         ? { ...openSession, ...(sessionsForStudent.find(session => String(session.id) === String(openSession.id)) || {}) }
         : null;
     if (loading) {
-        return <ClipboardSkeleton />;
+        return (
+            <div className="nf nf-cb nf-cb-state" aria-busy="true" aria-label="Loading Clipboard">
+                <SynchronLoader size={32} decorative />
+            </div>
+        );
     }
 
     if (error) {
