@@ -80,7 +80,7 @@ const Segmented = ({ id, options, value, onChange }) => (
                     key={opt.value}
                     role="radio"
                     aria-checked={active}
-                    onClick={() => onChange(opt.value)}
+                    onClick={() => { haptic.light(); onChange(opt.value); }}
                     className={`relative px-3 h-8 flex items-center gap-1.5 rounded-md text-[13px] font-medium transition-colors ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                 >
                     {active && (
@@ -234,7 +234,7 @@ const SettingsView = ({
                         <Switch checked={ambientLight} onChange={setAmbientLight} label="Day ring" />
                     </Row>
                 )}
-                <Row title="Haptics" description="Short, subtle vibration feedback on taps and actions (where supported).">
+                <Row title={<span>Haptics <span className="font-normal text-zinc-500 dark:text-zinc-400">(where supported)</span></span>}>
                     <Switch checked={hapticsEnabled} onChange={toggleHaptics} label="Haptics" />
                 </Row>
                 <Row title={isPaperLook ? (

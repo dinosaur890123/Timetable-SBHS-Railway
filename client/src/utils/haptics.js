@@ -73,14 +73,14 @@ function fire(pattern) {
     }
 }
 
-// Short, firm, sharp presets.
+// Short, crisp, Taptic-inspired presets.
 export const haptic = {
-    tick: () => fire(6),
-    light: () => fire(8),
-    medium: () => fire(14),
-    success: () => fire([10, 35, 10]),
-    warning: () => fire([16, 35, 16]),
-    error: () => fire([22, 40, 22, 40, 22]),
+    tick: () => fire(4),
+    light: () => fire(6),
+    medium: () => fire(10),
+    success: () => fire([6, 28, 10]),
+    warning: () => fire([12, 32, 8]),
+    error: () => fire([14, 28, 10, 28, 6]),
 };
 
 export default haptic;

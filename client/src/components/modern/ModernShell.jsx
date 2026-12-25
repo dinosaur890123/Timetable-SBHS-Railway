@@ -392,6 +392,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
 
     const executeCommand = (command) => {
         if (!command) return;
+        haptic.light();
         if (!command.keepOpen) {
             onClose();
         } else {
@@ -432,7 +433,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.15 }}
                 >
-                    <div className="absolute inset-0 bg-zinc-950/30 dark:bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
+                    <div className="absolute inset-0 bg-zinc-950/30 dark:bg-black/60 backdrop-blur-[2px]" onClick={() => { haptic.light(); onClose(); }} />
                     <motion.div
                         role="dialog"
                         aria-label="Command palette"
@@ -460,7 +461,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                 </>
                             )}
                             {isMobile ? (
-                                <button type="button" onClick={onClose} className="text-xs text-zinc-500">Close</button>
+                                <button type="button" onClick={() => { haptic.light(); onClose(); }} className="text-xs text-zinc-500">Close</button>
                             ) : (
                                 <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">Esc</kbd>
                             )}
@@ -471,6 +472,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                     <button
                                         key={action.id}
                                         onClick={() => {
+                                            haptic.light();
                                             onClose();
                                             action.run();
                                         }}

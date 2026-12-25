@@ -3,6 +3,7 @@ import { Check, Search, Trophy, Award, Medal, Sparkles, Shield, ChevronDown, X, 
 import { useCachedLoad } from '../utils/pageCache';
 import { summariseAwards, RECORD_KINDS } from '../utils/awardScheme';
 import { awardsPage } from '../services/pageData';
+import { haptic } from '../utils/haptics';
 
 const VIEWS = [
     { id: 'overview', label: 'Progress' },
@@ -126,7 +127,7 @@ const Segmented = ({ value, onChange }) => {
                         type="button"
                         role="tab"
                         aria-selected={active}
-                        onClick={() => onChange(view.id)}
+                        onClick={() => { haptic.light(); onChange(view.id); }}
                         className={`relative z-10 px-3 h-8 rounded-md text-[13px] font-medium transition-colors ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                     >
                         {view.label}
@@ -374,7 +375,7 @@ const YearTabs = ({ yearFilters, activeYear, onSelectYear }) => {
                         ref={el => { if (el) tabsRef.current[Number(f.id)] = el; }}
                         type="button"
                         aria-pressed={active}
-                        onClick={() => onSelectYear(Number(f.id))}
+                        onClick={() => { haptic.light(); onSelectYear(Number(f.id)); }}
                         className={`relative z-10 px-2.5 h-7 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors ${
                             active
                                 ? 'text-zinc-900 dark:text-white'
@@ -656,7 +657,7 @@ const PlanView = ({ summary }) => {
                                     {a.points} {a.points === 1 ? 'pt' : 'pts'}
                                 </span>
                                 <button
-                                    onClick={() => handleAddAward(a)}
+                                    onClick={() => { haptic.success(); handleAddAward(a); }}
                                     className="shrink-0 p-1 rounded-md hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.05] text-zinc-400 hover:text-accent"
                                     aria-label={`Add ${a.name} to plan`}
                                 >
@@ -692,7 +693,7 @@ const PlanView = ({ summary }) => {
                                         +{a.points}
                                     </span>
                                     <button
-                                        onClick={() => handleRemoveAward(a.id)}
+                                        onClick={() => { haptic.warning(); handleRemoveAward(a.id); }}
                                         className="shrink-0 p-1 rounded-md hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
                                         aria-label={`Remove ${a.name}`}
                                     >
