@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { ArrowRight, AlertOctagon, Music2, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, AlertOctagon, RotateCcw, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
 import { StagingBadge } from './modern/ModernShell';
-import { festiveThemeAt } from './modern/AmbientLight';
-import { createBells, createListener, OPENING, OPENING_PHRASES, REPLY_TIMES } from './landing/carol';
 import { createRingField } from './landing/ringField';
 import {
   angleToTime, clampTime, countSubject, CYCLE, DAY_END, DAY_START, describeTime, formatClock, formatCountdown,
@@ -138,12 +136,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const [subject, setSubject] = useState('P');
   const [online, setOnline] = useState(true);
   const [canReplay, setCanReplay] = useState(false);
-  // Play the opening of Jingle Bells on the strings and the page plays the rest: null, then 'on', then 'leaving'.
-  const [carol, setCarol] = useState(null);
-  const [heard, setHeard] = useState(0);
-  const [hasPlayed, setHasPlayed] = useState(false);
-  const [muted, setMuted] = useState(() => { try { return localStorage.getItem('landing_muted') === '1'; } catch { return false; } });
-  const [festive] = useState(() => festiveThemeAt() === 'christmas');
   // --lp-t runs 0 to 1 as the page arrives. These are only where it starts, so nothing shows early; the engine keeps
   // both up to date from its first frame. Where nothing animates the page is simply there.
   const [arrival] = useState(() => (prefersReducedMotion() ? { style: { '--lp-t': 1 } } : { style: { '--lp-t': 0 }, 'data-arriving': '' }));
@@ -159,11 +151,8 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const labelRef = useRef(null);
   const detailRef = useRef(null);
   const signalRef = useRef(null);
-  const carolRef = useRef(null);
-  const music = useRef(null);
-  music.current ??= { bells: createBells(), listener: createListener(), timers: [], singing: false };
   // What the particles read every frame. Kept out of React state so a frame never costs a render.
-  const day = useRef({ minutes: OPENING_TIME, dragging: false, row: -1, string: -1, struck: [0, 0, 0, 0, 0], online: true, switched: false });
+  const day = useRef({ minutes: OPENING_TIME, dragging: false, row: -1, string: -1, online: true, switched: false });
 
   const handleLogoClick = () => {
     setLogoClicks(prev => {
@@ -214,70 +203,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
   useLayoutEffect(() => document.documentElement.removeAttribute('data-intro'), []);
 
-  const endCarol = useCallback(() => {
-    const { bells, listener, timers } = music.current;
-    if (!music.current.singing) return;
-    music.current.singing = false;
-    timers.splice(0).forEach(clearTimeout);
-    listener.forget();
-    bells.close();
-    fieldRef.current?.fellTree();
-    setHeard(0);
-    setCarol('leaving');
-    timers.push(setTimeout(() => setCarol(null), 1400));
-  }, []);
-
-  const playString = useCallback((i) => {
-    const { bells, listener, timers } = music.current;
-    if (music.current.singing) return;
-    bells.pluck(i);
-    day.current.struck[i] = performance.now();
-    fieldRef.current?.strum(i, 20);
-    fieldRef.current?.refresh();
-    setHasPlayed(true);
-    const count = listener.hear(i, performance.now());
-    setHeard(count);
-    timers.splice(0).forEach(clearTimeout);
-    setCarol(null);
-    if (count < OPENING.length) {
-      timers.push(setTimeout(() => setHeard(0), 4000));
-      return;
-    }
-    // That was Jingle Bells. The page takes the second half.
-    music.current.singing = true;
-    bells.reply();
-    setCarol('on');
-    const field = fieldRef.current;
-    timers.push(
-      setTimeout(() => field?.growTree(), 200),
-      ...REPLY_TIMES.map((at, n) => setTimeout(() => field?.beat(n % 2 ? 0.6 : 1), at * 1000)),
-      setTimeout(() => { if (carolRef.current) field?.singWords(carolRef.current); }, 3500),
-      setTimeout(() => field?.lightStar(), REPLY_TIMES.at(-1) * 1000)
-    );
-  }, []);
-
-  useEffect(() => {
-    music.current.bells.setMuted(muted);
-    try { localStorage.setItem('landing_muted', muted ? '1' : '0'); } catch { /* it's only a preference */ }
-  }, [muted]);
-
-  useEffect(() => {
-    const { bells, timers } = music.current;
-    return () => { timers.splice(0).forEach(clearTimeout); bells.close(); };
-  }, []);
-
-  // Keys 1 to 5 play the strings while they're on screen.
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'Escape') return endCarol();
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || !/^[1-5]$/.test(event.key)) return undefined;
-      if (authError || Math.abs((day.current.position ?? 0) - 3) > 0.5) return undefined;
-      return playString(Number(event.key) - 1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [authError, endCarol, playString]);
-
   useEffect(() => {
     const root = rootRef.current;
     const reducedMotion = prefersReducedMotion();
@@ -291,7 +216,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
       },
       rows: (i) => (state.row === i ? { ...looks.ring(i), lit: 1, elapsed: 1.02 } : looks.ring(i)),
       beads: () => ({ level: 0.62 }),
-      strings: (i) => ({ lit: state.string === i || performance.now() - state.struck[i] < 260 ? 1 : 0, level: 0.8 }),
+      strings: (i) => ({ lit: state.string === i ? 1 : 0, level: 0.8 }),
       signal: (i) => ({ lit: i === 0 ? 1 : 0, elapsed: 1.02, level: 0.95, gone: i > 0 && !state.online ? 1 : 0 }),
       mark: (i) => ({ lit: i === 0 ? 1 : 0, elapsed: 1.02 })
     };
@@ -307,15 +232,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
       scenes,
       words: [...root.querySelectorAll('[data-words]')],
       reducedMotion,
-      onStrum: playString,
-      onFrame: ({ dt, position, intro, carol: sung }) => {
-        state.position = position;
-        if (state.sung !== sung) {
-          state.sung = sung;
-          root.style.setProperty('--lp-c', sung.toFixed(4));
-        }
-        // Scrolling on takes the tree down.
-        if (Math.abs(position - 3) > 0.35) endCarol();
+      onFrame: ({ dt, position, intro }) => {
         if (state.intro !== intro) {
           state.intro = intro;
           root.style.setProperty('--lp-t', intro.toFixed(4));
@@ -339,7 +256,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
       field.destroy();
       fieldRef.current = null;
     };
-  }, [endCarol, moveTo, playString, showTime]);
+  }, [moveTo, showTime]);
 
   useEffect(() => {
     fieldRef.current?.setBeads((dayIndex, period) => subjectAt(dayIndex, period) === subject);
@@ -419,16 +336,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
     onPointerEnter: () => { day.current[key] = i; fieldRef.current?.strum(i, key === 'string' ? 12 : 4); fieldRef.current?.refresh(); },
     onPointerLeave: () => { day.current[key] = -1; fieldRef.current?.refresh(); }
   });
-  // A mouse plays on the way down. A finger waits for a proper tap, so scrolling past doesn't set the strings off.
-  const stringProps = (i) => {
-    const { onPointerEnter, onPointerLeave } = hoverRow('string', i);
-    return {
-      onPointerEnter,
-      onPointerLeave,
-      onPointerDown: (event) => { day.current.touch = event.pointerType !== 'mouse'; if (!day.current.touch && event.button === 0) playString(i); },
-      onClick: () => { if (day.current.touch) playString(i); }
-    };
-  };
   const chargeProps = {
     onPointerEnter: () => fieldRef.current?.setCharge(true),
     onPointerLeave: () => fieldRef.current?.setCharge(false),
@@ -438,7 +345,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="lp" {...arrival} data-carol={carol ?? undefined}>
+      <div ref={rootRef} className="lp" {...arrival}>
         <div ref={hostRef} className="lp-field" aria-hidden="true" />
 
         <AnimatePresence>
@@ -470,7 +377,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
           </div>
         </header>
 
-        <main {...(carol === 'on' ? { inert: '' } : null)}>
+        <main>
           <section data-scene="ring" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-7 pb-8 pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-16">
             <div className="order-2 lg:order-1">
               <h1 data-words className="lp-type lp-h1">Your school day, in sync.</h1>
@@ -573,32 +480,13 @@ const LandingPage = ({ authError, clearAuthError }) => {
             <h2 className="lp-h2 max-w-[14ch]">And everything around it.</h2>
             <ul>
               {AROUND_SCHOOL.map((item, i) => (
-                <li key={item.name} className="lp-string" {...stringProps(i)}>
+                <li key={item.name} className="lp-string" {...hoverRow('string', i)}>
                   <h3>{item.name}</h3>
                   <p className="lp-lead">{item.detail}</p>
                   <span data-slot className="lp-string__slot" />
                 </li>
               ))}
             </ul>
-            <div className="lp-tune lp-soft">
-              {festive && (
-                <p className="lp-tune__notes">
-                  <Music2 size={14} strokeWidth={1.8} aria-hidden="true" />
-                  <span className="sr-only">A tune for keys 1 to 5: </span>
-                  {OPENING_PHRASES.map(([from, to]) => (
-                    <span key={from} className="lp-tune__phrase">
-                      {OPENING.slice(from, to).map((string, n) => <span key={n} data-heard={from + n < heard ? '' : undefined}>{string + 1} </span>)}
-                    </span>
-                  ))}
-                </p>
-              )}
-              {hasPlayed && (
-                <button className="lp-tune__sound" aria-pressed={!muted} onClick={() => setMuted(value => !value)}>
-                  {muted ? <VolumeX size={14} strokeWidth={1.8} aria-hidden="true" /> : <Volume2 size={14} strokeWidth={1.8} aria-hidden="true" />}
-                  {muted ? 'Sound off' : 'Sound on'}
-                </button>
-              )}
-            </div>
           </section>
 
           <section ref={signalRef} data-scene="signal" className="lp-wrap grid min-h-[100dvh] content-center items-center gap-x-12 gap-y-12 py-24 lg:grid-cols-2">
@@ -631,13 +519,6 @@ const LandingPage = ({ authError, clearAuthError }) => {
             </div>
           </section>
         </main>
-
-        {carol && (
-          <div className="lp-carol">
-            <p ref={carolRef} role="status" className="lp-type lp-carol__words">Merry Christmas</p>
-            <button onClick={endCarol} className="lp-soft lp-carol__back">Take the tree down</button>
-          </div>
-        )}
 
         <footer className="lp-wrap lp-soft flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-5 text-[14px]">
           <span>© Synchron {new Date().getFullYear()}</span>

@@ -1,4 +1,4 @@
-import { BLOOM_DOWN, BLOOM_UP, COMPOSITE, FRAGMENT, FULLSCREEN, HISTORY, SNOW_VERTEX, TEXT_VERTEX, VERTEX } from './shaders';
+import { BLOOM_DOWN, BLOOM_UP, COMPOSITE, FRAGMENT, FULLSCREEN, HISTORY, TEXT_VERTEX, VERTEX } from './shaders';
 import { ease, FIVE, mix } from './maths';
 
 const compile = (gl, type, source) => {
@@ -152,7 +152,6 @@ export const createGlRenderer = (canvas, count) => {
     let program;
     let particles;
     let textProgram;
-    let snowProgram;
     let text;
     let words = new Float32Array(0);
     let darkroom;
@@ -166,7 +165,6 @@ export const createGlRenderer = (canvas, count) => {
             gl.enableVertexAttribArray(index);
             gl.vertexAttribPointer(index, 4, gl.FLOAT, false, 32, index * 16);
         });
-        snowProgram = link(gl, SNOW_VERTEX, FRAGMENT);
         textProgram = link(gl, TEXT_VERTEX, FRAGMENT);
         text = { array: gl.createVertexArray(), buffer: gl.createBuffer() };
         gl.bindVertexArray(text.array);
@@ -230,35 +228,19 @@ export const createGlRenderer = (canvas, count) => {
             gl.uniform1fv(program.at('uBead'), frame.beads);
             v4('uPtr', frame.pointers);
             v4('uWave', frame.waves);
-            const { tree } = frame;
-            f1('uTree', tree.up);
-            v4('uTreeBox', tree.box);
-            gl.uniform2f(program.at('uTreeLight'), tree.beat, tree.star);
             gl.drawArrays(gl.POINTS, 0, Math.floor(count * frame.share));
 
-            if (tree.snow > 0) {
-                snowProgram.use();
-                gl.uniform2f(snowProgram.at('uView'), width, height);
-                gl.uniform1f(snowProgram.at('uDpr'), dpr);
-                gl.uniform1f(snowProgram.at('uTime'), frame.time);
-                gl.uniform1f(snowProgram.at('uSnow'), tree.snow);
-                gl.uniform1f(snowProgram.at('uCover'), 0);
-                gl.uniform4fv(snowProgram.at('uPtr'), frame.pointers);
-                gl.drawArrays(gl.POINTS, 0, Math.floor(Math.min(count, 5200, width * height / 230) * frame.share));
-            }
-
-            const { type } = frame;
-            if (type && words.length) {
+            if (frame.intro < 1 && words.length) {
                 textProgram.use();
                 gl.bindVertexArray(text.array);
                 gl.uniform2f(textProgram.at('uView'), width, height);
-                gl.uniform2fv(textProgram.at('uSwing'), type.swing);
+                gl.uniform2fv(textProgram.at('uSwing'), frame.swing);
                 const t1 = (name, value) => gl.uniform1f(textProgram.at(name), value);
                 t1('uDpr', dpr);
                 t1('uTime', frame.time);
-                t1('uIntro', type.t);
-                t1('uSeen', type.seen);
-                t1('uShift', type.shift);
+                t1('uIntro', frame.intro);
+                t1('uSeen', frame.seen);
+                t1('uShift', frame.shift);
                 t1('uCover', frame.paper);
                 gl.drawArrays(gl.POINTS, 0, words.length / 8);
             }
@@ -276,27 +258,11 @@ export const createFlatRenderer = (canvas) => {
         restore: () => {},
         destroy: () => {},
         setWords: () => {},
-        draw({ width, height, dpr, ground, t, from, to, state, beads, paper, tree }) {
+        draw({ width, height, dpr, ground, t, from, to, state, beads, paper }) {
             const e = ease(t);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.fillStyle = colour(ground, 1);
             ctx.fillRect(0, 0, width, height);
-            if (tree.up > 0) {
-                const [middle, top, tall, half] = tree.box;
-                ctx.globalAlpha = tree.up;
-                FIVE.forEach(i => {
-                    ctx.fillStyle = colour([0.957, 0.922, 0.855], 0.3 + i * 0.09);
-                    ctx.beginPath();
-                    ctx.moveTo(middle, top + (0.05 + i * 0.168) * tall);
-                    [-1, 1].forEach(side => ctx.lineTo(middle + side * (0.2 + 0.2 * i) * half, top + (0.31 + i * 0.168) * tall));
-                    ctx.fill();
-                });
-                ctx.fillStyle = colour([0.118, 0.561, 0.882], tree.star);
-                ctx.beginPath();
-                ctx.arc(middle, top, half * 0.07, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1 - tree.up;
             ctx.lineCap = 'round';
             const neutral = paper > 0.5 ? [0.094, 0.094, 0.106] : [0.957, 0.922, 0.855];
             FIVE.forEach(i => {

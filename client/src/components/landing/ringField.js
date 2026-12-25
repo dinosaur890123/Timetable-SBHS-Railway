@@ -8,8 +8,6 @@ const UNROLLED = [0, 0, 0, Math.PI * 2, Math.PI * 2]; // the shorter way round f
 const ASSEMBLE_SECONDS = 2.2;
 const SCATTER_SECONDS = 0.75;
 const GLOW = 0.2;
-const TREE_SECONDS = { up: 3.4, down: 1.3 };
-const CAROL_SECONDS = 1.9;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shapes. Each reads the slot it has to fill straight from the page, so layout stays in the markup and the CSS.
@@ -73,10 +71,9 @@ const SHAPES = {
 /**
  * Drives the particles. `scenes` are the page's sections in order, each `{ shape, el, slots, look }`, where `look(i)`
  * says how capsule i should be lit: `{ lit, elapsed, level, gone }`. `words` are elements that dots spell out as the page
- * arrives; `onFrame` hears how far along that is, so the real text can take over. `onStrum` hears strings crossed with the
- * button held down.
+ * arrives; `onFrame` hears how far along that is, so the real text can take over.
  */
-export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, onStrum }) => {
+export const createRingField = ({ host, scenes, words, reducedMotion, onFrame }) => {
     const small = window.innerWidth < 700;
     const count = small ? 22000 : 60000;
 
@@ -130,8 +127,6 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, o
     let position = 0;
     let nextWave = 0;
     let alive = true;
-    const tree = { standing: false, up: 0, beat: 0, star: 0, lit: false, snow: 0, box: [0, 0, 1, 1] };
-    const carol = { el: null, singing: false, t: 0 };
 
     const measureView = () => {
         const rect = canvas.getBoundingClientRect();
@@ -143,10 +138,10 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, o
         if (canvas.height !== height) canvas.height = height;
     };
 
-    const spell = (elements = words) => {
+    const spell = () => {
         measureView();
-        spelledAt = elements[0].getBoundingClientRect().top;
-        renderer.setWords(dotsForWords(elements, view, small ? 14000 : 26000));
+        spelledAt = words[0].getBoundingClientRect().top;
+        renderer.setWords(dotsForWords(words, view, small ? 14000 : 26000));
     };
 
     const boxOf = (el) => {
@@ -214,7 +209,6 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, o
             const [cx, cy, L] = place.subarray(i * 4, i * 4 + 3);
             if (Math.abs(x - cx) > L || (fromY - cy) * (toY - cy) > 0 || fromY === toY) return;
             strum(i, clamp(Math.abs(toY - fromY) * 0.7, 6, 20) * (scenes[near].shape === 'strings' ? 1 : 0.5));
-            if (pointer.held && scenes[near].shape === 'strings') onStrum?.(i);
         });
     };
 
@@ -251,22 +245,7 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, o
             trail: glowing ? 0.42 * flying * clamp(pace / 0.028, 0.25, 1) ** 0.8 : 0,
             keep: flying > 0 ? Math.exp(-realDt * 11) : 0
         };
-
-        const speed = reducedMotion ? 1e3 : 1;
-        tree.up = clamp(tree.up + realDt * speed / (tree.standing ? TREE_SECONDS.up : -TREE_SECONDS.down));
-        tree.snow = approach(tree.snow, tree.standing ? 1 : 0, 1.4 * speed, realDt);
-        if (!tree.standing && tree.snow < 0.01) tree.snow = 0;
-        tree.star = approach(tree.star, tree.standing && tree.lit ? 1 : 0, 5 * speed, realDt);
-        tree.beat *= Math.exp(-realDt * 5);
-        carol.t = clamp(carol.t + realDt * speed / (carol.singing ? CAROL_SECONDS : -0.7));
-        if (tree.up > 0) {
-            const tall = Math.min(view.h * 0.55, view.w * 1.15);
-            tree.box = [view.w / 2, view.h * 0.405 - tall / 2, tall, tall * 0.4];
-            light.bloom = glowing ? mix(light.bloom, 0.42 + 0.25 * tree.beat + 0.12 * tree.star, tree.up) : 0;
-            const winding = Math.sin(Math.PI * tree.up);
-            if (glowing && winding > 0.01) Object.assign(light, { trail: 0.24 * winding * clamp(pace / 0.028, 0.25, 1) ** 0.8, keep: Math.exp(-realDt * 9) });
-        }
-        onFrame?.({ dt, position, intro, carol: carol.t });
+        onFrame?.({ dt, position, intro });
 
         const settle = reducedMotion ? 1e3 : 1;
         charge = approach(charge, chargeTarget, 7 * settle, dt || 0.016);
@@ -323,17 +302,9 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, o
         const swing = 1 - glide(clamp(intro / 0.85));
         const swung = [tilt[0] + 0.62 * swing, tilt[1] - 0.5 * swing];
 
-        // One set of dots does all the lettering: the headline as the page arrives, and the carol's words.
-        let type = null;
-        if (intro < 1) {
-            type = { t: intro, seen: ease(seen), swing: [0.62 * swing, -0.5 * swing], shift: words[0].getBoundingClientRect().top - spelledAt };
-        } else if (carol.el?.isConnected && carol.t > 0 && carol.t < 1) {
-            type = { t: carol.t, seen: ease(clamp(carol.t * 6)), swing: [0, 0], shift: 0 };
-        }
-
         renderer.draw({
             width: view.w, height: view.h, dpr, time, flow, t, intro, seen: ease(seen), light, paper, tilt: swung, state, vibration, beads, pointers, waves, share,
-            tree, type,
+            swing: [0.62 * swing, -0.5 * swing], shift: intro < 1 ? words[0].getBoundingClientRect().top - spelledAt : 0,
             from: fromShape, to: toShape, grain: mix(fromShape.grain, toShape.grain, ease(t)) * (share < 0.6 ? 1.25 : 1),
             ground: [mix(0.039, 0.957, paper), mix(0.039, 0.922, paper), mix(0.047, 0.855, paper)]
         });
@@ -391,7 +362,7 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, o
     return {
         /** Scatter and assemble again. Says no if it's already at it. */
         replay: () => {
-            if (intro < 1 || tree.up > 0) return false;
+            if (intro < 1) return false;
             spell();
             scattering = true;
             return true;
@@ -409,21 +380,6 @@ export const createRingField = ({ host, scenes, words, reducedMotion, onFrame, o
             FIVE.forEach(i => strum(i, 7));
         },
         burst: wave,
-        growTree: () => { Object.assign(tree, { standing: true, lit: false }); refresh(); },
-        /** The words under the tree, spelled out in dots. */
-        singWords: (el) => {
-            carol.el = el;
-            carol.singing = true;
-            spell([el]);
-            refresh();
-        },
-        lightStar: () => {
-            tree.lit = true;
-            wave(tree.box[0], tree.box[1], 0.9);
-            refresh();
-        },
-        beat: (strength) => { if (!reducedMotion) tree.beat = Math.max(tree.beat, strength); },
-        fellTree: () => { tree.standing = tree.lit = carol.singing = false; refresh(); },
         boxOf,
         destroy: () => {
             alive = false;
