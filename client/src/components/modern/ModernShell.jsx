@@ -292,9 +292,9 @@ export const ModernTopbar = ({
                         className="group inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-zinc-400 transition-colors hover:bg-zinc-900/[0.05] hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-wait dark:text-zinc-500 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
                     >
                         {status.icon
-                            ? <status.icon size={14} className="shrink-0" />
+                            ? <status.icon size={14} className="shrink-0 text-amber-500" />
                             : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />}
-                        <span aria-live="polite" className="hidden text-xs font-medium lg:inline">{statusLabel}</span>
+                        <span aria-live="polite" className="text-[11px] font-medium lg:text-xs">{statusLabel}</span>
                     </button>
                 )}
 
