@@ -3,6 +3,7 @@ import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
 import { haptic } from '../utils/haptics';
+import HapticOverlay from './HapticOverlay';
 import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
 import { isCurtainUp } from './loader/curtain';
@@ -314,10 +315,13 @@ const LandingPage = ({ authError, clearAuthError }) => {
               Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
             </p>
             <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
-              <button onClick={() => { haptic.medium(); performLogin(); }} className="lp-button rounded-full" {...chargeProps}>
-                Sign in with SBHS
-                <ArrowRight size={18} />
-              </button>
+              <div className="relative inline-flex">
+                <button onClick={() => { haptic.medium(); performLogin(); }} className="lp-button rounded-full" {...chargeProps}>
+                  Sign in with SBHS
+                  <ArrowRight size={18} />
+                </button>
+                <HapticOverlay onChange={performLogin} className="rounded-full" />
+              </div>
             </div>
             <p style={{ '--at': 0.54 }} className="lp-in lp-soft mt-4 max-w-[34rem] text-[13px] leading-relaxed">
               If your browser asks for local network access, allow it so Synchron can sync.

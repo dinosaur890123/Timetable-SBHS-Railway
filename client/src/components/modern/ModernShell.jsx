@@ -8,6 +8,7 @@ import {
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
 import { SpinMark, useWindUp } from '../moments/WindUpMark';
 import { haptic } from '../../utils/haptics';
+import HapticOverlay from '../HapticOverlay';
 
 export const VIEW_LABELS = {
     home: 'My Synchron',
@@ -319,32 +320,37 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                 {items.map(({ id, icon: Icon, label }) => {
                     const active = currentView === id;
                     return (
-                        <button
-                            key={id}
-                            onClick={() => {
-                                haptic.light();
-                                setView(id);
-                            }}
-                            aria-label={id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}
-                            aria-current={active ? 'page' : undefined}
-                            className={`${itemClass} ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}`}
-                        >
-                            {active && (
-                                <motion.span
-                                    layoutId="m-dock-active"
-                                    transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                                    className="absolute inset-0 rounded-xl bg-zinc-900/[0.06] dark:bg-white/[0.08]"
-                                />
-                            )}
-                            <Icon size={19} strokeWidth={active ? 2.1 : 1.8} className={`relative ${active ? 'text-accent' : ''}`} />
-                            <span className="relative text-[12px] font-medium leading-none px-0.5 whitespace-nowrap">{label}</span>
-                        </button>
+                        <div key={id} className="relative flex-1 min-w-0 flex">
+                            <button
+                                onClick={() => {
+                                    haptic.light();
+                                    setView(id);
+                                }}
+                                aria-label={id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}
+                                aria-current={active ? 'page' : undefined}
+                                className={`${itemClass} ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}`}
+                            >
+                                {active && (
+                                    <motion.span
+                                        layoutId="m-dock-active"
+                                        transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                                        className="absolute inset-0 rounded-xl bg-zinc-900/[0.06] dark:bg-white/[0.08]"
+                                    />
+                                )}
+                                <Icon size={19} strokeWidth={active ? 2.1 : 1.8} className={`relative ${active ? 'text-accent' : ''}`} />
+                                <span className="relative text-[12px] font-medium leading-none px-0.5 whitespace-nowrap">{label}</span>
+                            </button>
+                            <HapticOverlay onChange={() => setView(id)} className="rounded-xl" />
+                        </div>
                     );
                 })}
-                <button onClick={() => { haptic.light(); onOpenPalette(); }} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
-                    <Menu size={19} strokeWidth={1.8} />
-                    <span className="text-[12px] font-medium leading-none whitespace-nowrap">More</span>
-                </button>
+                <div className="relative flex-1 min-w-0 flex">
+                    <button onClick={() => { haptic.light(); onOpenPalette(); }} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
+                        <Menu size={19} strokeWidth={1.8} />
+                        <span className="text-[12px] font-medium leading-none whitespace-nowrap">More</span>
+                    </button>
+                    <HapticOverlay onChange={onOpenPalette} className="rounded-xl" />
+                </div>
             </div>
         </nav>
     );

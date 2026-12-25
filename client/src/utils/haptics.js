@@ -1,41 +1,13 @@
 const STORAGE_KEY = 'synchron_haptics_enabled';
 
-let iosLabelEl = null;
-
 function canVibrate() {
     return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 }
 
-function isIOS() {
+export function isIOS() {
     if (typeof navigator === 'undefined') return false;
     return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-
-function triggerIOSTick() {
-    if (typeof document === 'undefined') return;
-    try {
-        if (!iosLabelEl) {
-            const id = 'synchron-haptic-switch';
-            const input = document.createElement('input');
-            input.type = 'checkbox';
-            input.id = id;
-            input.setAttribute('switch', '');
-            input.tabIndex = -1;
-            input.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
-
-            const label = document.createElement('label');
-            label.htmlFor = id;
-            label.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
-
-            document.body.appendChild(input);
-            document.body.appendChild(label);
-            iosLabelEl = label;
-        }
-        iosLabelEl.click();
-    } catch {
-        // Ignore unsupported browser errors.
-    }
 }
 
 export function isHapticsEnabled() {
@@ -58,20 +30,17 @@ export function setHapticsEnabled(enabled) {
 
 function fire(pattern) {
     if (!isHapticsEnabled()) return;
-    if (canVibrate()) {
-        try {
-            navigator.vibrate(pattern);
-        } catch {
-            // Ignore vibration errors (e.g. before first user gesture).
-        }
-        return;
-    }
-    if (isIOS()) {
-        triggerIOSTick();
+    if (!canVibrate()) return;
+    try {
+        navigator.vibrate(pattern);
+    } catch {
+        // Ignore vibration errors (e.g. before first user gesture).
     }
 }
 
-// Short, crisp, Taptic-inspired presets.
+// Short, crisp, Taptic-inspired presets (Android / Vibration API browsers).
+// On iOS 26+ Safari, programmatic clicks on hidden switches are blocked;
+// use <HapticOverlay /> on tap targets for direct-touch native Taptic ticks.
 export const haptic = {
     tick: () => fire(4),
     light: () => fire(6),

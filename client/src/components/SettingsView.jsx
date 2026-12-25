@@ -7,6 +7,7 @@ import { classKey } from '../utils/canvasLinks';
 import { festiveThemeAt } from './ambient/day';
 import { isValidBackgroundUrl, normalizeBackgroundUrl, normalizeBackgroundWash } from './modern/AppBackground';
 import { haptic, isHapticsEnabled, setHapticsEnabled } from '../utils/haptics';
+import HapticOverlay from './HapticOverlay';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -76,39 +77,44 @@ const Segmented = ({ id, options, value, onChange }) => (
         {options.map(opt => {
             const active = opt.value === value;
             return (
-                <button
-                    key={opt.value}
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => { haptic.light(); onChange(opt.value); }}
-                    className={`relative px-3 h-8 flex items-center gap-1.5 rounded-md text-[13px] font-medium transition-colors ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
-                >
-                    {active && (
-                        <motion.span
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.15 }}
-                            className="paper-toggle-active absolute inset-0 rounded-md bg-white dark:bg-white/[0.12] border border-zinc-900/[0.07] dark:border-white/[0.12] shadow-sm"
-                        />
-                    )}
-                    {opt.icon && <opt.icon size={14} className="relative" />}
-                    <span className="relative">{opt.label}</span>
-                </button>
+                <div key={opt.value} className="relative inline-flex">
+                    <button
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => { haptic.light(); onChange(opt.value); }}
+                        className={`relative px-3 h-8 flex items-center gap-1.5 rounded-md text-[13px] font-medium transition-colors ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
+                    >
+                        {active && (
+                            <motion.span
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.15 }}
+                                className="paper-toggle-active absolute inset-0 rounded-md bg-white dark:bg-white/[0.12] border border-zinc-900/[0.07] dark:border-white/[0.12] shadow-sm"
+                            />
+                        )}
+                        {opt.icon && <opt.icon size={14} className="relative" />}
+                        <span className="relative">{opt.label}</span>
+                    </button>
+                    <HapticOverlay onChange={() => onChange(opt.value)} className="rounded-md" />
+                </div>
             );
         })}
     </div>
 );
 
 const Switch = ({ checked, onChange, label }) => (
-    <button
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => { haptic.light(); onChange(!checked); }}
-        className={`relative block w-10 h-6 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-zinc-900/15 dark:bg-white/15'}`}
-    >
-        <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />
-    </button>
+    <div className="relative block w-10 h-6 shrink-0">
+        <button
+            role="switch"
+            aria-checked={checked}
+            aria-label={label}
+            onClick={() => { haptic.light(); onChange(!checked); }}
+            className={`relative block w-10 h-6 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-zinc-900/15 dark:bg-white/15'}`}
+        >
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />
+        </button>
+        <HapticOverlay onChange={() => onChange(!checked)} className="rounded-full" />
+    </div>
 );
 
 const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] || ''}`.toUpperCase() || 'S';
