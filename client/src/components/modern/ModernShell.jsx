@@ -294,7 +294,7 @@ export const ModernTopbar = ({
                         {status.icon
                             ? <status.icon size={14} className="shrink-0 text-amber-500" />
                             : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />}
-                        <span aria-live="polite" className="text-[11px] font-medium lg:text-xs">{statusLabel}</span>
+                        <span aria-live="polite" className="hidden md:inline text-[11px] font-medium lg:text-xs">{statusLabel}</span>
                     </button>
                 )}
 
