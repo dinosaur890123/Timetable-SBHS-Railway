@@ -300,7 +300,17 @@ function App() {
     useEffect(() => onCachedDataChange(setUsingCachedData), []);
 
     useEffect(() => {
-        const handleReauthRequired = () => setReauthRequired(true);
+        const handleReauthRequired = () => {
+            setReauthRequired(true);
+            try {
+                if (navigator.onLine && !sessionStorage.getItem('synchron_auto_reauth_attempted')) {
+                    sessionStorage.setItem('synchron_auto_reauth_attempted', '1');
+                    performLogin();
+                }
+            } catch {
+                // Keep the banner visible if sessionStorage or redirect fails
+            }
+        };
         window.addEventListener('synchron:reauth-required', handleReauthRequired);
         return () => window.removeEventListener('synchron:reauth-required', handleReauthRequired);
     }, []);

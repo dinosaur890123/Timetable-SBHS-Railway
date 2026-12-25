@@ -108,6 +108,7 @@ export const exchangeToken = async (code) => {
     await clearOfflineData();
     storeTokens(data);
     localStorage.setItem('sbhs_token_scope', SCOPES);
+    try { sessionStorage.removeItem('synchron_auto_reauth_attempted'); } catch {}
     return data;
   } catch (error) {
     console.error("Auth Error:", error);
