@@ -230,7 +230,7 @@ const SettingsView = ({
                     />
                 </Row>
                 {!isPaperLook && (
-                    <Row title="Day ring" description="Your school day, in five arcs. It fills with light as the day goes, and loosens at recess and lunch.">
+                    <Row title="Day ring">
                         <Switch checked={ambientLight} onChange={setAmbientLight} label="Day ring" />
                     </Row>
                 )}

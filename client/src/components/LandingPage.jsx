@@ -123,10 +123,10 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 
 const RING_PHRASES = [
   'ready when you are',
-  'planning when you are',
-  'running next, you are',
-  'indexing when you are',
-  'when you are offline.'
+  'planning for you, far',
+  'running late, you are?',
+  'indexed for you, on-par',
+  'even when you are offline.'
 ];
 
 const LandingPage = ({ authError, clearAuthError }) => {

@@ -22,13 +22,11 @@ function triggerIOSTick() {
             input.id = id;
             input.setAttribute('switch', '');
             input.tabIndex = -1;
-            input.ariaHidden = 'true';
-            input.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;width:1px;height:1px;';
+            input.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
 
             const label = document.createElement('label');
             label.htmlFor = id;
-            label.ariaHidden = 'true';
-            label.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;width:1px;height:1px;';
+            label.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
 
             document.body.appendChild(input);
             document.body.appendChild(label);
