@@ -65,6 +65,10 @@ const PrivacyView = lazyPage(pageLoaders.privacy);
 const SettingsView = lazyPage(pageLoaders.settings);
 
 const ARCHIVED_NOTICE_LIMIT = 100;
+const CHECK_UPDATES_EVERY = 20 * 60 * 1000;
+const ADMIN_RETURN_GAP = 2 * 60 * 1000;
+// Saved data is cleared at every sign-in and sign-out, so this can only ever be the current student's.
+const UPDATES_KEY = 'updates:v1';
 const STAGING_ACCESS_RESTRICTED_MESSAGE = 'Access restricted to authorized staging testers.';
 
 const SUBPAGE_VIEWS = ['feedback', 'canvas-links', 'subject-colours', 'build-notes', 'privacy'];
@@ -122,6 +126,9 @@ const weekendClipboardDay = (schoolDay, sessions = []) => {
     return best ? new Date(`${best}T00:00`) : schoolDay;
 };
 
+/** Hands back the old object when nothing in it has changed, so nothing depending on it runs again. */
+const keepIfSame = (prev, next) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
+
 const cachedStudentId = () => {
     try {
         return JSON.parse(localStorage.getItem('cached_user') || 'null')?.studentId || null;
@@ -137,33 +144,31 @@ import {
     fetchUserInfo,
     isAuthenticated,
     exchangeToken,
-    validateServerSession,
+    fetchUpdates,
+    isTimetableFresh,
     checkAuthState,
     logout,
     performLogin,
     fetchSystemStatus,
     fetchCompleteTimetable,
-    fetchUserPreferences,
     saveUserPreferences,
     fetchBuildNotes,
-    fetchBroadcastNotifications,
     dismissBroadcastNotification,
     isScopeOutdated,
     fetchNextSchoolDay,
     peekNextSchoolDay,
     refreshAccessToken,
-    onCachedDataChange,
-    fetchCalendarEvents
+    onCachedDataChange
 } from './services/api';
-import { prefetchPages, calendarPage, termsPage, closureLabel, loadClipboardSessions as loadCachedClipboardSessions, peekClipboardSessions } from './services/pageData';
-import { useCachedLoad } from './utils/pageCache';
+import { clipboardSessionsKey, loadMonthEvents, calendarPage, termsPage, closureLabel, loadClipboardSessions as loadCachedClipboardSessions, peekClipboardSessions } from './services/pageData';
+import { amendSaved, isSaved, loadCached, loadSaved, onCheckAgain, peekCached, useCachedLoad } from './utils/pageCache';
+import { FEW_HOURS, UPDATES } from './utils/freshness';
 import { registerUser, fetchDeletionRequests, fetchAdminCanvasLinks, fetchAdminFeedback } from './services/adminApi';
 import { format, addDays, isSameDay } from 'date-fns';
 import { ChevronLeft, ChevronRight, Info, AlertTriangle, XCircle, AlertOctagon, AlertCircle } from 'lucide-react';
 import { CanvasLinksProvider } from './context/CanvasLinksContext';
 import { NotificationsContext } from './context/NotificationsContext';
 import { isV2Complete, isV2Day, weekLetter } from './utils/timetable';
-import { fetchFeedbackStatusNotifications } from './services/feedbackApi';
 
 function App() {
     const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
@@ -247,14 +252,6 @@ function App() {
             ['ui_theme', 'ui_config', 'dark_style'].forEach(key => localStorage.removeItem(key));
         } catch {}
     }, []);
-    const [notices, setNotices] = useState(() => {
-        try {
-            const cached = localStorage.getItem('cached_notices');
-            return cached ? JSON.parse(cached) : null;
-        } catch {
-            return null;
-        }
-    });
     const [user, setUser] = useState(() => {
         try {
             const cached = localStorage.getItem('cached_user');
@@ -263,6 +260,15 @@ function App() {
             return null;
         }
     });
+    // Whose data to load. Empty until a sign-in finishes, so signing in again as the same person still loads it all.
+    const [sessionFor, setSessionFor] = useState(() => {
+        try {
+            return !/[?&](code|error)=/.test(window.location.search) && isAuthenticated() ? cachedStudentId() : null;
+        } catch {
+            return null;
+        }
+    });
+    const { data: notices = null } = useCachedLoad(sessionFor ? `notices:v1:${sessionFor}` : null, () => fetchDailyNews(), FEW_HOURS);
     const [loading, setLoading] = useState(() => {
         try {
             const isAuthCallback = /[?&](code|error)=/.test(window.location.search);
@@ -342,8 +348,8 @@ function App() {
             return [];
         }
     });
-    const calPage = user?.studentId && !hiddenPages.includes('calendar')
-        ? calendarPage(user.studentId, viewDate)
+    const calPage = sessionFor && !hiddenPages.includes('calendar')
+        ? calendarPage(sessionFor, viewDate)
         : null;
     const { data: calMonth } = useCachedLoad(calPage?.key ?? null, calPage?.load);
     const weekLabel = useMemo(() => {
@@ -452,16 +458,13 @@ function App() {
     }, [calendarMonth]);
 
     const pickerTermsInfo = termsPage(calendarMonth.getFullYear());
-    const { data: pickerTerms } = useCachedLoad(user ? pickerTermsInfo.key : null, pickerTermsInfo.load);
+    const { data: pickerTerms } = useCachedLoad(sessionFor ? pickerTermsInfo.key : null, pickerTermsInfo.load);
     const [pickerCalendarEvents, setPickerCalendarEvents] = useState([]);
 
     useEffect(() => {
         if (!user || !showDatePicker) return;
 
-        const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-        const monthEnd = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0);
-
-        fetchCalendarEvents(monthStart, monthEnd)
+        loadMonthEvents(calendarMonth)
             .then(data => setPickerCalendarEvents(data || []))
             .catch(err => console.error("Failed to fetch calendar events for picker", err));
     }, [calendarMonth, showDatePicker, user]);
@@ -504,52 +507,29 @@ function App() {
         });
     }, [archiveNotice]);
 
-    useEffect(() => {
-        if (!user?.studentId) return;
-        let active = true;
-        const pollFeedbackStatus = async () => {
-            try {
-                const updates = await fetchFeedbackStatusNotifications();
-                if (active && updates.length) queueFeedbackStatusNotices(updates);
-            } catch {}
-        };
-        const schedulePoll = (delay) => setTimeout(() => {
-            if (!active) return;
-            if (document.hidden) return;
-            pollFeedbackStatus().finally(() => {
-                if (active) timer = schedulePoll(5 * 60 * 1000);
-            });
-        }, delay);
-        let timer = schedulePoll(30000);
-        const onVisibilityChange = () => {
-            if (!document.hidden) {
-                clearTimeout(timer);
-                timer = schedulePoll(0);
-            }
-        };
-        document.addEventListener('visibilitychange', onVisibilityChange);
-        return () => {
-            active = false;
-            clearTimeout(timer);
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-        };
-    }, [user?.studentId, queueFeedbackStatusNotices]);
+    const dismissBroadcast = useCallback((broadcastId) => {
+        amendSaved(UPDATES_KEY, saved => ({
+            ...saved,
+            notifications: (saved.notifications || []).filter(n => n.id !== broadcastId)
+        }));
+        return dismissBroadcastNotification(broadcastId);
+    }, []);
 
     const removeNotice = useCallback((id) => {
         setArchivedNotices(prev => prev.filter(n => n.id !== id));
         const notice = archivedNotices.find(n => n.id === id);
         if (notice?.broadcastId) {
-            dismissBroadcastNotification(notice.broadcastId)
+            dismissBroadcast(notice.broadcastId)
                 .catch(() => archiveNotice(notice));
         }
-    }, [archivedNotices, archiveNotice]);
+    }, [archivedNotices, archiveNotice, dismissBroadcast]);
 
     const clearNotices = useCallback(() => {
         archivedNotices.forEach(n => {
-            if (n.broadcastId) dismissBroadcastNotification(n.broadcastId).catch(() => {});
+            if (n.broadcastId) dismissBroadcast(n.broadcastId).catch(() => {});
         });
         setArchivedNotices([]);
-    }, [archivedNotices]);
+    }, [archivedNotices, dismissBroadcast]);
 
     const notificationsValue = useMemo(() => ({
         items: archivedNotices,
@@ -558,32 +538,9 @@ function App() {
         clear: clearNotices
     }), [archivedNotices, archiveNotice, removeNotice, clearNotices]);
 
-    const [broadcastNotices, setBroadcastNotices] = useState([]);
-
-    useEffect(() => {
-        if (!user?.studentId) {
-            setBroadcastNotices([]);
-            return undefined;
-        }
-        let cancelled = false;
-        const load = async () => {
-            const list = await fetchBroadcastNotifications();
-            if (!cancelled) setBroadcastNotices(list);
-        };
-        load();
-        const interval = setInterval(() => {
-            if (!document.hidden) load();
-        }, 60 * 1000);
-        const handleVisibilityChange = () => {
-            if (!document.hidden) load();
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        return () => {
-            cancelled = true;
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
-        };
-    }, [user?.studentId]);
+    const [broadcastNotices, setBroadcastNotices] = useState(() => (
+        sessionFor && peekCached(UPDATES_KEY)?.notifications || []
+    ));
 
     useEffect(() => {
         if (broadcastNotices.length === 0) return;
@@ -673,19 +630,20 @@ function App() {
             });
         };
 
-        loadAdminNotices();
-        const interval = setInterval(() => {
-            if (!document.hidden) loadAdminNotices();
-        }, 60 * 1000);
-        const handleVisibilityChange = () => {
-            if (!document.hidden) loadAdminNotices();
+        let checkedAt = 0;
+        const check = () => {
+            if (document.hidden || Date.now() - checkedAt < ADMIN_RETURN_GAP) return;
+            checkedAt = Date.now();
+            loadAdminNotices();
         };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
+        check();
+        const interval = setInterval(check, CHECK_UPDATES_EVERY);
+        const stop = onCheckAgain(check);
 
         return () => {
             cancelled = true;
             clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            stop();
         };
     }, [user?.role]);
 
@@ -695,6 +653,7 @@ function App() {
 
     const savePreferencesTimeout = useRef(null);
     const syncPreferencesToServer = useRef(false);
+    const serverPreferences = useRef(null);
 
     const savePreferences = () => {
         if (!user?.studentId || !syncPreferencesToServer.current) return;
@@ -722,51 +681,74 @@ function App() {
                 customSubjectColours: getCustomSubjectColours()
             };
 
-            saveUserPreferences(user.studentId, preferences).catch(e => {
-                console.log("Failed to save preferences to server:", e);
-            });
+            const known = serverPreferences.current;
+            const same = (key) => JSON.stringify(preferences[key] ?? null) === JSON.stringify(known[key] ?? null);
+            if (known && Object.keys(preferences).every(same)) return;
+
+            saveUserPreferences(user.studentId, preferences)
+                .then(() => {
+                    serverPreferences.current = preferences;
+                    amendSaved(UPDATES_KEY, saved => ({ ...saved, preferences }));
+                })
+                .catch(e => {
+                    console.log("Failed to save preferences to server:", e);
+                });
         }, 1000);
     };
 
+    const applyStatus = useCallback((status) => {
+        if (!status) return;
+        localStorage.setItem('cached_system', JSON.stringify(status));
+        setBroadcast(status.broadcast);
+        setMaintenance(status.maintenance);
+        setFestiveAmbient(!!status.festiveAmbient);
+        if (Array.isArray(status.hiddenPages)) {
+            setHiddenPages(status.hiddenPages);
+            localStorage.setItem('hidden_pages', JSON.stringify(status.hiddenPages));
+        }
+    }, []);
+
+    /** Announcements, replies, maintenance, role and settings, all from one request. Gives back what's new, if it asked. */
+    const checkUpdates = useCallback(async ({ force = false } = {}) => {
+        let arrived = null;
+        const load = async (previous) => {
+            arrived = await fetchUpdates();
+            return {
+                notifications: arrived.notifications ?? previous?.notifications ?? [],
+                preferences: arrived.account?.user?.preferences ?? previous?.preferences ?? null
+            };
+        };
+        const saved = await (force ? loadCached(UPDATES_KEY, load) : loadSaved(UPDATES_KEY, load, UPDATES));
+        setBroadcastNotices(saved.notifications);
+        if (saved.preferences) serverPreferences.current = saved.preferences;
+        if (!arrived) return null;
+
+        applyStatus(arrived.status);
+        if (arrived.feedbackStatusUpdates?.length) queueFeedbackStatusNotices(arrived.feedbackStatusUpdates);
+        const account = arrived.account?.user;
+        if (account) {
+            setUser(prev => {
+                if (!prev || (prev.role === (account.role || prev.role) && !!prev.blacklisted === account.blacklisted)) return prev;
+                const updated = { ...prev, role: account.role || prev.role, blacklisted: account.blacklisted };
+                localStorage.setItem('cached_user', JSON.stringify(updated));
+                return updated;
+            });
+        }
+        return arrived;
+    }, [applyStatus, queueFeedbackStatusNotices]);
+
     useEffect(() => {
-        let lastFetched = 0;
-
-        const pollStatus = async () => {
-            if (document.hidden && lastFetched !== 0) return;
-
-            try {
-                const systemData = await fetchSystemStatus();
-                lastFetched = Date.now();
-                if (systemData) {
-                    setBroadcast(systemData.broadcast);
-                    setMaintenance(systemData.maintenance);
-                    setFestiveAmbient(!!systemData.festiveAmbient);
-                    if (Array.isArray(systemData.hiddenPages)) {
-                        setHiddenPages(systemData.hiddenPages);
-                        localStorage.setItem('hidden_pages', JSON.stringify(systemData.hiddenPages));
-                    }
-                }
-            } catch (e) {
-                console.error("Failed to poll system status", e);
-            }
+        if (!sessionFor) return;
+        const check = () => {
+            if (!document.hidden) checkUpdates().catch(() => {});
         };
-
-        pollStatus();
-
-        const interval = setInterval(pollStatus, 10 * 60 * 1000);
-
-        const handleVisibilityChange = () => {
-            if (!document.hidden && Date.now() - lastFetched > 5 * 60 * 1000) {
-                pollStatus();
-            }
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-
+        const interval = setInterval(check, CHECK_UPDATES_EVERY);
+        const stop = onCheckAgain(check);
         return () => {
             clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            stop();
         };
-    }, []);
+    }, [sessionFor, checkUpdates]);
 
     const isSignedIn = !!user;
     useEffect(() => {
@@ -864,6 +846,62 @@ function App() {
         return () => window.removeEventListener('storage', handleStorageChange);
     }, []);
 
+    const applyPreferences = useCallback((prefs) => {
+        if (prefs.theme) {
+            setTheme(prefs.theme);
+            localStorage.setItem('theme', prefs.theme);
+        }
+        if (prefs.customAccent) {
+            setCustomAccent(prefs.customAccent);
+            localStorage.setItem('custom_accent_color', prefs.customAccent);
+        }
+        if (prefs.colorTheme) {
+            setColorTheme(prefs.colorTheme);
+            localStorage.setItem('color_theme', prefs.colorTheme);
+        }
+        if (prefs.ambientLight !== undefined) {
+            setAmbientLight(prefs.ambientLight);
+            localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
+        }
+        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined || prefs.backgroundWash !== undefined) {
+            setBackground(prev => keepIfSame(prev, {
+                image: prefs.backgroundImage !== undefined
+                    ? (isValidBackgroundUrl(prefs.backgroundImage) ? prefs.backgroundImage.trim() : '')
+                    : prev.image,
+                dim: prefs.backgroundDim !== undefined ? prefs.backgroundDim !== false : prev.dim,
+                wash: prefs.backgroundWash !== undefined ? normalizeBackgroundWash(prefs.backgroundWash) : prev.wash
+            }));
+        }
+        if (prefs.showClipboardEvents !== undefined) {
+            setShowClipboardEvents(prefs.showClipboardEvents);
+            localStorage.setItem('show_clipboard_events', prefs.showClipboardEvents ? 'true' : 'false');
+        }
+        if (prefs.canvasLinksEnabled !== undefined) {
+            setCanvasLinksEnabled(prefs.canvasLinksEnabled);
+            localStorage.setItem('canvas_links_enabled', prefs.canvasLinksEnabled ? 'true' : 'false');
+        }
+        if (prefs.customSubjectColours !== undefined) {
+            setCustomSubjectColoursMap(prefs.customSubjectColours);
+        }
+        const look = normalizeUiLook(prefs.uiLook);
+        applyUiLook(look);
+        setUiLook(look);
+        localStorage.setItem('look', look);
+        if (prefs.dashboardLayoutMobile) {
+            localStorage.setItem('dashboard_layout_mobile', JSON.stringify(prefs.dashboardLayoutMobile));
+        }
+        if (prefs.dashboardLayoutDesktop) {
+            localStorage.setItem('dashboard_layout_desktop', JSON.stringify(prefs.dashboardLayoutDesktop));
+        }
+
+        if (prefs.clockWidgetFormat) {
+            localStorage.setItem('clock_widget_format', prefs.clockWidgetFormat);
+        }
+        if (prefs.scratchpadContent !== undefined) {
+            localStorage.setItem('scratchpad_content', prefs.scratchpadContent);
+        }
+    }, []);
+
     useEffect(() => {
         const init = async () => {
             const params = new URLSearchParams(window.location.search);
@@ -902,14 +940,8 @@ function App() {
                 }
             }
 
-            fetchBuildNotes().then(notes => {
-                if (Array.isArray(notes)) {
-                    setBuildNotes(notes);
-                    localStorage.setItem('cached_build_notes', JSON.stringify(notes));
-                }
-            }).catch(() => {});
-
             if (!isAuthenticated()) {
+                fetchSystemStatus().then(applyStatus);
                 if (localStorage.getItem('cached_user')) {
                     setReauthRequired(true);
                 } else {
@@ -921,126 +953,60 @@ function App() {
             }
 
             try {
-                await validateServerSession();
-                fetchNextSchoolDay().catch(() => {});
-                const [noticesData, userData, systemData] = await Promise.all([
-                    fetchDailyNews(),
-                    fetchUserInfo(),
-                    fetchSystemStatus()
-                ]);
-                setNotices(noticesData);
+                // The first answer also says whether this account is allowed in.
+                const updates = await checkUpdates({ force: isAuthCallback });
+                if (updates?.account) applyPreferences(updates.account.user?.preferences || {});
+                syncPreferencesToServer.current = true;
+
+                const userData = await loadSaved('profile:v1', fetchUserInfo);
+                const account = updates?.account?.user;
                 setUser(prev => {
-                    const merged = prev ? {
+                    const merged = {
                         ...userData,
-                        role: prev.role || userData.role || 'Student'
-                    } : userData;
+                        role: account?.role || prev?.role || userData.role || 'Student',
+                        blacklisted: account?.blacklisted ?? prev?.blacklisted ?? false
+                    };
                     localStorage.setItem('cached_user', JSON.stringify(merged));
-                    return merged;
+                    return keepIfSame(prev, merged);
                 });
+                setSessionFor(userData?.studentId || null);
 
-                localStorage.setItem('cached_notices', JSON.stringify(noticesData));
+                loadSaved('build-notes:v1', fetchBuildNotes).then(notes => {
+                    setBuildNotes(notes);
+                    localStorage.setItem('cached_build_notes', JSON.stringify(notes));
+                }).catch(() => {});
 
-                if (systemData) {
-                    localStorage.setItem('cached_system', JSON.stringify(systemData));
-
-                    setBroadcast(systemData.broadcast);
-
-                    setMaintenance(systemData.maintenance);
-                    setFestiveAmbient(!!systemData.festiveAmbient);
-
-                    if (Array.isArray(systemData.hiddenPages)) {
-                        setHiddenPages(systemData.hiddenPages);
-                        localStorage.setItem('hidden_pages', JSON.stringify(systemData.hiddenPages));
-                    }
-                }
-
-                if (userData && userData.studentId) {
-                    registerUser({
+                if (userData?.studentId) {
+                    const details = {
                         id: userData.studentId,
                         name: `${userData.givenName} ${userData.surname}`,
                         email: userData.email,
                         year: userData.yearGroup
-                    }).then(dbSync => {
-                        if (dbSync) {
+                    };
+                    // The server only needs telling about someone who's new to it, or whose details have changed.
+                    const key = `registered:v1:${userData.studentId}`;
+                    const isNew = updates?.account && !updates.account.user;
+                    if (isNew || peekCached(key) !== JSON.stringify(details)) {
+                        loadCached(key, async () => {
+                            const dbSync = await registerUser(details);
+                            if (!dbSync) throw new Error('Not registered');
                             if (dbSync.user) {
                                 setUser(prev => {
-                                    const updated = prev ? {
+                                    if (!prev) return null;
+                                    const updated = {
                                         ...prev,
                                         role: dbSync.user.role || prev.role,
                                         blacklisted: dbSync.user.blacklisted || false
-                                    } : null;
-                                    if (updated) {
-                                        localStorage.setItem('cached_user', JSON.stringify(updated));
-                                    }
-                                    return updated;
+                                    };
+                                    localStorage.setItem('cached_user', JSON.stringify(updated));
+                                    return keepIfSame(prev, updated);
                                 });
                             }
                             const feedbackUpdates = dbSync.feedbackStatusUpdates || dbSync.resolvedFeedbacks || [];
                             if (feedbackUpdates.length) queueFeedbackStatusNotices(feedbackUpdates);
-                        }
-                    }).catch(e => console.log("Init sync failed silently", e));
-
-                    fetchUserPreferences(userData.studentId).then(prefData => {
-                        const prefs = (prefData && prefData.preferences) || {};
-
-                        if (prefs.theme) {
-                            setTheme(prefs.theme);
-                            localStorage.setItem('theme', prefs.theme);
-                        }
-                        if (prefs.customAccent) {
-                            setCustomAccent(prefs.customAccent);
-                            localStorage.setItem('custom_accent_color', prefs.customAccent);
-                        }
-                        if (prefs.colorTheme) {
-                            setColorTheme(prefs.colorTheme);
-                            localStorage.setItem('color_theme', prefs.colorTheme);
-                        }
-                        if (prefs.ambientLight !== undefined) {
-                            setAmbientLight(prefs.ambientLight);
-                            localStorage.setItem('ambient_light', prefs.ambientLight ? 'on' : 'off');
-                        }
-                        if (prefs.backgroundImage !== undefined || prefs.backgroundDim !== undefined || prefs.backgroundWash !== undefined) {
-                            setBackground(prev => ({
-                                image: prefs.backgroundImage !== undefined
-                                    ? (isValidBackgroundUrl(prefs.backgroundImage) ? prefs.backgroundImage.trim() : '')
-                                    : prev.image,
-                                dim: prefs.backgroundDim !== undefined ? prefs.backgroundDim !== false : prev.dim,
-                                wash: prefs.backgroundWash !== undefined ? normalizeBackgroundWash(prefs.backgroundWash) : prev.wash
-                            }));
-                        }
-                        if (prefs.showClipboardEvents !== undefined) {
-                            setShowClipboardEvents(prefs.showClipboardEvents);
-                            localStorage.setItem('show_clipboard_events', prefs.showClipboardEvents ? 'true' : 'false');
-                        }
-                        if (prefs.canvasLinksEnabled !== undefined) {
-                            setCanvasLinksEnabled(prefs.canvasLinksEnabled);
-                            localStorage.setItem('canvas_links_enabled', prefs.canvasLinksEnabled ? 'true' : 'false');
-                        }
-                        if (prefs.customSubjectColours !== undefined) {
-                            setCustomSubjectColoursMap(prefs.customSubjectColours);
-                        }
-                        const look = normalizeUiLook(prefs.uiLook);
-                        applyUiLook(look);
-                        setUiLook(look);
-                        localStorage.setItem('look', look);
-                        if (prefs.dashboardLayoutMobile) {
-                            localStorage.setItem('dashboard_layout_mobile', JSON.stringify(prefs.dashboardLayoutMobile));
-                        }
-                        if (prefs.dashboardLayoutDesktop) {
-                            localStorage.setItem('dashboard_layout_desktop', JSON.stringify(prefs.dashboardLayoutDesktop));
-                        }
-
-                        if (prefs.clockWidgetFormat) {
-                            localStorage.setItem('clock_widget_format', prefs.clockWidgetFormat);
-                        }
-                        if (prefs.scratchpadContent !== undefined) {
-                            localStorage.setItem('scratchpad_content', prefs.scratchpadContent);
-                        }
-                        syncPreferencesToServer.current = true;
-                    }).catch(e => {
-                        console.log("Failed to load user preferences", e);
-                        syncPreferencesToServer.current = true;
-                    });
+                            return JSON.stringify(details);
+                        }).catch(e => console.log("Init sync failed silently", e));
+                    }
                 }
 
             } catch (error) {
@@ -1058,26 +1024,33 @@ function App() {
             }
         };
         init();
-    }, [queueFeedbackStatusNotices]);
+    }, [queueFeedbackStatusNotices, checkUpdates, applyStatus, applyPreferences]);
 
     useEffect(() => {
-        if (!user || !isAuthenticated()) return;
+        if (!sessionFor) return;
 
-        const loadCompleteTimetable = async () => {
-            try {
-                const completeTimetableData = await fetchCompleteTimetable(user.studentId);
-                if (!completeTimetableData) return;
-                setCompleteTimetable(completeTimetableData);
-                localStorage.setItem('cached_complete_timetable', JSON.stringify(completeTimetableData));
-            } catch (err) {
-                console.warn("Failed to fetch complete timetable in background", err);
-            }
+        const key = `whole-timetable:v1:${sessionFor}`;
+        const load = async () => {
+            const completeTimetableData = await fetchCompleteTimetable(sessionFor);
+            setCompleteTimetable(completeTimetableData);
+            localStorage.setItem('cached_complete_timetable', JSON.stringify(completeTimetableData));
+            return true;
         };
-        loadCompleteTimetable();
-    }, [user]);
+        const check = (force = false) => (force ? loadCached(key, load) : loadSaved(key, load))
+            .catch(err => console.warn("Failed to fetch complete timetable in background", err));
+        check(!completeTimetable);
+        return onCheckAgain(() => check());
+    }, [sessionFor]);
+
+    // Goes up when the app is come back to and the timetable is old enough to look at again.
+    const [timetableChecks, setTimetableChecks] = useState(0);
+    useEffect(() => {
+        if (!sessionFor) return;
+        return onCheckAgain(() => { if (!isTimetableFresh()) setTimetableChecks(n => n + 1); });
+    }, [sessionFor]);
 
     useEffect(() => {
-        if (!user || !isAuthenticated()) return;
+        if (!user || !sessionFor) return;
 
         const provisionalDay = startDay || new Date();
         (async () => {
@@ -1107,7 +1080,7 @@ function App() {
                 console.warn('Could not work out the next school day', err);
             }
         })();
-    }, [user]);
+    }, [sessionFor]);
 
     useEffect(() => {
         if (!user || reauthRequired) return;
@@ -1132,7 +1105,7 @@ function App() {
     }, [user, reauthRequired]);
 
     useEffect(() => {
-        if (!isAuthenticated()) return;
+        if (!sessionFor) return;
 
         const dateKey = format(viewDate, 'yyyy-MM-dd');
         viewedDayKey.current = dateKey;
@@ -1153,32 +1126,29 @@ function App() {
                 }
             })
             .catch(err => console.error("Failed to fetch timetable", err));
-    }, [viewDate, user]);
+    }, [viewDate, sessionFor, timetableChecks]);
 
     useEffect(() => {
-        if (!isAuthenticated()) return;
+        if (!sessionFor) return;
 
-        fetchNextSchoolDay(user?.studentId)
+        fetchNextSchoolDay(sessionFor)
             .then(({ date, data }) => data || fetchDayTimetable(date))
             .then(setRailTimetable)
             .catch(err => console.error("Failed to fetch rail timetable", err));
-    }, [user]);
+    }, [sessionFor, timetableChecks]);
 
     const viewMonthKey = format(viewDate, 'yyyy-MM');
     const [loadedMonthKey, setLoadedMonthKey] = useState(null);
 
     useEffect(() => {
-        if (!isAuthenticated()) return;
+        if (!sessionFor) return;
         if (loadedMonthKey === viewMonthKey) return;
 
-        const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
-        const monthEnd = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0);
-
         setLoadedMonthKey(viewMonthKey);
-        fetchCalendarEvents(monthStart, monthEnd)
+        loadMonthEvents(viewDate)
             .then(data => setCalendarEvents(data || []))
             .catch(err => console.error("Failed to fetch calendar events", err));
-    }, [viewMonthKey, viewDate, user, loadedMonthKey]);
+    }, [viewMonthKey, viewDate, sessionFor, loadedMonthKey]);
 
     useEffect(() => {
         if (!user) return;
@@ -1193,7 +1163,7 @@ function App() {
 
     const clipboardSessionsRequest = useRef({ id: null, promise: null });
     const loadClipboardSessions = () => {
-        const id = user?.studentId;
+        const id = sessionFor;
         if (!id) return Promise.resolve(clipboardSessions);
         if (clipboardSessionsRequest.current.id !== id) {
             clipboardSessionsRequest.current = {
@@ -1213,11 +1183,16 @@ function App() {
         return clipboardSessionsRequest.current.promise;
     };
     useEffect(() => {
-        if (!user?.studentId || !showClipboardEvents) return;
-        const cached = peekClipboardSessions(user.studentId);
+        if (!sessionFor || !showClipboardEvents) return;
+        const cached = peekClipboardSessions(sessionFor);
         if (cached) setClipboardSessions(cached);
         loadClipboardSessions();
-    }, [user?.studentId, showClipboardEvents]);
+        return onCheckAgain(() => {
+            if (isSaved(clipboardSessionsKey(sessionFor), FEW_HOURS)) return;
+            clipboardSessionsRequest.current = { id: null, promise: null };
+            loadClipboardSessions();
+        });
+    }, [sessionFor, showClipboardEvents]);
 
     useEffect(() => {
         if (!user?.studentId || !showClipboardEvents) return;
@@ -1296,17 +1271,6 @@ function App() {
             setViewDateFromUser(defaultDate || new Date());
         }
     };
-
-    const prefetchStarted = useRef(false);
-    useEffect(() => {
-        if (!user?.studentId || !dayTimetable || prefetchStarted.current) return;
-        prefetchStarted.current = true;
-        const start = () => prefetchPages({ studentId: user.studentId, hiddenPages });
-        setTimeout(() => {
-            if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 5000 });
-            else start();
-        }, 1500);
-    }, [user?.studentId, !!dayTimetable]);
 
     const currentViewRef = useRef(currentView);
     currentViewRef.current = currentView;
@@ -1510,6 +1474,7 @@ function App() {
                                                     <span className="text-[15px] sm:text-[17px] font-semibold tracking-tight text-zinc-900 dark:text-white hidden sm:inline leading-none">{format(viewDate, 'EEEE')}</span>
                                                     <span className="text-[15px] sm:text-[17px] font-semibold tracking-tight text-zinc-900 dark:text-white sm:hidden leading-none">{format(viewDate, 'EEE')}</span>
                                                     <span className="text-[12px] sm:text-[13px] text-zinc-500 whitespace-nowrap leading-none">{format(viewDate, 'd MMMM')}{weekLabel ? `, Wk ${weekLabel}` : ''}</span>
+                                                    <HapticOverlay />
                                                 </button>
                                                 <div className="relative shrink-0">
                                                     <button onClick={() => { haptic.tick(); nextDay(); }} aria-label="Next day" className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 grid place-items-center rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] transition-colors">

@@ -472,7 +472,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                 </>
                             )}
                             {isMobile ? (
-                                <button type="button" onClick={() => { haptic.light(); onClose(); }} className="text-xs text-zinc-500">Close</button>
+                                <button type="button" onClick={() => { haptic.light(); onClose(); }} className="text-xs text-zinc-500">Close<HapticOverlay /></button>
                             ) : (
                                 <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-m-line text-zinc-400">Esc</kbd>
                             )}
@@ -493,6 +493,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                         <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors text-center leading-snug">
                                             {action.label}
                                         </span>
+                                        <HapticOverlay />
                                     </button>
                                 ))}
                             </div>
@@ -523,6 +524,7 @@ export const CommandPalette = ({ open, onClose, commands, quickActions = [], foc
                                             <span className={`flex-1 ${command.labelClassName || ''}`}>{command.label}</span>
                                             {command.hint && <span className="text-xs text-zinc-400">{command.hint}</span>}
                                             {active && <CornerDownLeft size={13} className="text-zinc-400" />}
+                                            <HapticOverlay />
                                         </button>
                                     </React.Fragment>
                                 );

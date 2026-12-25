@@ -48,10 +48,3 @@ export const fetchMyFeedback = async () => {
     const data = await response.json();
     return Array.isArray(data.feedback) ? data.feedback : [];
 };
-
-export const fetchFeedbackStatusNotifications = async () => {
-    const response = await fetch(`${API_URL}/feedback/notifications`, { headers: await getHeaders() });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return Array.isArray(data.feedbackStatusUpdates) ? data.feedbackStatusUpdates : [];
-};

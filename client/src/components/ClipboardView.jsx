@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { haptic } from '../utils/haptics';
-import { loadCached, useCachedLoad } from '../utils/pageCache';
+import HapticOverlay from './HapticOverlay';
+import { useCachedLoad } from '../utils/pageCache';
 import { clipboardPage } from '../services/pageData';
 import { Tick, useNoteFlowFonts } from './study/noteflow';
 import { SessionSheet } from './clipboard/sessions';
@@ -49,15 +50,13 @@ const ClipboardView = ({ user }) => {
     const [openSession, setOpenSession] = useState(null);
 
     const page = user?.studentId ? clipboardPage(user.studentId) : null;
-    const { data: cachedData, loading, error } = useCachedLoad(page?.key ?? null, page?.load);
-    const [refreshed, setRefreshed] = useState(null);
+    const { data, loading, error, refresh: loadAgain } = useCachedLoad(page?.key ?? null, page?.load, page?.maxAge);
     const [refreshing, setRefreshing] = useState(false);
-    const data = refreshed ?? cachedData;
     const refresh = async () => {
         if (!page || refreshing) return;
         setRefreshing(true);
         try {
-            setRefreshed(await loadCached(page.key, page.load));
+            await loadAgain();
         } catch {
             // Keep showing the last data we have.
         } finally {
@@ -103,6 +102,7 @@ const ClipboardView = ({ user }) => {
                             onClick={() => { haptic.light(); setActiveTab(tab.id); }}
                         >
                             {tab.label}
+                            <HapticOverlay />
                         </button>
                     ))}
                 </div>

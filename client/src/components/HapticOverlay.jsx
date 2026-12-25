@@ -1,32 +1,36 @@
-import React from 'react';
-import { isHapticsEnabled, isIOS } from '../utils/haptics';
+import React, { useCallback, useSyncExternalStore } from 'react';
+import { isHapticsEnabled, isIOS, onHapticsChange } from '../utils/haptics';
 
 /**
- * Transparent native `<input type="checkbox" switch>` wrapped in a full-size
- * `<label>` for iOS Safari.
+ * Makes a tap tick on iPhone, where a page can't ask for a vibration itself.
  *
- * iOS 26 blocks programmatic `.click()` haptics, so the user's physical tap
- * must hit a real rendered switch/label directly. On Android/desktop (or when
- * haptics are disabled), this renders nothing (zero DOM overhead).
+ * The only thing Safari ticks for is its own switch, and since iOS 26.5 only when a real finger is behind it.
+ * So the finger lands on an invisible label, which passes the tap on to a hidden switch. The label matters: a
+ * switch laid straight over a button takes hold of the touch, and the page can't be scrolled from there.
  *
- * Place inside a `position: relative` container.
+ * Use it inside a button with nothing else to do, or beside one with `onChange` as what the button does.
+ * Either way the parent has to be `position: relative`. Renders nothing anywhere but iOS.
  */
 export const HapticOverlay = ({ onChange, className = '' }) => {
-    if (!isIOS() || !isHapticsEnabled()) return null;
+    const enabled = useSyncExternalStore(onHapticsChange, isHapticsEnabled);
+
+    const attachSwitch = useCallback((el) => {
+        if (!el) return;
+        el.setAttribute('switch', '');
+        // The label's own tap has already reached the button. This one is only for the tick.
+        el.addEventListener('click', event => event.stopPropagation());
+    }, []);
+
+    if (!isIOS() || !enabled) return null;
 
     return (
         <label
             aria-hidden="true"
-            className={`absolute inset-0 z-10 m-0 flex cursor-pointer items-center justify-center overflow-hidden ${className}`}
+            onClick={onChange ? () => onChange() : undefined}
+            className={`haptic-tap ${className}`}
         >
-            <input
-                type="checkbox"
-                switch=""
-                tabIndex={-1}
-                onChange={onChange}
-                className="m-0 h-full w-full cursor-pointer opacity-[0.001]"
-                style={{ WebkitAppearance: 'auto', appearance: 'auto' }}
-            />
+            {/* Hidden rather than see-through, so it can't take the touch, the focus or the keyboard. */}
+            <input ref={attachSwitch} type="checkbox" className="haptic-tap__switch" />
         </label>
     );
 };

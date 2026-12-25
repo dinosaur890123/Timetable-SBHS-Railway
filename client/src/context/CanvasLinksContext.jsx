@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { fetchCanvasLinks, saveCanvasLink, deleteCanvasLink, deleteAllCanvasLinks, importCanvasLinks, fetchCommunityCanvasLinks, voteCanvasLink, fetchLinkNotifications, markLinkNotificationsRead } from '../services/api';
+import { amendSaved, loadCached, loadSaved } from '../utils/pageCache';
+import { FEW_HOURS } from '../utils/freshness';
 import { DEFAULT_CANVAS_HOST, classKey, collectClasses, parseLinkInput } from '../utils/canvasLinks';
 
 const CanvasLinksContext = createContext(null);
@@ -66,11 +68,15 @@ export const CanvasLinksProvider = ({ children, completeTimetable, timetableData
         setLinks(prev => {
             const next = update(prev);
             writeJson(CACHE_KEY, { schoolYear: schoolYear(), links: next });
+            amendSaved('canvas-links:v1', saved => ({
+                ...saved,
+                links: Object.entries(next).map(([className, canvasUrl]) => ({ className, canvasUrl }))
+            }));
             return next;
         });
     }, []);
 
-    const loadLinks = useCallback(async () => {
+    const loadLinks = useCallback(async ({ force = false } = {}) => {
         const legacy = readJson(LEGACY_KEY);
         if (legacy && typeof legacy === 'object') {
             try {
@@ -81,7 +87,7 @@ export const CanvasLinksProvider = ({ children, completeTimetable, timetableData
             }
         }
         try {
-            const data = await fetchCanvasLinks();
+            const data = await (force ? loadCached : loadSaved)('canvas-links:v1', fetchCanvasLinks);
             const next = {};
             (data.links || []).forEach(link => { next[link.className] = link.canvasUrl; });
             storeLinks(() => next);
@@ -93,18 +99,24 @@ export const CanvasLinksProvider = ({ children, completeTimetable, timetableData
         }
     }, [storeLinks]);
 
+    const communityKey = `canvas-community:v1:${classKeysParam}`;
+    const storeCommunity = useCallback((key, entry) => {
+        setCommunity(prev => ({ ...prev, [key]: entry }));
+        amendSaved(communityKey, saved => ({ ...saved, classes: { ...saved?.classes, [key]: entry } }));
+    }, [communityKey]);
+
     const loadCommunity = useCallback(async () => {
         try {
-            const data = await fetchCommunityCanvasLinks(classKeysParam ? classKeysParam.split(',') : []);
+            const data = await loadSaved(communityKey, () => fetchCommunityCanvasLinks(classKeysParam ? classKeysParam.split(',') : []), FEW_HOURS);
             setCommunity(data.classes || {});
         } catch (error) {
             console.warn('Failed to load shared Canvas links:', error);
         }
-    }, [classKeysParam]);
+    }, [classKeysParam, communityKey]);
 
-    const loadNotices = useCallback(async () => {
+    const loadNotices = useCallback(async ({ force = true } = {}) => {
         try {
-            const data = await fetchLinkNotifications();
+            const data = await (force ? loadCached('canvas-notices:v1', fetchLinkNotifications) : loadSaved('canvas-notices:v1', fetchLinkNotifications, FEW_HOURS));
             setLinkNotices(data.notifications || []);
         } catch (error) {
             console.warn('Failed to load link notifications:', error);
@@ -118,7 +130,7 @@ export const CanvasLinksProvider = ({ children, completeTimetable, timetableData
     }, [status, classKeysParam, loadCommunity]);
 
     useEffect(() => {
-        if (status === 'ready') loadNotices();
+        if (status === 'ready') loadNotices({ force: false });
     }, [status, loadNotices]);
 
     const markLinkNoticesRead = useCallback(() => {
@@ -168,13 +180,13 @@ export const CanvasLinksProvider = ({ children, completeTimetable, timetableData
                 data = await saveCanvasLink(canonicalName, parsed.url, key || undefined, true);
             }
             storeLinks(prev => ({ ...prev, [canonicalName]: data.link.canvasUrl }));
-            if (key && data.community) setCommunity(prev => ({ ...prev, [key]: data.community }));
+            if (key && data.community) storeCommunity(key, data.community);
             loadNotices();
             return { ok: true, shared: data.shared };
         } catch (error) {
             return { ok: false, error: errorMessage(error, 'Couldn’t save. Check your connection and try again.') };
         }
-    }, [canvasHost, keyFor, storeLinks, loadNotices]);
+    }, [canvasHost, keyFor, storeLinks, storeCommunity, loadNotices]);
 
     const removeLink = useCallback(async (title) => {
         try {
@@ -206,13 +218,13 @@ export const CanvasLinksProvider = ({ children, completeTimetable, timetableData
     const vote = useCallback(async (id, value) => {
         try {
             const data = await voteCanvasLink(id, value);
-            if (data.classKey) setCommunity(prev => ({ ...prev, [data.classKey]: data.community }));
+            if (data.classKey) storeCommunity(data.classKey, data.community);
             loadNotices();
             return { ok: true };
         } catch (error) {
             return { ok: false, error: errorMessage(error, 'Couldn’t send that. Check your connection and try again.') };
         }
-    }, [loadNotices]);
+    }, [loadNotices, storeCommunity]);
 
     const snooze = useCallback((id) => {
         setSnoozed(prev => {

@@ -4,7 +4,7 @@ import {
     addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, isToday,
     startOfMonth, startOfWeek
 } from 'date-fns';
-import { loadCached, useCachedLoad } from '../utils/pageCache';
+import { useCachedLoad } from '../utils/pageCache';
 import { attendancePage } from '../services/pageData';
 import { useNoteFlowFonts } from './study/noteflow';
 import './study/noteflow.css';
@@ -57,20 +57,17 @@ const AttendanceView = ({ user }) => {
     useNoteFlowFonts();
     const [month, setMonth] = useState(() => startOfMonth(new Date()));
     const [selectedKey, setSelectedKey] = useState(null);
-    const [refreshed, setRefreshed] = useState({});
     const [refreshing, setRefreshing] = useState(false);
 
     const year = month.getFullYear();
     const page = user?.studentId ? attendancePage(user.studentId, year) : null;
-    const { data: cachedData, loading, error } = useCachedLoad(page?.key ?? null, page?.load);
-    const data = refreshed[page?.key] ?? cachedData;
+    const { data, loading, error, refresh: loadAgain } = useCachedLoad(page?.key ?? null, page?.load, page?.maxAge);
 
     const refresh = async () => {
         if (!page || refreshing) return;
         setRefreshing(true);
         try {
-            const next = await loadCached(page.key, page.load);
-            setRefreshed(prev => ({ ...prev, [page.key]: next }));
+            await loadAgain();
         } catch {
             // Keep showing the data we already have.
         } finally {

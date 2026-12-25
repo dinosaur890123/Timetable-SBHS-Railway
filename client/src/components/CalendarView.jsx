@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { format, addMonths, startOfMonth, endOfMonth, isToday, isSameDay, isSameMonth } from 'date-fns';
 import { haptic } from '../utils/haptics';
+import HapticOverlay from './HapticOverlay';
 import { ChevronLeft, ChevronRight, Calendar as CalIcon, Clock, X, RotateCcw } from 'lucide-react';
 import { calendarPage, termsPage, closureLabel } from '../services/pageData';
 import { useCachedLoad } from '../utils/pageCache';
@@ -156,6 +157,7 @@ const MonthGrid = ({ month, events, selectedDate, onSelect, closureFor }) => {
               </div>
             </div>
           )}
+          <HapticOverlay />
         </motion.button>
       );
     }
@@ -306,6 +308,7 @@ const CalendarView = ({ user }) => {
               aria-label="Previous month"
             >
               <ChevronLeft size={18} />
+                <HapticOverlay />
             </motion.button>
 
             <motion.button
@@ -332,6 +335,7 @@ const CalendarView = ({ user }) => {
                   </motion.span>
                 </AnimatePresence>
               </span>
+                <HapticOverlay />
             </motion.button>
 
             <motion.button
@@ -340,6 +344,7 @@ const CalendarView = ({ user }) => {
               aria-label="Next month"
             >
               <ChevronRight size={18} />
+                <HapticOverlay />
             </motion.button>
           </div>
         </motion.div>

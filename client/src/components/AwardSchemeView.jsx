@@ -4,6 +4,7 @@ import { useCachedLoad } from '../utils/pageCache';
 import { summariseAwards, RECORD_KINDS } from '../utils/awardScheme';
 import { awardsPage } from '../services/pageData';
 import { haptic } from '../utils/haptics';
+import HapticOverlay from './HapticOverlay';
 
 const VIEWS = [
     { id: 'overview', label: 'Progress' },
@@ -131,6 +132,7 @@ const Segmented = ({ value, onChange }) => {
                         className={`relative z-10 px-3 h-8 rounded-md text-[13px] font-medium transition-colors ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                     >
                         {view.label}
+                        <HapticOverlay />
                     </button>
                 );
             })}
@@ -383,6 +385,7 @@ const YearTabs = ({ yearFilters, activeYear, onSelectYear }) => {
                         }`}
                     >
                         <span>{f.label} <span className="ml-0.5 tabular-nums text-zinc-400">{f.count}</span></span>
+                        <HapticOverlay />
                     </button>
                 );
             })}
@@ -662,6 +665,7 @@ const PlanView = ({ summary }) => {
                                     aria-label={`Add ${a.name} to plan`}
                                 >
                                     <Plus size={14} />
+                                    <HapticOverlay />
                                 </button>
                             </li>
                         ))}
@@ -698,6 +702,7 @@ const PlanView = ({ summary }) => {
                                         aria-label={`Remove ${a.name}`}
                                     >
                                         <X size={14} />
+                                        <HapticOverlay />
                                     </button>
                                 </li>
                             ))}

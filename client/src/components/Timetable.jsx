@@ -12,6 +12,7 @@ import { termsPage, closureLabel } from '../services/pageData';
 import { fetchDayTimetable, peekDayTimetable } from '../services/api';
 import { useCachedLoad } from '../utils/pageCache';
 import { haptic } from '../utils/haptics';
+import HapticOverlay from './HapticOverlay';
 
 const SessionRow = ({ session, isPast, onOpen }) => {
     const startTime = startOf(session);
@@ -52,6 +53,7 @@ const CycleCell = ({ classInfo, onSelect }) => {
             {room && (
                 <span className="max-w-full truncate text-[9px] font-medium leading-tight tabular-nums text-zinc-500 dark:text-zinc-400 md:ml-2 md:shrink-0 md:text-[11px]">{room}</span>
             )}
+            <HapticOverlay />
         </div>
     );
 };

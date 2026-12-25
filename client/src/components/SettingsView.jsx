@@ -8,6 +8,7 @@ import { festiveThemeAt } from './ambient/day';
 import { isValidBackgroundUrl, normalizeBackgroundUrl, normalizeBackgroundWash } from './modern/AppBackground';
 import { haptic, isHapticsEnabled, setHapticsEnabled } from '../utils/haptics';
 import HapticOverlay from './HapticOverlay';
+import { checkEverythingNow } from '../utils/pageCache';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -117,6 +118,34 @@ const Switch = ({ checked, onChange, label }) => (
     </div>
 );
 
+/** Most of the day is served from what's saved here, so this is for whoever has just heard that something changed. */
+const CheckNow = () => {
+    const [state, setState] = useState('idle');
+    const check = async () => {
+        if (state === 'checking') return;
+        haptic.light();
+        setState('checking');
+        setState(await checkEverythingNow() ? 'done' : 'failed');
+    };
+    return (
+        <Row
+            title="Saved on this device"
+            description={state === 'failed'
+                ? 'Couldn’t check everything. You’re still seeing what was saved earlier.'
+                : 'Checked for changes when you open Synchron, and kept for the day.'}
+        >
+            <button
+                onClick={check}
+                disabled={state === 'checking'}
+                className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-zinc-900/10 px-3 text-[13px] font-medium text-zinc-600 transition-colors hover:text-zinc-900 disabled:opacity-60 dark:border-white/10 dark:text-zinc-300 dark:hover:text-white"
+            >
+                <span aria-live="polite">{state === 'checking' ? 'Checking…' : state === 'done' ? 'Up to date' : 'Check now'}</span>
+                <HapticOverlay />
+            </button>
+        </Row>
+    );
+};
+
 const initialsOf = (user) => `${user?.givenName?.[0] || ''}${user?.surname?.[0] || ''}`.toUpperCase() || 'S';
 const SettingsView = ({
     user, theme, setTheme, colorTheme, setColorTheme, customAccent, setCustomAccent,
@@ -195,6 +224,7 @@ const SettingsView = ({
                 >
                     <LogOut size={14} />
                     <span className="hidden sm:inline">Sign out</span>
+                    <HapticOverlay />
                 </button>
             </div>
 
@@ -266,6 +296,7 @@ const SettingsView = ({
                                 ) : (
                                     <span className="w-6 h-6 rounded-full border border-zinc-900/15 dark:border-white/20" style={{ background: a.swatch }} />
                                 )}
+                                <HapticOverlay />
                             </button>
                         ))}
                         <label
@@ -400,6 +431,10 @@ const SettingsView = ({
                 <Row title="Tap to open Canvas">
                     <Switch checked={canvasLinksEnabled} onChange={setCanvasLinksEnabled} label="Tap to open Canvas" />
                 </Row>
+            </Section>
+
+            <Section label="Data">
+                <CheckNow />
             </Section>
 
             <Section label="About">
