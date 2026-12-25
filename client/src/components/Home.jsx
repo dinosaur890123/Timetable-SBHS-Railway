@@ -167,9 +167,12 @@ const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
                 />
             )}
             {['daily', 'cycle'].map(mode => (
-                <div key={mode} className="relative inline-flex">
+                <div
+                    key={mode}
+                    ref={el => { if (el) tabsRef.current[mode] = el; }}
+                    className="relative inline-flex"
+                >
                     <button
-                        ref={el => { if (el) tabsRef.current[mode] = el; }}
                         onClick={() => { haptic.tick(); onViewModeChange?.(mode); }}
                         className={`relative z-10 px-2.5 py-1 text-xs font-medium capitalize rounded-md transition-colors ${viewMode === mode ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
                     >

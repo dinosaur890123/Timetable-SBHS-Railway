@@ -17,7 +17,7 @@ const StillSame = ({ day, on, healthy }) => {
         // Long enough for the page to find out whether it's offline or out of date.
         const show = setTimeout(() => {
             if (!latest.current.healthy || document.hidden) return;
-            setRemark(reloadRemark({ count: reloads.count, secondsAgo: Math.max(1, Math.round((Date.now() - reloads.previous) / 1000)), on: latest.current.on }));
+            setRemark(reloadRemark({ count: reloads.count, on: latest.current.on }));
             hide = setTimeout(() => setRemark(null), 4200);
         }, 1100);
         return () => { clearTimeout(show); clearTimeout(hide); said.current = false; };

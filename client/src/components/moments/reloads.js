@@ -24,9 +24,9 @@ export const isSameDayAsBefore = (day) => {
     return dayBefore !== null && dayBefore === day;
 };
 
-export const reloadRemark = ({ count, secondsAgo, on }) => {
+export const reloadRemark = ({ count, on }) => {
     if (count < 3) return null;
-    if (count === 3) return `Still ${on}. Same as ${secondsAgo} ${secondsAgo === 1 ? 'second' : 'seconds'} ago.`;
+    if (count === 3) return `Still ${on}. Nothing's changed since your last refresh.`;
     if (count === 4) return `Yep. Still ${on}.`;
     if (count === 5) return on === 'nothing on' ? 'Nothing’s changed. You’re free.' : 'Refreshing doesn’t make the bell come faster.';
     return `That’s ${count} refreshes in a row.`;
