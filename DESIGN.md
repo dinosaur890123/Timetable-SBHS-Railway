@@ -388,6 +388,24 @@ share.
 
 ---
 
+## Little surprises
+
+Small things for people to find, in `client/src/components/moments/`. They're the exception to "nothing is decoration", so
+they have rules of their own: **they never block the timetable, never make a sound, never nag, and don't play with
+reduced motion.** Each one happens because of something real, not at random.
+
+| Surprise | When | Where |
+| --- | --- | --- |
+| **The Friday bell.** The countdown's digits shake, fall off the page, bounce and burst, as the ring lights up. The greeting becomes "Enjoy the weekend" | The last bell of the week or the term, if you're on the home page to see it | `dropDigits.js`, `Home.jsx` |
+| **Go to bed.** The greeting has a word with you, with how long until your first class. If there's no school, "Still up?" | Midnight to 5 am | `Home.jsx` |
+| **The moon.** Dots gather into a moon and the light comes round it. About six seconds, and any press, key or scroll sends it away | Once a night: the first time the app is open after twelve | `MidnightMoon.jsx`, `moonField.js` |
+| **Still Physics.** A dry remark at the bottom of the screen | Three or more reloads in a row, 12 seconds apart at most. Only if today's timetable really is the same, and never when offline, signed out or on saved data | `StillSame.jsx`, `reloads.js` |
+| **Wind up the ring.** Hold the logo and the day ring pulls back; let go and it whips round, and every arc returns to its place | Any time. A tap on the logo still goes home | `WindUpMark.jsx`, `ambient/ringSpin.js` |
+
+Don't make jokes about attendance, substitutes or results.
+
+---
+
 ## Loading
 
 One idea at two sizes: the logo's five arcs stay still and a light goes round them, clockwise.

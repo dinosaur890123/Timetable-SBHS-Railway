@@ -1,6 +1,7 @@
 import { createGrainRenderer, createPlainRenderer } from './renderer';
 import { visibleDialSlot, watchDialSlots } from './dialSlot';
 import { isCurtainUp } from '../loader/curtain';
+import { spinAt, watchSpin } from './ringSpin';
 
 const FIVE = [0, 1, 2, 3, 4];
 const ARCS = FIVE.map(i => (36 + 72 * i) * Math.PI / 180);
@@ -76,6 +77,8 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
     let share = 1;
     let slowTicks = 0;
     let alive = true;
+    let spin = { angle: 0, speed: 0, active: false }; // someone has wound the ring up by the logo
+    const whirl = () => Math.min(1, spin.speed / 16);
 
     const measure = () => {
         const rect = host.getBoundingClientRect();
@@ -90,7 +93,8 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
     const writeRing = (into, { cx, cy, R, tilt, thickness = THICKNESS, grain, strength, density, distance }) => {
         const r = R * thickness;
         const L = R * (HALF_ARC + THICKNESS) - r;
-        ARCS.forEach((angle, i) => {
+        ARCS.forEach((home, i) => {
+            const angle = home + spin.angle;
             into.place.set([cx + Math.sin(angle) * R, cy - Math.cos(angle) * R, L, r], i * 4);
             into.bend.set([angle, 1 / R], i * 2);
         });
@@ -142,6 +146,7 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
         const dt = clamp((now - lastDraw) / 1000, 0, 0.1);
         lastDraw = now;
         if (!still) time += dt;
+        spin = still ? { angle: 0, speed: 0, active: false } : spinAt(now);
         measure();
 
         const slot = visibleDialSlot();
@@ -155,8 +160,8 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
         const rate = still || !started ? 1e4 : 1;
         FIVE.forEach(i => {
             const { lit, elapsed, level, loose } = look(i);
-            [lit, elapsed, level, loose].forEach((value, n) => {
-                state[i * 4 + n] = approach(state[i * 4 + n], value, [1.4, 8, 1.4, 0.9][n] * rate, dt || 0.016);
+            [lit, elapsed, level, Math.max(loose, whirl() * 0.32)].forEach((value, n) => {
+                state[i * 4 + n] = approach(state[i * 4 + n], value, [1.4, 8, 1.4, spin.active ? 5 : 0.9][n] * rate, dt || 0.016);
             });
         });
         ink = approach(ink, targets.ink, 9 * rate, dt || 0.016);
@@ -187,7 +192,7 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
             pointer: pointerUniform, glow: share > 0.5 ? 0.24 : 0,
             breath: still ? 0 : Math.sin(time * 2 * Math.PI / BREATH_SECONDS)
         });
-        return seen < 1 || gather < 1 || now < quietUntil || t !== goal || ink !== targets.ink || pointer.power > 0.05 || waves.some((v, n) => n % 4 === 3 && v > 0);
+        return spin.active || seen < 1 || gather < 1 || now < quietUntil || t !== goal || ink !== targets.ink || pointer.power > 0.05 || waves.some((v, n) => n % 4 === 3 && v > 0);
     };
 
     let busy = true;
@@ -243,6 +248,11 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
     listeners.forEach(([target, type, handler, options]) => target.addEventListener(type, handler, options));
 
     const unwatch = watchDialSlots(refresh);
+    const unwatchSpin = watchSpin((what) => {
+        if (what === 'release') ripple(...(t > 0.5 ? dial : rest).pivot.subarray(0, 2), 0.7);
+        busy = true;
+        refresh();
+    });
     lastTick = lastDraw = performance.now();
 
     return {
@@ -266,6 +276,7 @@ export const createDayField = ({ host, look, reducedMotion, gather: gathering })
             alive = false;
             cancelAnimationFrame(raf);
             unwatch();
+            unwatchSpin();
             listeners.forEach(([target, type, handler, options]) => target.removeEventListener(type, handler, options));
             renderer.destroy();
             canvas.remove();

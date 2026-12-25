@@ -10,6 +10,9 @@ import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments
 import { termsPage, monthEventsPage, isNearTermEnd, isLastSchoolDayBeforeHolidays } from '../services/pageData';
 import { useCachedLoad } from '../utils/pageCache';
 import { useDialSlot } from './ambient/dialSlot';
+import MidnightMoon from './moments/MidnightMoon';
+import StillSame from './moments/StillSame';
+import { dropDigits, measureCountdown } from './moments/dropDigits';
 import { hasNoteFlowHighlightAnimationPlayed, markNoteFlowHighlightAnimationPlayed } from './study/noteflow';
 
 const getMinutes = (timeStr) => {
@@ -280,7 +283,7 @@ const RollingText = ({ text }) => (
 
 const Countdown = ({ mins, caption, inPip = false }) => (
     <div className={`flex items-baseline ${inPip ? 'gap-2' : 'gap-1.5 sm:gap-2'}`}>
-        <span className={`${inPip ? 'text-[30px]' : 'text-[24px] sm:text-[30px]'} leading-none font-medium tracking-tight tabular-nums text-zinc-900 dark:text-white`}>
+        <span data-countdown={inPip ? undefined : ''} className={`${inPip ? 'text-[30px]' : 'text-[24px] sm:text-[30px]'} leading-none font-medium tracking-tight tabular-nums text-zinc-900 dark:text-white`}>
             <span className="sr-only">{formatCountdown(mins)}</span>
             <span aria-hidden><RollingText text={formatCountdown(mins)} /></span>
         </span>
@@ -317,6 +320,8 @@ const slotTitle = (p) => {
     const raw = p?.fullTitle || p?.title || '';
     return /^sp[\s-]?\d*$/i.test(raw.trim()) ? 'Sport' : raw.replace(/\s*\d+$/, '');
 };
+/** Just the subject, for when the app is talking: "Mathematics", not "12 Mathematics". */
+const subjectName = (p) => slotTitle(p).replace(/^\d{1,2}\s+/, '');
 const countdownCaption = (slot, inTransition = false) => {
     if (!slot) return null;
     if (slot.isEndOfDay) return 'until end of day';
@@ -453,7 +458,7 @@ const NowDial = ({ canPopout = false, onOpenPip, ...day }) => {
                         ) : (
                             <div className="now-dial__title text-[15px] font-medium leading-snug text-zinc-900 dark:text-white">{now.label}</div>
                         )}
-                        <div className="now-dial__count font-semibold leading-none tabular-nums text-zinc-900 dark:text-white">
+                        <div data-countdown className="now-dial__count font-semibold leading-none tabular-nums text-zinc-900 dark:text-white">
                             <span className="sr-only">{formatCountdown(now.left)}</span>
                             <span aria-hidden>{minutes}<span className="now-dial__seconds">{seconds}</span></span>
                         </div>
@@ -511,7 +516,7 @@ export const NowCardPipHost = ({ pipWindow, railTimetable, timetableData, clipbo
     );
 };
 
-const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode = 'daily', onViewModeChange, clipboardSessions = [], currentWeek, dayNav, isPipOpen = false, canPopout = false, onOpenPip, dial = false, children }) => {
+const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode = 'daily', onViewModeChange, clipboardSessions = [], currentWeek, dayNav, isPipOpen = false, canPopout = false, onOpenPip, dial = false, healthy = true, children }) => {
     const [animateGreeting] = useState(() => !hasNoteFlowHighlightAnimationPlayed());
     useEffect(() => { if (animateGreeting) markNoteFlowHighlightAnimationPlayed(); }, [animateGreeting]);
     const [now, setNow] = useState(new Date());
@@ -731,11 +736,43 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         nearTermEnd && isLastSchoolDayBeforeHolidays(todayDate, terms, todayEvents)
     ), [nearTermEnd, todayDate, terms, todayEvents]);
 
+    // The Friday bell: the last bell of the week, or of the term, if you're here to see it go.
+    const isWeekEnding = isLive && classCount > 0 && (weekday === 5 || isLastDayOfTerm);
+    const bellWatch = useRef({ minute: null, at: null });
+    useEffect(() => {
+        const watch = bellWatch.current;
+        const rung = watch.minute !== null && watch.minute < dayEnd && nowMin >= dayEnd && nowMin - watch.minute < 0.1;
+        watch.minute = nowMin;
+        if (!isWeekEnding) return;
+        // The countdown leaves the page as the bell goes, so keep note of where it was.
+        if (!rung) watch.at = dayEnd - nowMin < 0.2 && nowMin < dayEnd ? measureCountdown() || watch.at : null;
+        else if (watch.at && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) dropDigits(watch.at);
+    }, [nowMin, dayEnd, isWeekEnding]);
+
+    // Past midnight the greeting has a word with you.
+    const isNight = clock.hour < 5 && todayMatches;
+    const firstToday = todaySlots.find(isClass);
+    const night = isNight && {
+        word: firstToday ? 'Go to bed' : 'Still up',
+        mark: firstToday ? '' : '?',
+        detail: firstToday ? `${subjectName(firstToday.period)} starts in ${formatDuration(firstToday.startMin - nowMin)}.` : 'No school today, so carry on.'
+    };
+    const greeting = night ? night.word : weekday === 5 && afterSchool ? 'Enjoy the weekend' : getGreeting(now.getHours());
+
+    const onNow = describeNow({ slots, nowMin, isLive, clipboardSessions, dayKey });
+    const dayAsSeen = todayMatches ? JSON.stringify(todaySlots.map(({ period, startMin }) => [startMin, period.title, period.room, period.fullTeacher])) : null;
+
     const headerWidth = showRail ? 'max-w-5xl' : 'max-w-3xl';
     const contentWidth = isCycle ? 'max-w-6xl' : headerWidth;
 
     return (
         <div>
+            <MidnightMoon
+                night={night ? todayKey : null}
+                headline={night && `${isBirthday ? 'Happy birthday' : night.word}, ${user?.givenName || 'there'}${isBirthday ? '!' : night.mark || '.'}`}
+                detail={night && !isBirthday ? night.detail : null}
+            />
+            <StillSame day={dayAsSeen} on={onNow ? subjectName(onNow.period) || onNow.label.toLowerCase() : 'nothing on'} healthy={healthy} />
             <div className={`mx-auto ${headerWidth}`}>
             <header className={showScanPill ? 'mb-1 md:mb-3' : 'mb-3 md:mb-8'}>
                 <div className="md:flex md:items-center md:justify-between md:gap-4">
@@ -745,8 +782,9 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
                                 ? <>Happy birthday <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span><span className="relative z-[1]">!</span></>
                                 : isLastDayOfTerm
                                     ? <>Have a great break, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span><span className="relative z-[1]">!</span></>
-                                    : <>{getGreeting(now.getHours())}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span></>}
+                                    : <>{greeting}, <span className={`look-swipe text-accent${animateGreeting ? ' look-swipe--animate' : ''}`}>{user?.givenName || 'there'}</span>{night?.mark && <span className="relative z-[1]">{night.mark}</span>}</>}
                         </h1>
+                        {night && !isBirthday && <p className="mt-1.5 text-[15px] text-zinc-500 dark:text-zinc-400 tabular-nums">{night.detail}</p>}
                         {showScanPill && (
                             <p className={`mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold leading-tight md:px-2.5 md:py-1 ${scanPillTone}`}>
                                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${scanDotTone}`} />
