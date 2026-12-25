@@ -6,6 +6,7 @@ import {
     CornerDownLeft, WifiOff, Database, Lock, BookOpen, Globe, ArrowUpRight, FileCode
 } from 'lucide-react';
 import CanvasLinkNotifications from '../CanvasLinkNotifications';
+import { haptic } from '../../utils/haptics';
 
 export const VIEW_LABELS = {
     home: 'My Synchron',
@@ -149,7 +150,10 @@ export const ModernSidebar = ({ currentView, setView, user, hiddenPages = [] }) 
                                 return (
                                     <li key={id}>
                                         <button
-                                            onClick={() => setView(id)}
+                                            onClick={() => {
+                                haptic.light();
+                                setView(id);
+                            }}
                                             aria-current={active ? 'page' : undefined}
                                             className={`group relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors ${active
                                                 ? 'bg-zinc-900/[0.05] dark:bg-white/[0.06] text-zinc-900 dark:text-white'
@@ -312,7 +316,10 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                     return (
                         <button
                             key={id}
-                            onClick={() => setView(id)}
+                            onClick={() => {
+                                haptic.light();
+                                setView(id);
+                            }}
                             aria-label={id === 'admin' && user?.role === 'Insider' ? 'Insider' : VIEW_LABELS[id]}
                             aria-current={active ? 'page' : undefined}
                             className={`${itemClass} ${active ? 'text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}`}
@@ -329,7 +336,7 @@ export const ModernDock = ({ user, currentView, setView, onOpenPalette, hiddenPa
                         </button>
                     );
                 })}
-                <button onClick={onOpenPalette} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
+                <button onClick={() => { haptic.light(); onOpenPalette(); }} aria-label="More" className={`${itemClass} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white`}>
                     <Menu size={19} strokeWidth={1.8} />
                     <span className="text-[12px] font-medium leading-none whitespace-nowrap">More</span>
                 </button>

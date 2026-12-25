@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { haptic } from '../utils/haptics';
 import { loadCached, useCachedLoad } from '../utils/pageCache';
 import { clipboardPage } from '../services/pageData';
 import { Tick, useNoteFlowFonts } from './study/noteflow';
@@ -99,7 +100,7 @@ const ClipboardView = ({ user }) => {
                             data-no-press
                             aria-selected={activeTab === tab.id}
                             className="nf-cb-tab rounded-none"
-                            onClick={() => setActiveTab(tab.id)}
+                            onClick={() => { haptic.light(); setActiveTab(tab.id); }}
                         >
                             {tab.label}
                         </button>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { haptic } from '../utils/haptics';
 import { ExternalLink, Check, X, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -51,7 +52,7 @@ const CanvasLinkSuggestionToast = ({ suggestion, onVote, onDismiss }) => {
                 </div>
                 <button
                     type="button"
-                    onClick={onDismiss}
+                    onClick={() => { haptic.light(); onDismiss?.(); }}
                     disabled={busy !== null}
                     aria-label="Not now"
                     title="Not now"
@@ -75,7 +76,7 @@ const CanvasLinkSuggestionToast = ({ suggestion, onVote, onDismiss }) => {
             <div className="flex items-center gap-2">
                 <button
                     type="button"
-                    onClick={() => send(1)}
+                    onClick={() => { haptic.success(); send(1); }}
                     disabled={busy !== null}
                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -84,7 +85,7 @@ const CanvasLinkSuggestionToast = ({ suggestion, onVote, onDismiss }) => {
                 </button>
                 <button
                     type="button"
-                    onClick={() => send(-1)}
+                    onClick={() => { haptic.light(); send(-1); }}
                     disabled={busy !== null}
                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-zinc-700 dark:text-zinc-200 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >

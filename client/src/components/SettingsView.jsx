@@ -6,6 +6,7 @@ import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { classKey } from '../utils/canvasLinks';
 import { festiveThemeAt } from './ambient/day';
 import { isValidBackgroundUrl, normalizeBackgroundUrl, normalizeBackgroundWash } from './modern/AppBackground';
+import { haptic, isHapticsEnabled, setHapticsEnabled } from '../utils/haptics';
 
 const ACCENTS = [
     { id: 'navy', name: 'Navy Blue', swatch: '#233B79' },
@@ -103,7 +104,7 @@ const Switch = ({ checked, onChange, label }) => (
         role="switch"
         aria-checked={checked}
         aria-label={label}
-        onClick={() => onChange(!checked)}
+        onClick={() => { haptic.light(); onChange(!checked); }}
         className={`relative block w-10 h-6 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-zinc-900/15 dark:bg-white/15'}`}
     >
         <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />
@@ -118,6 +119,12 @@ const SettingsView = ({
 }) => {
     const { isInstalled, hasPrompt, isIOS, promptToInstall } = usePWAInstall();
     const [backgroundDraft, setBackgroundDraft] = useState(background?.image || '');
+    const [hapticsEnabled, setHapticsEnabledState] = useState(() => isHapticsEnabled());
+    const toggleHaptics = (next) => {
+        setHapticsEnabled(next);
+        setHapticsEnabledState(next);
+        if (next) haptic.light();
+    };
     const [backgroundError, setBackgroundError] = useState(false);
     const backgroundDim = background?.dim !== false;
     const backgroundWash = normalizeBackgroundWash(background?.wash) ?? 100;
@@ -145,6 +152,7 @@ const SettingsView = ({
     };
 
     const clearBackground = () => {
+        haptic.warning();
         setBackgroundDraft('');
         setBackgroundError(false);
         setBackground({ image: '', dim: backgroundDim, wash: background?.wash ?? null });
@@ -176,7 +184,7 @@ const SettingsView = ({
                     <div className="text-[clamp(0.625rem,2.5vw,0.8125rem)] text-zinc-500 dark:text-zinc-400 break-all">{user?.email}</div>
                 </div>
                 <button
-                    onClick={onSignOut}
+                    onClick={() => { haptic.warning(); onSignOut?.(); }}
                     className="shrink-0 h-9 px-3 rounded-lg border border-zinc-900/10 dark:border-white/10 text-[13px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400 hover:border-red-500/30 transition-colors flex items-center gap-1.5"
                 >
                     <LogOut size={14} />
@@ -226,6 +234,9 @@ const SettingsView = ({
                         <Switch checked={ambientLight} onChange={setAmbientLight} label="Day ring" />
                     </Row>
                 )}
+                <Row title="Haptics" description="Short, subtle vibration feedback on taps and actions (where supported).">
+                    <Switch checked={hapticsEnabled} onChange={toggleHaptics} label="Haptics" />
+                </Row>
                 <Row title={isPaperLook ? (
                     <span>Paper <span className="font-normal text-zinc-500 dark:text-zinc-400">{paperAccentOnly}</span></span>
                 ) : 'Accent colour'} stack>
@@ -233,7 +244,7 @@ const SettingsView = ({
                         {(isPaperLook ? paperList : accentList).map(a => (
                             <button
                                 key={a.id}
-                                onClick={() => setColorTheme(a.id)}
+                                onClick={() => { haptic.light(); setColorTheme(a.id); }}
                                 aria-label={a.name}
                                 aria-pressed={colorTheme === a.id}
                                 title={a.name}

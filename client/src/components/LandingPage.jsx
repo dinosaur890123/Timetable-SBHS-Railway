@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, AlertOctagon, X } from 'lucide-react';
 import { performLogin, getOauthConfig } from '../services/api';
+import { haptic } from '../utils/haptics';
 import { StagingBadge } from './modern/ModernShell';
 import { createRingField } from './landing/ringField';
 import { isCurtainUp } from './loader/curtain';
@@ -120,6 +121,14 @@ const AuthErrorDialog = ({ authError, onDismiss }) => {
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const RING_PHRASES = [
+  'ready when you are',
+  'planning when you are',
+  'running next, you are',
+  'indexing when you are',
+  'when you are offline.'
+];
+
 const LandingPage = ({ authError, clearAuthError }) => {
   const [, setLogoClicks] = useState(0);
   const [useOriginalMark, setUseOriginalMark] = useState(false);
@@ -152,7 +161,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
     const { label, detail, left } = describeTime(minutes);
     const angle = timeToAngle(minutes);
     const periodNumber = Math.min(PERIODS.length, Math.max(1, Math.floor(angle / (360 / PERIODS.length)) + 1));
-    const periodLabel = `Period ${periodNumber}`;
+    const periodLabel = RING_PHRASES[periodNumber - 1];
     const centreText = day.current.charged ? 'Welcome!' : periodLabel;
     if (labelRef.current && labelRef.current.textContent !== centreText) {
       labelRef.current.textContent = centreText;
@@ -176,7 +185,10 @@ const LandingPage = ({ authError, clearAuthError }) => {
   const moveTo = useCallback((minutes) => {
     const before = describeTime(day.current.minutes).live;
     day.current.minutes = clampTime(minutes);
-    if (describeTime(day.current.minutes).live !== before) fieldRef.current?.ring(timeToAngle(day.current.minutes));
+    if (describeTime(day.current.minutes).live !== before) {
+      fieldRef.current?.ring(timeToAngle(day.current.minutes));
+      if (day.current.dragging) haptic.tick();
+    }
     fieldRef.current?.refresh();
     showTime();
   }, [showTime]);
@@ -232,6 +244,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
     if (event.button) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    haptic.tick();
     Object.assign(day.current, { dragging: true, angle: pointerAngle(event) });
     moveTo(angleToTime(day.current.angle));
   };
@@ -301,7 +314,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
               Timetable, notices, calendar, Clipboard and awards in one place, for Sydney Boys High School.
             </p>
             <div className="lp-in mt-7 lg:mt-9" style={{ '--at': 0.46 }}>
-              <button onClick={performLogin} className="lp-button rounded-full" {...chargeProps}>
+              <button onClick={() => { haptic.medium(); performLogin(); }} className="lp-button rounded-full" {...chargeProps}>
                 Sign in with SBHS
                 <ArrowRight size={18} />
               </button>
@@ -329,7 +342,7 @@ const LandingPage = ({ authError, clearAuthError }) => {
             <span ref={knobRef} className="lp-in lp-dial__knob" style={{ '--at': 0.8 }} />
             <div className="lp-dial__face" aria-hidden="true">
               <div className="lp-dial__period">
-                <span ref={labelRef} data-words className="lp-type">Period 2</span>
+                <span ref={labelRef} data-words className="lp-type">{RING_PHRASES[0]}</span>
               </div>
             </div>
           </div>
