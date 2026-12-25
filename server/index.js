@@ -1881,6 +1881,50 @@ app.delete('/api/broadcast/history/:id', requireAuth, async (req, res) => {
     }
 });
 
+// Counts as being seen, so the admin activity numbers don't depend on how often the app signs in again.
+async function touchUser(studentId) {
+    if (!isDbEnabled) {
+        const user = users.find(u => String(u.id) === studentId);
+        if (!user) return null;
+        user.lastSeen = new Date();
+        return { role: user.role, blacklisted: user.blacklisted ?? false, preferences: user.preferences || {} };
+    }
+    const result = await db.query(
+        'UPDATE app_users SET last_seen = NOW() WHERE id = $1 RETURNING role, blacklisted, user_preferences',
+        [studentId]
+    );
+    const row = result.rows[0];
+    return row ? { role: row.role, blacklisted: row.blacklisted ?? false, preferences: row.user_preferences || {} } : null;
+}
+
+// Everything the app checks for while it's open, in one request instead of five. A part that fails comes
+// back as null so the app keeps what it already had.
+app.get('/api/updates', requireStudentAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const studentId = String(req.user.studentId);
+    const part = (name, promise) => promise.catch(e => {
+        console.error(`Updates error (${name}):`, e?.message || e);
+        return null;
+    });
+    const [state, account, notifications, feedbackStatusUpdates] = await Promise.all([
+        part('status', getSystemState()),
+        part('account', touchUser(studentId).then(user => ({ user }))),
+        part('notifications', listBroadcastNotifications(studentId, req.user?.yearGroup || null)),
+        part('feedback', consumeFeedbackStatusUpdates(studentId))
+    ]);
+    res.json({
+        status: state && {
+            maintenance: state.maintenance,
+            broadcast: state.broadcast,
+            festiveAmbient: Boolean(state.festiveAmbient),
+            hiddenPages: state.hiddenPages || []
+        },
+        account,
+        notifications,
+        feedbackStatusUpdates
+    });
+});
+
 app.get('/api/system/status', (req, res) => {
     (async () => {
         try {

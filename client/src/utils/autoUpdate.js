@@ -1,6 +1,8 @@
 import { registerSW } from 'virtual:pwa-register';
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const CHECK_GAP_MS = 10 * 60 * 1000;
+const CHECKED_AT_KEY = 'auto_update_checked_at';
 const RELOADED_FOR_KEY = 'auto_update_reloaded_for';
 const CHUNK_RELOAD_AT_KEY = 'auto_update_chunk_reload_at';
 
@@ -36,8 +38,15 @@ const reloadWhenSafe = (targetId) => {
     tryReload();
 };
 
+// Remembered between visits, so opening the app twice in a few minutes only asks once.
+const checkedAt = {
+    get: () => { try { return Number(localStorage.getItem(CHECKED_AT_KEY)) || 0; } catch { return 0; } },
+    set: (time) => { try { localStorage.setItem(CHECKED_AT_KEY, String(time)); } catch {} }
+};
 const checkForUpdate = async () => {
-    if (!navigator.onLine) return;
+    const since = Date.now() - checkedAt.get();
+    if (!navigator.onLine || (since >= 0 && since < CHECK_GAP_MS)) return;
+    checkedAt.set(Date.now());
     try {
         const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) return;
@@ -47,6 +56,7 @@ const checkForUpdate = async () => {
             reloadWhenSafe(latest.id);
         }
     } catch {
+        checkedAt.set(0);
     }
 };
 

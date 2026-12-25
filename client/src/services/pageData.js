@@ -21,7 +21,8 @@ import {
     fetchStudentClipboardSessions,
     fetchStudentClipboardTeams
 } from './api';
-import { loadCached, peekCached, prefetchCached } from '../utils/pageCache';
+import { loadCached, loadSaved, peekCached } from '../utils/pageCache';
+import { FEW_HOURS } from '../utils/freshness';
 
 export const termsPage = (year = new Date().getFullYear()) => ({
     key: `terms:v1:${year}`,
@@ -115,18 +116,25 @@ export const isLastSchoolDayBeforeHolidays = (date, termsData, eventsData = null
     return false;
 };
 
-const loadMonth = async (monthDate) => {
+export const loadMonthEvents = (monthDate) => {
+    const page = monthEventsPage(monthDate);
+    return loadSaved(page.key, page.load);
+};
+
+const loadMonth = async (studentId, monthDate) => {
   const start = startOfMonth(monthDate);
   const end = endOfMonth(monthDate);
 
-  const [eventsData, daysData, assignmentsData] = await Promise.all([
-    fetchCalendarEvents(start, end),
-    fetchDateInfo(monthDate).catch(() => null),
-    fetchAssignments().catch(() => ({ success: true, assignments: [] }))
+  const [eventsData, assignmentsData] = await Promise.all([
+    loadMonthEvents(monthDate),
+    loadSaved(`assignments:v1:${studentId}`, fetchAssignments).catch(() => null)
   ]);
 
   const mergedEvents = eventsData ? JSON.parse(JSON.stringify(eventsData)) : [];
   const userAssignments = assignmentsData?.assignments || [];
+  // Only a month with assignments but no events has to ask which school week it is.
+  const needsWeek = userAssignments.length > 0 && !mergedEvents.some(group => group.info?.term);
+  const daysData = needsWeek ? await fetchDateInfo(monthDate).catch(() => null) : null;
 
   if (userAssignments.length > 0) {
     userAssignments.forEach(assignment => {
@@ -179,7 +187,7 @@ const loadMonth = async (monthDate) => {
 
 export const calendarPage = (studentId, monthDate) => ({
     key: `calendar:${studentId}:${format(monthDate, 'yyyy-MM')}`,
-    load: () => loadMonth(monthDate)
+    load: () => loadMonth(studentId, monthDate)
 });
 
 const settle = (promise, fallback) => promise.then(value => ({ ok: true, value }), () => ({ ok: false, value: fallback }));
@@ -214,10 +222,11 @@ export const peekClipboardSessions = (studentId) =>
         ? peekCached(clipboardSessionsKey(studentId)) ?? peekCached(`clipboard:${studentId}`)?.sessions
         : undefined;
 
-export const loadClipboardSessions = (studentId) => {
+export const loadClipboardSessions = (studentId, { force = false } = {}) => {
     if (!studentId) return Promise.resolve([]);
     const key = clipboardSessionsKey(studentId);
-    return loadCached(key, async (previous) => {
+    const ask = force ? loadCached : (k, load) => loadSaved(k, load, FEW_HOURS);
+    return ask(key, async (previous) => {
         try {
             return await fetchStudentClipboardSessions(studentId);
         } catch (error) {
@@ -230,11 +239,13 @@ export const loadClipboardSessions = (studentId) => {
 
 export const clipboardPage = (studentId) => ({
     key: `clipboard:v3:${studentId}`,
-    load: async (previous) => {
+    maxAge: FEW_HOURS,
+    load: async (previous, force) => {
+        const sessionsLoading = loadClipboardSessions(studentId, { force });
         const results = await Promise.all([
-            settle(fetchStudentClipboardAttendance(studentId), previous?.attendance ?? []),
+            settle(fetchStudentClipboardAttendance(studentId, () => sessionsLoading), previous?.attendance ?? []),
             settle(fetchStudentPreExplainedAbsences(studentId), previous?.preExplained ?? []),
-            settle(loadClipboardSessions(studentId), previous?.sessions ?? peekClipboardSessions(studentId) ?? []),
+            settle(sessionsLoading, previous?.sessions ?? peekClipboardSessions(studentId) ?? []),
             settle(fetchStudentClipboardTeams(studentId), previous?.teams ?? [])
         ]);
         if (!results.some(r => r.ok)) throw new Error('Clipboard unavailable');
@@ -245,6 +256,7 @@ export const clipboardPage = (studentId) => ({
 
 export const attendancePage = (studentId, year = new Date().getFullYear()) => ({
     key: `attendance:v1:${studentId}:${year}`,
+    maxAge: FEW_HOURS,
     load: async (previous) => {
         const range = { from: `${year}-01-01`, to: `${year}-12-31` };
         const results = await Promise.all([
@@ -257,22 +269,3 @@ export const attendancePage = (studentId, year = new Date().getFullYear()) => ({
         return { absences, scanIns, reasons };
     }
 });
-
-export const prefetchPages = async ({ studentId, hiddenPages = [] }) => {
-    const connection = navigator.connection;
-    const slow = connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '');
-    if (!studentId || !navigator.onLine || slow) return;
-
-    const pages = [
-        !hiddenPages.includes('calendar') && calendarPage(studentId, new Date()),
-        !hiddenPages.includes('awards') && awardsPage(studentId),
-        !hiddenPages.includes('clipboard') && clipboardPage(studentId),
-        !hiddenPages.includes('attendance') && attendancePage(studentId),
-        termsPage()
-    ].filter(Boolean);
-
-    for (const page of pages) {
-        if (!navigator.onLine) return;
-        await prefetchCached(page.key, page.load);
-    }
-};

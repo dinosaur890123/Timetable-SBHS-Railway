@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, FileCode, RefreshCw, Calendar, User, Sparkles } from 'lucide-react';
 import { fetchBuildNotes } from '../services/api';
+import { loadCached, loadSaved } from '../utils/pageCache';
 import SynchronLoader from './SynchronLoader';
 import './privacy-view.css';
 
@@ -55,7 +56,7 @@ const BuildNotesView = ({ onBack }) => {
         setError(null);
 
         try {
-            const fetched = await fetchBuildNotes();
+            const fetched = await (isManualPoll ? loadCached : loadSaved)('build-notes:v1', fetchBuildNotes);
             if (Array.isArray(fetched)) {
                 setNotes(fetched);
                 setLastSynced(new Date());

@@ -5,6 +5,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { useNotifications } from '../context/NotificationsContext';
 import { haptic } from '../utils/haptics';
+import HapticOverlay from './HapticOverlay';
 
 const SEEN_KEY = 'canvas_link_seen';
 const NOTICE_SEEN_KEY = 'archived_notice_seen';
@@ -362,6 +363,7 @@ const CanvasLinkNotifications = ({
                                                             className="shrink-0 mt-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
                                                         >
                                                             <X size={14} />
+                                                            <HapticOverlay />
                                                         </button>
                                                     </li>
                                                 );
@@ -415,6 +417,7 @@ const CanvasLinkNotifications = ({
                                                         className="shrink-0 mt-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
                                                     >
                                                         <X size={14} />
+                                                        <HapticOverlay />
                                                     </button>
                                                 </li>
                                                 );
@@ -515,6 +518,7 @@ const CanvasLinkNotifications = ({
                                                             className="shrink-0 mt-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
                                                         >
                                                             <X size={14} />
+                                                            <HapticOverlay />
                                                         </button>
                                                     </li>
                                                 );

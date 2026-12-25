@@ -20,12 +20,19 @@ export function isHapticsEnabled() {
     }
 }
 
+const listeners = new Set();
+export function onHapticsChange(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
 export function setHapticsEnabled(enabled) {
     try {
         localStorage.setItem(STORAGE_KEY, String(Boolean(enabled)));
     } catch {
         // Ignore storage errors.
     }
+    listeners.forEach(listener => listener());
 }
 
 function fire(pattern) {
@@ -39,8 +46,7 @@ function fire(pattern) {
 }
 
 // Short, crisp, Taptic-inspired presets (Android / Vibration API browsers).
-// On iOS 26+ Safari, programmatic clicks on hidden switches are blocked;
-// use <HapticOverlay /> on tap targets for direct-touch native Taptic ticks.
+// None of these do anything on iPhone: put a <HapticOverlay /> in the button as well.
 export const haptic = {
     tick: () => fire(4),
     light: () => fire(6),

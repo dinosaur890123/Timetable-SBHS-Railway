@@ -10,7 +10,7 @@ import { fetchDayTimetable, fetchStudentAttendanceScanIn, fetchStudentEnrolments
 import { termsPage, monthEventsPage, isNearTermEnd, isLastSchoolDayBeforeHolidays } from '../services/pageData';
 import { haptic } from '../utils/haptics';
 import HapticOverlay from './HapticOverlay';
-import { useCachedLoad } from '../utils/pageCache';
+import { loadSaved, onCheckAgain, useCachedLoad } from '../utils/pageCache';
 import { useDialSlot } from './ambient/dialSlot';
 import MidnightMoon from './moments/MidnightMoon';
 import StillSame from './moments/StillSame';
@@ -37,6 +37,9 @@ const sydneyClock = (date) => {
     }).formatToParts(date);
     return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
 };
+
+/** Least time between asking whether you've scanned in, in the hour before school. */
+const SCAN_GAP = 5 * 60 * 1000;
 
 const addDaysToKey = (dateKey, amount) => {
     const [year, month, day] = dateKey.split('-').map(Number);
@@ -556,16 +559,18 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         }
         let active = true;
         setBirthDate(null);
-        fetchStudentEnrolments(user.studentId, Number(todayKey.slice(0, 4)))
+        const year = Number(todayKey.slice(0, 4));
+        // A birthday doesn't move, so once a month is plenty.
+        loadSaved(`birth-date:v1:${user.studentId}:${year}`, () => fetchStudentEnrolments(user.studentId, year)
             .then(enrolments => {
-                if (!active) return;
                 const members = Array.isArray(enrolments?.member) ? enrolments.member : [];
                 const birthDate = (
                     members.find(enrolment => Number(enrolment?.schoolYear) === Number(todayKey.slice(0, 4)))
                     || members.find(enrolment => enrolment?.student?.personal?.birthDate)
                 )?.student?.personal?.birthDate;
-                setBirthDate(birthDate ?? null);
-            })
+                return birthDate ?? null;
+            }), 30 * 864e5)
+            .then(birthDate => { if (active) setBirthDate(birthDate); })
             .catch(() => { if (active) setBirthDate(null); });
         return () => { active = false; };
     }, [user?.studentId, todayKey.slice(0, 4)]);
@@ -573,10 +578,12 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         if (!user?.studentId) return;
         let active = true;
         setTodayTimetable(peekDayTimetable(todayKey) || null);
-        fetchDayTimetable(todayKey)
+        const load = () => fetchDayTimetable(todayKey)
             .then(data => { if (active) setTodayTimetable(data); })
             .catch(() => {});
-        return () => { active = false; };
+        load();
+        const stop = onCheckAgain(load);
+        return () => { active = false; stop(); };
     }, [user?.studentId, todayKey]);
 
     const todayMatches = todayTimetable?.date === todayKey;
@@ -602,6 +609,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
         let active = true;
         let scanned = false;
         let timer;
+        let askedAt = 0;
         const scheduleInitialCheck = () => {
             clearTimeout(timer);
             const current = sydneyClock(new Date());
@@ -616,6 +624,12 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             const current = sydneyClock(new Date());
             const currentMin = current.hour * 60 + current.minute;
             if (!active || scanned || document.visibilityState === 'hidden' || currentMin >= schoolEndMin) return;
+            const wait = askedAt + SCAN_GAP - Date.now();
+            if (wait > 0) {
+                timer = setTimeout(poll, wait);
+                return;
+            }
+            askedAt = Date.now();
             try {
                 const record = await fetchStudentAttendanceScanIn(user.studentId, todayKey);
                 if (!active) return;
@@ -635,11 +649,7 @@ const Home = ({ user, timetableData, railTimetable, viewDate, isCycle, viewMode 
             }
             if (!active || scanned || document.visibilityState === 'hidden') return;
             const minutesUntilStart = schoolStartMin - currentMin;
-            const delay = currentMin < 7 * 60
-                ? 1800000
-                : currentMin < 8 * 60 ? 300000
-                    : minutesUntilStart > 30 ? 120000
-                        : minutesUntilStart > 0 ? 60000 : 1800000;
+            const delay = currentMin >= 8 * 60 && minutesUntilStart > 0 ? SCAN_GAP : 1800000;
             const untilEnd = Math.max(0, (schoolEndMin - currentMin) * 60000);
             if (untilEnd > 0) timer = setTimeout(poll, Math.min(delay, untilEnd));
         };

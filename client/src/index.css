@@ -332,3 +332,27 @@ html:not([class*="theme-"]).dark .change-highlight {
   }
 }
 
+/* The iPhone tap tick: see HapticOverlay. The label takes the tap and the switch does the ticking. */
+:where(:has(> .haptic-tap)) { position: relative; }
+.haptic-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.haptic-tap__switch {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  appearance: auto;
+}

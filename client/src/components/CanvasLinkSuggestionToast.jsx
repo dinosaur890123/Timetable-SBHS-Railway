@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { haptic } from '../utils/haptics';
+import HapticOverlay from './HapticOverlay';
 import { ExternalLink, Check, X, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -59,6 +60,7 @@ const CanvasLinkSuggestionToast = ({ suggestion, onVote, onDismiss }) => {
                     className="shrink-0 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
                 >
                     <X size={16} />
+                    <HapticOverlay />
                 </button>
             </div>
 
@@ -82,6 +84,7 @@ const CanvasLinkSuggestionToast = ({ suggestion, onVote, onDismiss }) => {
                 >
                     <Check size={14} />
                     {busy === 1 ? 'Saving…' : 'Yes, use it'}
+                    <HapticOverlay />
                 </button>
                 <button
                     type="button"
@@ -91,6 +94,7 @@ const CanvasLinkSuggestionToast = ({ suggestion, onVote, onDismiss }) => {
                 >
                     <X size={14} />
                     {busy === -1 ? 'Saving…' : 'Wrong link'}
+                    <HapticOverlay />
                 </button>
             </div>
 

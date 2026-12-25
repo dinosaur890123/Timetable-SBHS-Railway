@@ -512,3 +512,28 @@ preferences. `?look=paper` / `?look=synchron` also sets the choice anywhere else
 - **Depth:** paper on paper. The day ring, tile spotlight and the live card's gradient are off. Radii
   are NoteFlow's (10 / 14 / 18, squircle where supported).
 - **Motion:** press is 1px with no overshoot. The swipe draws once. Everything else is unchanged.
+
+## Saved data
+
+Ask the server as little as possible. Load through `loadSaved` or `useCachedLoad` (`utils/pageCache.js`), never
+by calling an `api.js` function straight from an effect, and pick how long it lasts from `utils/freshness.js`:
+
+| How long | For |
+| --- | --- |
+| `TODAY` (the default): until midnight in Sydney | Terms, calendar, awards, the whole cycle, your details |
+| `FEW_HOURS`: 2 hours | Notices, Clipboard, attendance |
+| `timetableAge()`: 30 minutes in school hours, otherwise 2 hours | Room changes and substitutes |
+| `UPDATES`: 10 minutes | `/api/updates`: announcements, maintenance, replies, role and settings in one request |
+
+- Nothing is asked for until it's needed. A page loads the first time it's opened.
+- Things are looked at again when the app is opened, come back to or refreshed, if they're old enough.
+  "Check now" in Settings looks at everything.
+- If anything failed or came from the offline copy, it's kept for 2 minutes instead, so a dropped connection never
+  sticks for the day.
+- Something new to poll for goes in `/api/updates`, not in a timer of its own.
+
+## Haptics
+
+`haptic.*()` only works on Android. On iPhone the tick comes from `<HapticOverlay />` inside the button, because
+Safari only ticks for a real finger on its own switch. Don't put one inside a link: the link would stop opening.
+

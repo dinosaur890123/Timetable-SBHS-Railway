@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { hasCycleClasses, isV2Day, normalizeV2Complete, normalizeV2Day, rememberSubjectColours } from '../utils/timetable';
-import { clearPageCache, setServingCachedData } from '../utils/pageCache';
+import { clearPageCache, loadSaved, noteTrouble, setServingCachedData, track, troubleSince } from '../utils/pageCache';
+import { isFresh, timetableAge, TODAY } from '../utils/freshness';
 export { onCachedDataChange } from '../utils/pageCache';
 import { normaliseList, normaliseIssuedAward, normaliseIssuedPrize, normaliseRollover, normaliseAward, normaliseHouse, normaliseNomination, normalisePrize } from '../utils/awardScheme';
 
@@ -33,12 +34,14 @@ const timedFetch = async (url, options = {}, timeoutMs) => {
     try {
         response = await fetch(url, { ...options, signal: controller.signal });
     } catch (error) {
+        noteTrouble();
         if (error?.name === 'AbortError') throw new Error(`Request timed out after ${Math.round(limit / 1000)}s`);
         throw error;
     } finally {
         clearTimeout(timer);
     }
     const servedFromCache = !!response.headers.get('X-Synchron-Cached');
+    if (servedFromCache || response.status >= 500 || [401, 408, 429].includes(response.status)) noteTrouble();
     if (servedFromCache) setServingCachedData(true);
     else if (response.ok) setServingCachedData(false);
     return response;
@@ -185,22 +188,6 @@ const runRefresh = async (forced) => {
     }
 };
 
-export const validateServerSession = async () => {
-    const token = await getValidAccessToken();
-    if (!token) throw new Error('No access token');
-
-    const response = await timedFetch(`${SYSTEM_API_URL}/auth/session`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-    });
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const error = new Error(errorData.error_description || errorData.error || `Session validation failed: ${response.statusText}`);
-        error.status = response.status;
-        throw error;
-    }
-    return true;
-};
-
 export const refreshAccessToken = ({ forced = true } = {}) => {
     if (refreshInFlight) return refreshInFlight;
     if (!localStorage.getItem('sbhs_refresh_token') || !CLIENT_ID) return Promise.resolve(null);
@@ -269,7 +256,6 @@ async function fetchWithAuth(endpoint) {
     return response.json();
 }
 
-const DAY_TTL = 5 * 60 * 1000;
 const DAY_CACHE_LIMIT = 120;
 const dayCache = new Map();
 const rangeInFlight = new Map();
@@ -330,19 +316,34 @@ const emptyDay = (date) => ({
 
 export const peekDayTimetable = (date) => dayCache.get(dayKey(date))?.data ?? null;
 
+// The next school day can change right up until the bell; days further off are good until tomorrow.
+const isDayFresh = (key, now = Date.now()) => {
+    const today = dayKey(new Date(now));
+    const next = peekNextSchoolDay();
+    const soon = key === today || (next && key === format(next, 'yyyy-MM-dd'));
+    return isFresh(dayCache.get(key), soon ? timetableAge(now) : TODAY, now);
+};
+
+export const isTimetableFresh = () => isDayFresh(dayKey(new Date()));
+
+// Most of the app wants some part of this week and the next two, so they're always asked for
+// together: whoever asks first saves everyone else a request.
+const COMING_DAYS = 20;
+const widenRange = (fromKey, toKey) => {
+    const [monday] = mondayToSundayRange(dayKey(new Date()));
+    const last = shiftDayKey(monday, COMING_DAYS);
+    return fromKey >= monday && toKey <= last ? [monday, last] : [fromKey, toKey];
+};
+
 export const fetchDayTimetableRange = (from, to, { studentId, fresh = false } = {}) => {
     const id = resolveStudentId(studentId);
     if (!id) return Promise.reject(new Error('No student ID available'));
-    const fromKey = dayKey(from);
-    const toKey = dayKey(to);
-    const keys = enumerateDayKeys(fromKey, toKey);
-    const now = Date.now();
-    if (!fresh && keys.length && keys.every(key => {
-        const hit = dayCache.get(key);
-        return hit && now - hit.at < DAY_TTL;
-    })) {
-        return Promise.resolve(new Map(keys.map(key => [key, dayCache.get(key).data])));
+    const wanted = enumerateDayKeys(dayKey(from), dayKey(to));
+    if (!fresh && wanted.length && wanted.every(key => isDayFresh(key))) {
+        return Promise.resolve(new Map(wanted.map(key => [key, dayCache.get(key).data])));
     }
+    const [fromKey, toKey] = widenRange(dayKey(from), dayKey(to));
+    const keys = enumerateDayKeys(fromKey, toKey);
     const rangeKey = `${id}:${fromKey}:${toKey}`;
     if (rangeInFlight.has(rangeKey)) return rangeInFlight.get(rangeKey);
 
@@ -351,31 +352,33 @@ export const fetchDayTimetableRange = (from, to, { studentId, fresh = false } = 
         'date[before]': toKey,
         _itemsPerPage: '60',
     });
+    const hadTrouble = troubleSince();
     const request = fetchFromBackend(`/students/${encodeURIComponent(id)}/timetable/dates?${query.toString()}`)
         .then(data => {
+            const partial = hadTrouble();
             const byDate = new Map();
             listItems(data).forEach(item => {
                 const normalized = normalizeV2Day(item);
                 if (normalized?.date) {
-                    byDate.set(normalized.date, rememberDay(normalized.date, normalized));
+                    byDate.set(normalized.date, rememberDay(normalized.date, normalized, partial));
                 }
             });
             keys.forEach(k => {
                 if (!byDate.has(k)) {
-                    byDate.set(k, rememberDay(k, emptyDay(k)));
+                    byDate.set(k, rememberDay(k, emptyDay(k), partial));
                 }
             });
             return byDate;
         })
         .finally(() => rangeInFlight.delete(rangeKey));
     rangeInFlight.set(rangeKey, request);
-    return request;
+    return track(request);
 };
 
 export const fetchDayTimetable = (date, { fresh = false, studentId } = {}) => {
     const key = dayKey(date);
     const hit = dayCache.get(key);
-    if (!fresh && hit && Date.now() - hit.at < DAY_TTL) return Promise.resolve(hit.data);
+    if (!fresh && isDayFresh(key)) return Promise.resolve(hit.data);
     const [fromKey, toKey] = mondayToSundayRange(key);
     return fetchDayTimetableRange(fromKey, toKey, { studentId, fresh })
         .then(byDate => byDate.get(key) || emptyDay(key));
@@ -391,17 +394,17 @@ const resolveStudentYear = () => {
     }
 };
 
-const rememberDay = (key, data) => {
+const rememberDay = (key, data, partial) => {
     rememberSubjectColours(data, resolveStudentYear());
     dayCache.delete(key);
-    dayCache.set(key, { data, at: Date.now() });
+    dayCache.set(key, { data, at: Date.now(), ...(partial ? { partial } : {}) });
     if (dayCache.size > DAY_CACHE_LIMIT) dayCache.delete(dayCache.keys().next().value);
     saveDaysSoon();
     return data;
 };
 
 const SAVED_DAYS_KEY = 'day_cache:v3';
-const savedDayWindow = () => [dayKey(new Date(Date.now() - 7 * 864e5)), dayKey(new Date(Date.now() + 28 * 864e5))];
+const savedDayWindow = () => [dayKey(new Date(Date.now() - 7 * 864e5)), dayKey(new Date(Date.now() + 36 * 864e5))];
 let saveDaysTimer = null;
 const saveDaysSoon = () => {
     clearTimeout(saveDaysTimer);
@@ -421,7 +424,7 @@ const loadSavedDays = () => {
         const [from, to] = savedDayWindow();
         Object.entries(saved).forEach(([k, entry]) => {
             if (k >= from && k <= to && isV2Day(entry?.data) && !dayCache.has(k)) {
-                dayCache.set(k, { data: entry.data, at: Number(entry.at) || 0 });
+                dayCache.set(k, { data: entry.data, at: Number(entry.at) || 0, ...(entry.partial ? { partial: true } : {}) });
             }
         });
     } catch {
@@ -476,7 +479,7 @@ export const fetchNextSchoolDay = (studentId) => {
     nextSchoolDayRequest = fetchDayTimetableRange(today, shiftDayKey(today, 14), { studentId: id })
         .then(byDate => findIn(byDate) || fetchDayTimetableRange(shiftDayKey(today, 15), shiftDayKey(today, 35), { studentId: id }).then(findIn))
         .then(found => found || { date: new Date(`${today}T00:00`), data: null })
-        .finally(() => { setTimeout(() => { nextSchoolDayRequest = null; }, 30 * 1000); });
+        .finally(() => { nextSchoolDayRequest = null; });
     return nextSchoolDayRequest;
 };
 
@@ -499,9 +502,12 @@ export const fetchCompleteTimetable = async (studentId) => {
         // dated days instead, looking far enough ahead to reach the next term in the holidays.
         const templateDays = normalized.days;
         normalized.days = {};
-        const ranges = [[-21, 21], [22, 70]];
-        for (const [from, to] of ranges) {
-            const byDate = await fetchDayTimetableRange(shiftDayKey(today, from), shiftDayKey(today, to), { studentId: id }).catch(() => new Map());
+        // The last three weeks and the next two always hold a whole cycle, and most of it is already here.
+        const ranges = [[[-21, -1], [0, 14]], [[15, 70]]];
+        for (const range of ranges) {
+            const found = await Promise.all(range.map(([from, to]) =>
+                fetchDayTimetableRange(shiftDayKey(today, from), shiftDayKey(today, to), { studentId: id }).catch(() => new Map())));
+            const byDate = new Map(found.flatMap(days => [...days]));
             byDate.forEach(day => {
                 if (day?.dayNumber == null || !Array.isArray(day.periods) || day.periods.length === 0) return;
                 if (!normalized.days[day.dayNumber]) normalized.days[day.dayNumber] = day;
@@ -539,6 +545,20 @@ export const fetchDateInfo = async (date) => {
 
 export const fetchTerms = async (year) => {
     return fetchWithAuth(`/calendar/terms.json${year ? `?year=${year}` : ''}`);
+};
+
+/** Everything the server has to say in one go: status, announcements, replies, role and settings. */
+export const fetchUpdates = async () => {
+    const token = await getValidAccessToken();
+    if (!token) throw new Error('No access token');
+    const response = await timedFetch(`${SYSTEM_API_URL}/updates`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const error = new Error(data.error_description || data.error || `Updates failed: ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return data;
 };
 
 export const fetchSystemStatus = async () => {
@@ -673,10 +693,12 @@ export const fetchStudentDecorations = async (studentId, yearGroup) => {
         ? currentYear - (currentYearGroup - 7)
         : currentYear;
     const years = Array.from({ length: currentYear - firstYear + 1 }, (_, index) => firstYear + index);
-    const records = await Promise.all(years.map(year =>
-        fetchFromBackend(`/students/${studentId}/award-scheme/decorations?context=${year}&_itemsPerPage=300`)
-            .then(data => normaliseList(data, normaliseIssuedAward))
-    ));
+    const load = (year) => fetchFromBackend(`/students/${studentId}/award-scheme/decorations?context=${year}&_itemsPerPage=300`)
+        .then(data => normaliseList(data, normaliseIssuedAward));
+    // Earlier years are finished, so they only need looking at once a month.
+    const records = await Promise.all(years.map(year => (year === currentYear
+        ? load(year)
+        : loadSaved(`decorations:v1:${studentId}:${year}`, () => load(year), 30 * 864e5))));
     return records.flat();
 };
 export const fetchStudentPrizes = (studentId) =>
@@ -790,25 +812,13 @@ const clipboardItemArrivalTime = (item) => {
     return '';
 };
 
-export const fetchStudentClipboardAttendance = async (studentId) => {
+/** Each mark only names its session, so it needs the list of sessions to say what and when it was. */
+export const fetchStudentClipboardAttendance = async (studentId, loadSessions) => {
     const attendanceData = await fetchFromBackend(`/students/${studentId}/clipboard/attendance?_itemsPerPage=300`);
     const attendanceItems = attendanceData && Array.isArray(attendanceData.member)
         ? attendanceData.member
         : Array.isArray(attendanceData) ? attendanceData : [];
-    const sessionDates = attendanceItems
-        .map(item => item.session?.startDateTime || item.startDateTime)
-        .filter(Boolean)
-        .sort();
-    const padDay = (date, days) => {
-        const d = new Date(date);
-        d.setDate(d.getDate() + days);
-        return d.toISOString().slice(0, 10);
-    };
-    const sessionOptions = sessionDates.length ? {
-        startDate: padDay(sessionDates[0], -1),
-        endDate: padDay(sessionDates[sessionDates.length - 1], 1)
-    } : {};
-    const sessionsData = await fetchStudentClipboardSessions(studentId, sessionOptions).catch(() => []);
+    const sessionsData = attendanceItems.length ? await loadSessions().catch(() => []) : [];
     const sessionsById = new Map(sessionsData.map(session => [String(session.id), session]));
     const parseAttendance = (items) => {
         return items.map(item => {
@@ -1028,19 +1038,6 @@ export const fetchGlobalActivities = () =>
 
 export const fetchAssignments = () => fetchFromBackend('/assignments');
 
-export const fetchUserPreferences = async (studentId) => {
-    const token = await getValidAccessToken();
-    const headers = {};
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-    }
-    const response = await timedFetch(`${SYSTEM_API_URL}/users/${studentId}/preferences`, { headers });
-    if (!response.ok) {
-        throw new Error(`Failed to fetch preferences: ${response.status}`);
-    }
-    return response.json();
-};
-
 export const saveUserPreferences = async (studentId, preferences) => {
     const token = await getValidAccessToken();
     const headers = { 'Content-Type': 'application/json' };
@@ -1127,20 +1124,6 @@ export const fetchLinkNotifications = () => canvasRequest('/notifications');
 
 export const markLinkNotificationsRead = () => canvasRequest('/notifications/read', { method: 'POST' });
 
-export const fetchBroadcastNotifications = async () => {
-    try {
-        const token = await getValidAccessToken();
-        const response = await timedFetch(`${SYSTEM_API_URL}/broadcast/notifications`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-        });
-        if (!response.ok) return [];
-        const data = await response.json();
-        return data?.notifications || [];
-    } catch {
-        return [];
-    }
-};
-
 export const dismissBroadcastNotification = async (id) => {
     const token = await getValidAccessToken();
     const response = await timedFetch(`${SYSTEM_API_URL}/broadcast/notifications/${encodeURIComponent(id)}/dismiss`, {
@@ -1153,15 +1136,8 @@ export const dismissBroadcastNotification = async (id) => {
 };
 
 export const fetchBuildNotes = async () => {
-    try {
-        const response = await timedFetch(`${SYSTEM_API_URL}/build-notes`);
-        if (!response.ok) {
-            throw new Error(`Failed to fetch build notes: ${response.status}`);
-        }
-        const data = await response.json();
-        return data?.notes || [];
-    } catch (e) {
-        console.error('fetchBuildNotes error:', e);
-        return [];
-    }
+    const response = await timedFetch(`${SYSTEM_API_URL}/build-notes`);
+    if (!response.ok) throw new Error(`Failed to fetch build notes: ${response.status}`);
+    const data = await response.json();
+    return data?.notes || [];
 };

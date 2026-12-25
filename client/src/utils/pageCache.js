@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isFresh, outdateEverything, TODAY } from './freshness';
 
 let servingCachedData = false;
 const cachedDataListeners = new Set();
@@ -13,9 +14,26 @@ export const onCachedDataChange = (listener) => {
     return () => cachedDataListeners.delete(listener);
 };
 
+// Goes up whenever a request fails or an old copy is served in its place. Anything that was loading
+// at the time is saved, but only briefly, so a dropped connection never sticks for the whole day.
+let troubles = 0;
+export const noteTrouble = () => { troubles += 1; };
+export const troubleSince = () => {
+    const before = troubles;
+    return () => troubles !== before;
+};
+
+const pending = new Set();
+/** Keeps count of what's still loading, so "Check now" can say when it has finished. */
+export const track = (request) => {
+    pending.add(request);
+    const done = () => pending.delete(request);
+    request.then(done, done);
+    return request;
+};
+
 const store = new Map();
 const inFlight = new Map();
-const FRESH_FOR = 60 * 1000;
 
 const SAVED_PREFIX = 'page_cache:v2:';
 const MAX_SAVED_CHARS = 750 * 1000;
@@ -66,14 +84,19 @@ const lookup = (key) => {
     return saved;
 };
 
-export const loadCached = (key, load) => {
+const save = (key, entry) => {
+    store.set(key, entry);
+    writeSaved(key, entry);
+};
+
+/** Always asks the server. `load` is given the last value, and whether everything inside it should be new too. */
+export const loadCached = (key, load, { force = false } = {}) => {
     if (inFlight.has(key)) return inFlight.get(key);
     const previous = lookup(key)?.value;
-    const request = load(previous)
+    const hadTrouble = troubleSince();
+    const request = load(previous, force)
         .then(value => {
-            const entry = { value, at: Date.now() };
-            store.set(key, entry);
-            writeSaved(key, entry);
+            save(key, { value, at: Date.now(), ...(hadTrouble() ? { partial: true } : {}) });
             return value;
         })
         .catch(err => {
@@ -82,15 +105,52 @@ export const loadCached = (key, load) => {
         })
         .finally(() => inFlight.delete(key));
     inFlight.set(key, request);
-    return request;
+    return track(request);
 };
 
 export const peekCached = (key) => lookup(key)?.value;
 
-export const prefetchCached = (key, load) => {
+/** What's saved on this device, or the server's answer if that's too old. */
+export const loadSaved = (key, load, maxAge = TODAY) => {
     const hit = lookup(key);
-    if (hit && Date.now() - hit.at < FRESH_FOR) return Promise.resolve();
-    return loadCached(key, load).then(() => {}, () => {});
+    return isFresh(hit, maxAge) ? Promise.resolve(hit.value) : loadCached(key, load);
+};
+
+export const isSaved = (key, maxAge = TODAY) => isFresh(lookup(key), maxAge);
+
+/** Changes the saved copy after changing something on the server, without making it any newer. */
+export const amendSaved = (key, change) => {
+    const hit = lookup(key);
+    if (hit) save(key, { ...hit, value: change(hit.value) });
+};
+
+export const forgetSaved = (prefix) => {
+    [...store.keys()].filter(k => k.startsWith(prefix)).forEach(k => store.delete(k));
+    savedKeys().filter(k => k.startsWith(SAVED_PREFIX + prefix)).forEach(k => {
+        try { localStorage.removeItem(k); } catch {}
+    });
+};
+
+const CHECK_AGAIN = 'synchron:check-again';
+/** Looks at everything again now, for whoever would rather not wait. */
+export const checkEverythingNow = async () => {
+    const hadTrouble = troubleSince();
+    outdateEverything();
+    window.dispatchEvent(new Event(CHECK_AGAIN));
+    // One answer can lead to another question, so wait until it has all gone quiet.
+    while (pending.size) await Promise.allSettled([...pending]);
+    return !hadTrouble();
+};
+
+/** Runs when the app is come back to, or asked to check again. What's still fresh is left alone. */
+export const onCheckAgain = (listener) => {
+    const onVisible = () => { if (!document.hidden) listener(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener(CHECK_AGAIN, listener);
+    return () => {
+        document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener(CHECK_AGAIN, listener);
+    };
 };
 
 export const clearPageCache = () => {
@@ -100,23 +160,28 @@ export const clearPageCache = () => {
     });
 };
 
-export const useCachedLoad = (key, load) => {
+export const useCachedLoad = (key, load, maxAge = TODAY) => {
     const [data, setData] = useState(() => (key ? peekCached(key) : undefined));
     const [error, setError] = useState(null);
 
     useEffect(() => {
         if (!key) return;
         let live = true;
-        const hit = lookup(key);
-        setData(hit?.value);
-        setError(null);
-        if (hit && Date.now() - hit.at < FRESH_FOR) return;
-
-        loadCached(key, load)
-            .then(value => { if (live) setData(value); })
-            .catch(err => { if (live && !hit) setError(err); });
-        return () => { live = false; };
+        const refresh = () => {
+            const hit = lookup(key);
+            setData(hit?.value);
+            setError(null);
+            if (isFresh(hit, maxAge)) return;
+            loadCached(key, load)
+                .then(value => { if (live) setData(value); })
+                .catch(err => { if (live && !hit) setError(err); });
+        };
+        refresh();
+        const stop = onCheckAgain(refresh);
+        return () => { live = false; stop(); };
     }, [key]);
 
-    return { data, loading: !!key && data === undefined && !error, error };
+    const refresh = async () => { if (key) setData(await loadCached(key, load, { force: true })); };
+
+    return { data, loading: !!key && data === undefined && !error, error, refresh };
 };
