@@ -226,7 +226,7 @@ const BuildNotesView = ({ onBack }) => {
                 ))
             )}
 
-            <p className="text-center font-mono text-[11px] text-zinc-400 dark:text-zinc-600">
+            <p className="text-center font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
                 © Synchron {new Date().getFullYear()}
             </p>
         </div>
