@@ -108,7 +108,6 @@ export const exchangeToken = async (code) => {
     await clearOfflineData();
     storeTokens(data);
     localStorage.setItem('sbhs_token_scope', SCOPES);
-    try { sessionStorage.removeItem('synchron_auto_reauth_attempted'); } catch {}
     return data;
   } catch (error) {
     console.error("Auth Error:", error);
@@ -170,7 +169,6 @@ const runRefresh = async (forced) => {
                     await sleep(500);
                 }
                 if (localStorage.getItem('sbhs_refresh_token') === refreshToken) {
-                    clearTokens();
                     notifyReauthRequired();
                 } else return getAccessToken();
             }
