@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Bug, Lightbulb, Mail, Send, MessageSquare, CheckCircle2, Paperclip, X } from 'lucide-react';
 import { fetchMyFeedback, submitFeedback } from '../services/feedbackApi';
-import { RING_ARCS } from './SynchronLoader';
 import './privacy-view.css';
 
 const categoryOptions = [

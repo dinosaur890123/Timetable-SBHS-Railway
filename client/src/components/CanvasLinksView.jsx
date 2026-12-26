@@ -2,7 +2,6 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ArrowLeft, AlertTriangle, Link as LinkIcon, Info, ExternalLink, CheckCircle2, Edit2, Save, X, Users, Trash2, Flag, Check, WifiOff } from 'lucide-react';
 import { useCanvasLinks } from '../context/CanvasLinksContext';
 import { describeClass, indexSubjects, subjectInk } from '../utils/timetable';
-import { haptic } from '../utils/haptics';
 import './privacy-view.css';
 
 const SAVED_MESSAGES = {
@@ -165,7 +164,7 @@ const CanvasLinksView = ({ onBack, timetableData, completeTimetable }) => {
     <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <button
         onClick={onBack}
-        className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+        className="flex items-center gap-2 text-xs font-semibold normal-case tracking-normal text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
       >
         <ArrowLeft size={14} /> Back to Settings
       </button>

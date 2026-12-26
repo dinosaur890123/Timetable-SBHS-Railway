@@ -9,6 +9,7 @@ import { attendancePage } from '../services/pageData';
 import { useNoteFlowFonts } from './study/noteflow';
 import './study/noteflow.css';
 import './clipboard/clipboard.css';
+import SynchronLoader from './SynchronLoader';
 
 const WEEK = { weekStartsOn: 1 };
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -136,7 +137,13 @@ const AttendanceView = ({ user }) => {
     const selected = selectedKey ? days[selectedKey] : null;
     const selectedDate = selectedKey ? new Date(`${selectedKey}T00:00`) : null;
 
-    if (loading) return <AttendanceSkeleton />;
+    if (loading) {
+        return (
+            <div className="nf nf-cb nf-cb-state" aria-busy="true" aria-label="Loading attendance">
+                <SynchronLoader size={32} className="mx-auto" decorative />
+            </div>
+        );
+    }
 
     if (error) {
         return (

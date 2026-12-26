@@ -178,7 +178,7 @@ const SubjectColoursView = ({ onBack, onColoursChange, completeTimetable, curren
         : '#3b82f6';
 
     return (
-        <div className="privacy-view p-4 sm:p-6 max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="privacy-view p-4 sm:p-6 max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <button
                 type="button"
                 onClick={onBack}
@@ -194,8 +194,8 @@ const SubjectColoursView = ({ onBack, onColoursChange, completeTimetable, curren
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">Subject colours</h1>
             </div>
 
-            <section className="rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-m-card p-3 flex flex-wrap items-center gap-3">
-                <div className="text-[12px] font-medium text-zinc-500 dark:text-zinc-400">Presets</div>
+            <section className="privacy-section rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card p-5 flex flex-wrap items-center gap-3">
+                <div className="text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Presets</div>
                 <div className="flex flex-wrap gap-2">
                     {SUBJECT_COLOUR_PRESETS.map(preset => (
                         <button
@@ -223,7 +223,7 @@ const SubjectColoursView = ({ onBack, onColoursChange, completeTimetable, curren
 
             {subjectKeys.length > 0 ? (
                 <section className="grid grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)] gap-3 items-start">
-                    <div className="sticky top-2 z-10 rounded-xl border border-zinc-900/[0.08] dark:border-white/[0.08] bg-m-card p-3 shadow-sm">
+                    <div className="privacy-section sticky top-2 z-10 rounded-2xl border border-zinc-900/[0.07] dark:border-white/[0.07] bg-m-card p-5 shadow-sm">
                         <button
                             type="button"
                             onClick={() => setPickerOpen(open => !open)}
